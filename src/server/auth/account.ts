@@ -3,7 +3,7 @@
 // DELETE /auth/delete-account. Same paths and shapes, so the screens keep working.
 import { isAPIError } from "better-auth/api";
 import { and, eq, ne, sql } from "drizzle-orm";
-import { USERNAME_RE, githubEnabled, googleEnabled } from ".";
+import { USERNAME_RE, githubEnabled, googleEnabled, turnstileSiteKey } from ".";
 import { verifyPassword } from "./password";
 import { account as accountTable, user as userTable } from "../db/schema";
 import type { CurrentUser, RequestContext } from "../context";
@@ -71,6 +71,8 @@ export function authConfig(ctx: RequestContext) {
     email_delivery: ctx.mailer.canSend,
     verification_required: ctx.mailer.canSend,
     invite_only: false,
+    /** Cloudflare Turnstile's public site key when sign-up, sign-in and reset need a bot check, else null. */
+    turnstile_site_key: turnstileSiteKey(ctx.settings),
   };
 }
 

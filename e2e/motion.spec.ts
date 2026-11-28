@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { PAGES } from "./pages";
-import { openPage } from "./helpers";
+import { openPage, pickTool } from "./helpers";
 
 // prefers-reduced-motion: Hero, the arena and Study stop animating. (Loading spinners keep turning: they carry
 // information.) The in-app "Reduce animations" switch does the same, and Study's own motion (redesign Stage 3) only
@@ -30,7 +30,7 @@ async function switchTool(page: import("@playwright/test").Page) {
       if ((e.target as Element).parentElement?.classList.contains("ws-tools")) seen.push(e.animationName);
     });
   });
-  await page.getByRole("link", { name: "Quiz", exact: true }).first().click();
+  await pickTool(page, "Quiz");
   await page.getByRole("heading", { name: /quiz/i }).first().waitFor();
   await page.waitForTimeout(100);
   return page.evaluate(() => (window as unknown as { __toolMotion: string[] }).__toolMotion);

@@ -57,3 +57,19 @@ export async function openPage(page: Page, c: PageCase) {
   await page.waitForTimeout(600);
   return mock;
 }
+
+/**
+ * Open a Study tool by name (Stage 4): from the tool bar on a wide screen, or, on a phone, from the sheet that the
+ * open tool's button brings up.
+ */
+export async function pickTool(page: Page, name: string) {
+  const sheetButton = page.getByRole("button", { name: /:\s*change tool/ });
+  if (await sheetButton.isVisible()) {
+    await sheetButton.click();
+    const sheet = page.getByRole("dialog", { name: "Study tools" });
+    await sheet.getByRole("link", { name: new RegExp(`^${name}`) }).click();
+    await sheet.waitFor({ state: "hidden" });
+    return;
+  }
+  await page.getByRole("navigation", { name: "Study tools" }).getByRole("link", { name: new RegExp(`^${name}`) }).click();
+}

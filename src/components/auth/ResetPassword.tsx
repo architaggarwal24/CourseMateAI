@@ -5,6 +5,7 @@ import { Eye, EyeOff, KeyRound } from "@/components/ui/icons";
 import { Button, Card, Input } from "@/components/ui";
 import { requestPasswordReset, resetPassword } from "@/lib/auth/auth-api";
 import CodeField from "./CodeField";
+import { TurnstileSlot } from "./TurnstileSlot";
 
 /** Forgot password: email -> a 6-digit code -> a new password. */
 export default function ResetPassword({ initialEmail = "", onDone, onCancel }: {
@@ -70,6 +71,7 @@ export default function ResetPassword({ initialEmail = "", onDone, onCancel }: {
         </>
       )}
       {error && !error.field && <Card tone="danger" pad="sm" role="alert"><p className="text-sm text-ink-red">{error.message}</p></Card>}
+      <TurnstileSlot />
       <Button type="submit" variant="primary" block loading={busy}>{stage === "email" ? "Email me a code" : "Set the new password"}</Button>
       <div className="flex justify-center gap-3">
         {stage === "code" && <Button variant="ghost" size="sm" onClick={() => void ask()} disabled={busy}>Send a new code</Button>}

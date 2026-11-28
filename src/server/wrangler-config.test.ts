@@ -37,4 +37,17 @@ describe("wrangler.jsonc", () => {
     const self = (raw.services ?? []).find((x) => x.binding === "WORKER_SELF_REFERENCE");
     expect(self?.service, `"services" WORKER_SELF_REFERENCE must name "${raw.name}"`).toBe(raw.name);
   });
+
+  it("staging has its own Worker, database, bucket and index, never production's (security testing runs there)", () => {
+    const st = unstable_readConfig({ config: CONFIG, env: "staging" }) as unknown as {
+      name?: string; d1_databases?: D1Entry[] & { database_name?: string }[]; r2_buckets?: R2Entry[];
+      vectorize?: { binding: string; index_name: string }[]; services?: { binding: string; service: string }[];
+    };
+    const prodVec = (raw as unknown as { vectorize?: { index_name: string }[] }).vectorize ?? [];
+    expect(st.name).toBe("coursemateai-staging");
+    expect(st.services?.find((x) => x.binding === "WORKER_SELF_REFERENCE")?.service).toBe(st.name);
+    expect(st.d1_databases?.find((d) => d.binding === "DB")?.database_id).not.toBe(config.d1_databases[0].database_id);
+    expect(st.r2_buckets?.find((b) => b.binding === "FILES")?.bucket_name).not.toBe(config.r2_buckets[0].bucket_name);
+    expect(st.vectorize?.find((v) => v.binding === "VECTORS")?.index_name).not.toBe(prodVec[0]?.index_name);
+  });
 });

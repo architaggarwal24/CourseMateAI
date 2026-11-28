@@ -1,22 +1,26 @@
 import { test, expect } from "@playwright/test";
 import { DOCUMENT, DOCUMENT_2, mockApi } from "./fixtures/api";
+import { pickTool } from "./helpers";
 
-// Round 7 stage 1: the Study tool groups read as headings, a PDF can be deleted, and admins can test a model.
-test("Learn and Practice are captions over their own tracks, not tabs", async ({ page }) => {
+// Round 7 stage 1, Stage 4: the Study tools come in two named groups (Learn, Practice): a thin rule between them in the
+// tool bar (their names for screen readers), headings in the phone's tool sheet.
+test("Learn and Practice group the tools: named for screen readers in the tool bar, as headings in the phone sheet", async ({ page }) => {
   await mockApi(page);
   await page.goto("/study?tab=chat&doc=doc-1");
-  const nav = page.getByRole("navigation", { name: "Study tools" });
+  const phone = await page.getByRole("button", { name: /:\s*change tool/ }).isVisible();
+  if (phone) await page.getByRole("button", { name: /:\s*change tool/ }).click();
+  const nav = phone ? page.getByRole("dialog", { name: "Study tools" }) : page.getByRole("navigation", { name: "Study tools" });
   const learn = nav.getByRole("group", { name: "Learn" });
   const practice = nav.getByRole("group", { name: "Practice" });
   await expect(learn.getByRole("link")).toHaveText(["Chat", "Notes", "Map"]);
   await expect(practice.getByRole("link")).toHaveText(["Quiz", "Flashcards", /^Review/, "Exam"]);
-  // the caption is plain text above the track: not a link, not inside the tab track, no pointer cursor
-  const cap = learn.locator(".ui-tabs__cap");
-  await expect(cap).toHaveText("Learn");
-  expect(await cap.evaluate((el) => ({ inTrack: !!el.closest(".ui-tabs__list"), cursor: getComputedStyle(el).cursor }))).toEqual({ inTrack: false, cursor: "default" });
-  const capBox = (await cap.boundingBox())!;
-  const chatBox = (await learn.getByRole("link", { name: "Chat" }).boundingBox())!;
-  expect(capBox.y + capBox.height).toBeLessThanOrEqual(chatBox.y + 1);          // above the tabs, not beside them
+  if (phone) {
+    await expect(learn.getByText("Learn", { exact: true })).toBeVisible();            // a heading over its rows
+  } else {
+    const cap = learn.locator(".sr-only");
+    await expect(cap).toHaveText("Learn");
+    expect((await cap.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);              // for screen readers only
+  }
 });
 
 test("delete a PDF: confirm, it moves to the Trash (Undo in the toast), back to its course", async ({ page }) => {
@@ -76,16 +80,16 @@ test("notes and a half-typed question are still there after going to Hero and ba
   await page.getByRole("textbox", { name: /notes on/ }).fill("cell energy");
   await page.getByRole("button", { name: "Generate notes" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Cell energy" })).toBeVisible();
-  await page.getByRole("link", { name: "Chat", exact: true }).first().click();
+  await pickTool(page, "Chat");
   await page.getByRole("textbox", { name: "Message" }).fill("what is glycolysis");
 
   await page.goto("/quests");
   await page.goto("/study?tab=notes&doc=doc-1");
   await expect(page.getByRole("heading", { level: 1, name: "Cell energy" })).toBeVisible();
-  await page.getByRole("link", { name: "Chat", exact: true }).first().click();
+  await pickTool(page, "Chat");
   await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("what is glycolysis");
   // New starts empty; the old notes stay in History
-  await page.getByRole("link", { name: "Notes", exact: true }).first().click();
+  await pickTool(page, "Notes");
   await page.getByRole("button", { name: "New notes" }).click();
   await expect(page.getByRole("button", { name: "Generate notes" })).toBeVisible();
   await page.reload();
@@ -109,10 +113,10 @@ test("notes keep generating after switching to Chat, and are on screen when you 
   await page.getByRole("button", { name: "Generate notes" }).click();
   await expect(page.getByRole("heading", { name: /Writing outline notes on “Spectral Biclustering”/ })).toBeVisible();
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/notes-writing-${info.project.name}.png` });
-  await page.getByRole("link", { name: "Chat", exact: true }).first().click();
+  await pickTool(page, "Chat");
   await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
   release();
   await expect(page.getByText(/notes on “Spectral Biclustering” are ready/)).toBeVisible();
-  await page.getByRole("link", { name: "Notes", exact: true }).first().click();
+  await pickTool(page, "Notes");
   await expect(page.getByRole("heading", { level: 1, name: "Spectral biclustering" })).toBeVisible();
 });

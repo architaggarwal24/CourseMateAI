@@ -17,7 +17,7 @@
 .portal:hover .portal__ring, .portal:focus-visible .portal__ring { background: var(--portal-color, #8b5cf6); color: var(--color-surface); }
 .side__portal { margin: var(--space-2) var(--space-3); border: 1px dashed color-mix(in srgb, var(--portal-color, #8b5cf6) 60%, var(--color-border)); }
 .side__portal:hover { background: var(--glass-tint); }
-html[data-sidebar="collapsed"] .side__portal { justify-content: center; width: 2.75rem; margin: var(--space-2) auto; padding: 0; border-style: solid; }
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__portal { justify-content: center; width: 2.75rem; margin: var(--space-2) auto; padding: 0; border-style: solid; }
 @media (prefers-reduced-motion: reduce) { .portal__ring { animation: none; } }
 [data-motion="reduce"] .portal__ring { animation: none; }
 
@@ -271,7 +271,7 @@ html[data-sidebar="collapsed"] :is(.hscene__arena, .hscene__torch, .hscene__orb)
 .side__hero-chip { display: grid; gap: 4px; margin: var(--space-2) var(--space-3) 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-elevated); }
 .side__hero-line { display: flex; justify-content: space-between; margin: 0; font-size: 0.78rem; font-weight: 600; color: var(--color-text); }
 .side__hero-streak { display: inline-flex; align-items: center; gap: 3px; color: var(--color-reward-text, #b45309); }
-html[data-sidebar="collapsed"] .side__hero-chip { display: none; }
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__hero-chip { display: none; }
 .arena-insight { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border: 1px solid #8b5cf6; color: #c4b5fd; font-size: 0.7rem; }
 
 /* the bridge cards in the Hero world: reviews due, the weekly invasion */

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BookMarked, FileX } from "@/components/ui/icons";
+import { BookMarked, FileX, GraduationCap, Layers, ListChecks, MessageSquare, Network, NotebookPen, Repeat, type IconType } from "@/components/ui/icons";
 import { Button, EmptyState, toast } from "@/components/ui";
 import { DOCUMENT_GONE_EVENT } from "@/lib/api/client";
 import { useDocumentUpload } from "@/hooks/useDocumentUpload";
@@ -19,6 +19,7 @@ import { activeSession } from "@/lib/study/memory";
 import { DEFAULT_STUDY_TAB, ROUTES, isStudyTab, type StudyTab } from "@/lib/routes";
 import DocumentHeader from "./DocumentHeader";
 import SubNav from "./SubNav";
+import ToolSheet from "./ToolSheet";
 import "@/components/study/study.css";
 
 const ChatView = dynamic(() => import("@/components/chat/ChatView"), { ssr: false });
@@ -35,6 +36,9 @@ const CourseOnboarding = dynamic(() => import("@/components/course/CourseOnboard
 
 const LABELS: Record<StudyTab, string> = {
   chat: "Chat", quiz: "Quiz", notes: "Notes", flashcards: "Flashcards", map: "Map", review: "Review", exam: "Exam", overview: "Overview",
+};
+const ICONS: Record<StudyTab, IconType> = {
+  overview: BookMarked, chat: MessageSquare, notes: NotebookPen, map: Network, quiz: ListChecks, flashcards: Layers, review: Repeat, exam: GraduationCap,
 };
 /** The tabs over one document in two groups (read and explore, then test yourself), and over a course (its page first). */
 const GROUP: Partial<Record<StudyTab, string>> = { overview: "Course", chat: "Learn", notes: "Learn", map: "Learn", quiz: "Practice", flashcards: "Practice", review: "Practice", exam: "Practice" };
@@ -128,6 +132,7 @@ export default function StudyWorkspace() {
   const items = (course ? COURSE_TABS : DOCUMENT_TABS).map((t) => ({
     href: ROUTES.studyTab(t, undefined, documentId),
     label: LABELS[t],
+    icon: ICONS[t],
     group: GROUP[t],
     current: t === tab,
     ...(t === "review" && due ? { badge: { count: due, label: `${due} ${due === 1 ? "card" : "cards"} due` } } : {}),
@@ -158,7 +163,12 @@ export default function StudyWorkspace() {
               if (d) setDeleting({ id, filename: d.filename, course: courses.find((c) => c.id === courseId) ?? null });
             }}>{name}</LibraryMenu>
         ) : undefined}
-        tabs={noCourses || loose ? undefined : <SubNav label="Study tools" items={items} className="!px-[3px]" />} />
+        tabs={noCourses || loose ? undefined : (
+          <>
+            <SubNav label="Study tools" items={items} variant="toolbar" />
+            <ToolSheet items={items} />
+          </>
+        )} />
       {deleting && (
         <DeleteDocument doc={deleting} course={deleting.course} onClose={() => setDeleting(null)}
           onDeleted={(id) => {

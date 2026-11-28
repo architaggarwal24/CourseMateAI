@@ -4,7 +4,7 @@
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import type { RequestContext } from "../context";
 import { conceptMastery, courses, documents, missedQuestions } from "../db/schema";
-import { conceptKey, upsertItem } from "./review";
+import { MAX_CONCEPTS, MAX_MISSED_QUESTIONS, conceptKey, hasRoom, upsertItem } from "./review";
 import { questionKey, stamp } from "./text";
 
 const MAX_CONCEPT_CHARS = 200;
@@ -28,6 +28,9 @@ export async function record(ctx: RequestContext, userId: number, docHash: strin
   const key = conceptKey(concept);
   if (!key || !docHash) return null;
   const t = stamp(now);
+  const known = await ctx.db.select({ k: conceptMastery.conceptKey }).from(conceptMastery)
+    .where(and(eq(conceptMastery.userId, userId), eq(conceptMastery.docHash, docHash), eq(conceptMastery.conceptKey, key))).get();
+  if (!known && !(await hasRoom(ctx, conceptMastery, userId, MAX_CONCEPTS))) return null;   // the account's ceiling (./review.ts)
   await ctx.db.insert(conceptMastery).values({
     userId, docHash, conceptKey: key, concept, seen: 1, correct: correct ? 1 : 0, wrongStreak: correct ? 0 : 1,
     lastSeenAt: t, lastWrongAt: correct ? null : t,
@@ -41,8 +44,11 @@ export async function record(ctx: RequestContext, userId: number, docHash: strin
   });
   const text = String(question?.question ?? "").trim();
   if (!correct && text) {
-    await ctx.db.insert(missedQuestions).values({
-      userId, docHash, textKey: questionKey(text).slice(0, 500) || key, conceptKey: key, concept, source,
+    const textKey = questionKey(text).slice(0, 500) || key;
+    const seenBefore = await ctx.db.select({ k: missedQuestions.textKey }).from(missedQuestions)
+      .where(and(eq(missedQuestions.userId, userId), eq(missedQuestions.docHash, docHash), eq(missedQuestions.textKey, textKey))).get();
+    if (seenBefore || await hasRoom(ctx, missedQuestions, userId, MAX_MISSED_QUESTIONS)) await ctx.db.insert(missedQuestions).values({
+      userId, docHash, textKey, conceptKey: key, concept, source,
       question: text.slice(0, 2000), correctAnswer: String(question?.correct_answer ?? "").slice(0, 1000),
       explanation: String(question?.explanation ?? "").slice(0, 2000) || null, missedAt: t,
     }).onConflictDoUpdate({ target: [missedQuestions.userId, missedQuestions.docHash, missedQuestions.textKey], set: { missedAt: t, source } });

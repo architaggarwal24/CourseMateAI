@@ -72,12 +72,16 @@ describe("/auth/me and friends", () => {
 
   it("config says how sign-in works here", async () => {
     expect(await json(await config.GET(new Browser().request("/api/v1/auth/config"))))
-      .toEqual({ google: false, github: false, email_delivery: true, verification_required: true, invite_only: false });
+      .toEqual({ google: false, github: false, email_delivery: true, verification_required: true, invite_only: false, turnstile_site_key: null });
     vi.stubEnv("GOOGLE_CLIENT_ID", "id"); vi.stubEnv("GOOGLE_CLIENT_SECRET", "secret");
     vi.stubEnv("GITHUB_CLIENT_ID", "gh"); vi.stubEnv("GITHUB_CLIENT_SECRET", "gh-secret");
     expect(await json(await config.GET(new Browser().request("/api/v1/auth/config")))).toMatchObject({ google: true, github: true });
     vi.stubEnv("GITHUB_CLIENT_SECRET", "");                                      // no secret: off
     expect((await json(await config.GET(new Browser().request("/api/v1/auth/config")))).github).toBe(false);
+    vi.stubEnv("TURNSTILE_SITE_KEY", "site-key");                                // the bot check needs both keys
+    expect((await json(await config.GET(new Browser().request("/api/v1/auth/config")))).turnstile_site_key).toBeNull();
+    vi.stubEnv("TURNSTILE_SECRET_KEY", "secret-key");
+    expect((await json(await config.GET(new Browser().request("/api/v1/auth/config")))).turnstile_site_key).toBe("site-key");
   });
 
   it("logout ends the session", async () => {

@@ -218,13 +218,21 @@ function offer(run: Run, rng: ReturnType<typeof seeded>, n: number): string[] {
   return picked;
 }
 
+/** Add a relic once. A compare-and-set on the relic list (audit run 2 hardening): two grants landing together can't
+ *  drop one of them or pay Iron Will's hearts twice. */
 async function grantRelic(ctx: RequestContext, runId: string, relicId: string) {
-  const run = (await runRow(ctx, runId))!;
-  const relics = J<string[]>(run.relicsJson, []);
-  if (relics.includes(relicId)) return;
-  relics.push(relicId);
-  const extra = relicId === "iron_will" ? IRON_WILL_HEARTS : 0;
-  await ctx.db.update(arenaRuns).set({ relicsJson: JSON.stringify(relics), maxHearts: sql`${arenaRuns.maxHearts} + ${extra}`, hearts: sql`${arenaRuns.hearts} + ${extra}`, updatedAt: iso() }).where(eq(arenaRuns.id, runId));
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const run = (await runRow(ctx, runId))!;
+    const relics = J<string[]>(run.relicsJson, []);
+    if (relics.includes(relicId)) return;
+    const extra = relicId === "iron_will" ? IRON_WILL_HEARTS : 0;
+    const done = await ctx.db.update(arenaRuns)
+      .set({ relicsJson: JSON.stringify([...relics, relicId]), maxHearts: sql`${arenaRuns.maxHearts} + ${extra}`, hearts: sql`${arenaRuns.hearts} + ${extra}`, updatedAt: iso() })
+      .where(and(eq(arenaRuns.id, runId), eq(arenaRuns.relicsJson, run.relicsJson)))
+      .returning({ id: arenaRuns.id }).all();
+    if (done.length) return;
+  }
+  throw err("run_busy", "Your run changed in the middle of that. Try again.");
 }
 
 const score = (ctx: RequestContext, runId: string, points: number, depth = 0) =>

@@ -34,5 +34,27 @@
   //   npx wrangler vectorize create-metadata-index coursemate-chunks --property-name=doc --type=string
   // Vectorize has no local version: under `npm run dev` the binding talks to the real index ("remote"), which needs
   // `npx wrangler login` once on that computer. (Deploys ignore "remote".)
-  "vectorize": [{ "binding": "VECTORS", "index_name": "coursemate-chunks", "remote": true }]
+  "vectorize": [{ "binding": "VECTORS", "index_name": "coursemate-chunks", "remote": true }],
+
+  // Staging (security testing, docs/deploy-cloudflare.md "Staging"): its own Worker, database, bucket and index, so a
+  // test run never touches real accounts. Deploy with `npm run cf:deploy:staging`. Bindings aren't inherited, so
+  // each is listed again. Create the database once (`npx wrangler d1 create coursemate-staging --location apac`) and
+  // paste its id below.
+  "env": {
+    "staging": {
+      "name": "coursemateai-staging",
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "coursemateai-staging" }],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "coursemate-staging",
+          "database_id": "PASTE_STAGING_DATABASE_ID",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "coursemate-files-staging" }],
+      "ai": { "binding": "AI" },
+      "vectorize": [{ "binding": "VECTORS", "index_name": "coursemate-chunks-staging", "remote": true }]
+    }
+  }
 }

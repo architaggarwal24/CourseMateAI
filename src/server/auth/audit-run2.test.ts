@@ -95,7 +95,8 @@ describe("email budgets", () => {
     const before = mail.sent.length;
     for (const email of ["has@example.com", "nobody@example.com"]) {
       const r = await auth.handler(new Browser("192.0.2.51").request("/api/auth/email-otp/send-verification-otp", { body: { email, type: "sign-in" } }));
-      expect(r.status).toBe(200);                                     // same reply either way
+      expect(r.status).toBe(400);                                     // same reply either way: this door only sends verification codes (run 3)
+      expect((await json(r)).code).toBe("INVALID_OTP_TYPE");
     }
     expect(mail.sent).toHaveLength(before);
   });

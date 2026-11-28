@@ -9,7 +9,7 @@
 // Moving in and out is one D1 batch (a transaction: all or nothing). Every move is written to deletion_log.
 import { and, count, eq, inArray, lt, sql } from "drizzle-orm";
 import type { CurrentUser, RequestContext } from "../context";
-import { courseDocuments, courses, deletionLog, documentChunks, documents, trash, trashChunks } from "../db/schema";
+import { conceptMaps, conceptMastery, courseDocuments, courses, deletionLog, documentChunks, documents, missedQuestions, quizBank, reviewItems, reviewLogs, trash, trashChunks } from "../db/schema";
 import { HttpError } from "../http";
 import { limits, nowIso, planLimit, tierFor } from "../account/plans";
 import { vectorId, type SearchDeps } from "../search";
@@ -169,11 +169,37 @@ async function destroy(ctx: RequestContext, deps: SearchDeps | null, r: TrashRow
     const row = JSON.parse(r.row) as DocumentRow;
     if (row.chunks > 0 && deps) await deps.vectors.deleteByIds(Array.from({ length: row.chunks }, (_, i) => vectorId(row.id, i)));
     if (row.pdfStored) await ctx.env.FILES.delete(r2Key(row.userId, row.id));
+    await forgetStudyData(ctx, r.userId, r.id, row.fileHash);
+  } else if (r.kind === "course") {
+    await forgetStudyData(ctx, r.userId, r.id, `course:${r.id}`);   // what was learned over the whole course (audit run 3)
   }
   await ctx.db.batch([
     ctx.db.delete(trashChunks).where(eq(trashChunks.documentId, r.id)),
     ctx.db.delete(trash).where(eq(trash.id, r.id)),
     ctx.db.insert(deletionLog).values(logLine(r.userId, actorId, action, r.kind, r.id, r.name)),
+  ]);
+}
+
+/**
+ * What was learned from a document goes with it for good (audit run 2): its saved quiz questions, review cards and
+ * their grades, missed questions, concept counts and concept map. Kept when the same file is still in another of the
+ * account's documents (live or in the Trash), since those share it. Scores, exam results and expedition runs stay:
+ * they are the player's history, not the document's content.
+ */
+async function forgetStudyData(ctx: RequestContext, userId: number, docId: string, hash: string | null | undefined) {
+  if (!hash) return;
+  const live = await ctx.db.select({ id: documents.id }).from(documents).where(and(eq(documents.userId, userId), eq(documents.fileHash, hash))).limit(1).all();
+  if (live.length) return;
+  const trashed = await ctx.db.select({ id: trash.id, row: trash.row }).from(trash).where(and(eq(trash.userId, userId), eq(trash.kind, "document"))).all();
+  if (trashed.some((t) => t.id !== docId && (JSON.parse(t.row) as DocumentRow).fileHash === hash)) return;
+  const items = ctx.db.select({ id: reviewItems.id }).from(reviewItems).where(and(eq(reviewItems.userId, userId), eq(reviewItems.docHash, hash)));
+  await ctx.db.batch([
+    ctx.db.delete(reviewLogs).where(and(eq(reviewLogs.userId, userId), inArray(reviewLogs.itemId, items))),
+    ctx.db.delete(reviewItems).where(and(eq(reviewItems.userId, userId), eq(reviewItems.docHash, hash))),
+    ctx.db.delete(quizBank).where(and(eq(quizBank.userId, userId), eq(quizBank.docHash, hash))),
+    ctx.db.delete(conceptMastery).where(and(eq(conceptMastery.userId, userId), eq(conceptMastery.docHash, hash))),
+    ctx.db.delete(missedQuestions).where(and(eq(missedQuestions.userId, userId), eq(missedQuestions.docHash, hash))),
+    ctx.db.delete(conceptMaps).where(eq(conceptMaps.docHash, `u${userId}:${hash}`)),   // concept-map.ts mapKey
   ]);
 }
 

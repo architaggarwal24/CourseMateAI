@@ -15,6 +15,7 @@ import TwoFactorStep from '@/components/auth/TwoFactorStep';
 import VerifyEmailStep from '@/components/auth/VerifyEmailStep';
 import { Button, Card, Input } from '@/components/ui';
 import { fetchAuthConfig } from '@/lib/auth/config';
+import { TurnstileSlot } from "@/components/auth/TurnstileSlot";
 import { ROUTES } from '@/lib/routes';
 import { safeNext } from '@/lib/auth/session-cookie';
 import Logo from '@/components/brand/Logo';
@@ -191,6 +192,7 @@ export default function LoginPage() {
                 </Card>
               )}
 
+              <TurnstileSlot />
               <Magnetic className="block w-full" strength={0.12}>
                 <Button type="submit" variant="primary" size="lg" block loading={loading}>
                   {loading ? 'Logging in…' : 'Log in'}

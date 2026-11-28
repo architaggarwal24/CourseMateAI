@@ -82,6 +82,8 @@ export async function listCourses(ctx: RequestContext, user: CurrentUser) {
     if (docs.length) {
       // one id per account, so two first visits at once make one course, not two
       const id = `first-course-${user.id}`;
+      // ...unless that first course is in the Trash: then it is restored from there, not made again (audit run 2)
+      if (await ctx.db.select({ id: trash.id }).from(trash).where(eq(trash.id, id)).get()) return [];
       const now = nowIso();
       const made = await ctx.db.insert(courses).values({ id, userId: user.id, name: FIRST_COURSE_NAME, description: null, createdAt: now, updatedAt: now })
         .onConflictDoNothing().returning({ id: courses.id }).all();

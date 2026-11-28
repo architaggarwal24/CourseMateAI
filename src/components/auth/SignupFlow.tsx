@@ -8,6 +8,7 @@ import { AGREE_LABEL, TERMS_VERSION } from "@/lib/legal";
 import { useAuth } from "@/contexts/AuthContext";
 import { parseApiError, rawApi } from "@/lib/api";
 import { fetchAuthConfig } from "@/lib/auth/config";
+import { TurnstileSlot } from "@/components/auth/TurnstileSlot";
 import {
   ACCOUNT_FIELDS, emptyAccountForm, fieldForFailure, validateAccount, validateField,
   type AccountErrors, type AccountField, type AccountForm,
@@ -216,6 +217,7 @@ export default function SignupFlow({ onDone }: { onDone: () => void }) {
               </Card>
             )}
 
+            <TurnstileSlot />
             <Button type="submit" variant="primary" block loading={loading}>
               {loading ? "Creating your account…" : "Create account"}
             </Button>

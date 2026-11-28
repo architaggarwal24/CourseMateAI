@@ -259,8 +259,19 @@ async function missedOf(ctx: RequestContext, quiz: Awaited<ReturnType<typeof own
 }
 
 /** "Retry the ones I missed": a new quiz of a finished quiz's wrong answers, options in a new order. No AI call. */
+/** How many quizzes one account keeps, and how many may wait unfinished (audit run 3: a retry costs no AI call, so
+ *  without a ceiling a script could fill the database with copies; the run 2 ceilings in ./review.ts, for quizzes). */
+export const MAX_QUIZZES = 5000;
+export const MAX_OPEN_QUIZZES = 50;
+
 export async function retryQuiz(ctx: RequestContext, user: CurrentUser, body: Body) {
   const quiz = await ownQuiz(ctx, user.id, body.quiz_id);
+  const [all, open] = await Promise.all([
+    ctx.db.select({ n: count() }).from(quizzes).where(eq(quizzes.userId, user.id)).get(),
+    ctx.db.select({ n: count() }).from(quizzes).where(and(eq(quizzes.userId, user.id), isNull(quizzes.finishedAt))).get(),
+  ]);
+  if (Number(all?.n ?? 0) >= MAX_QUIZZES) throw new HttpError(429, "quiz_limit", "You have a lot of saved quizzes. Delete some from History first.");
+  if (Number(open?.n ?? 0) >= MAX_OPEN_QUIZZES) throw new HttpError(429, "quiz_limit", "Finish one of your open quizzes first.");
   if (!quiz.finishedAt) throw new HttpError(400, "quiz_incomplete", "Finish the quiz first, then retry the questions you missed.");
   const { missed } = await missedOf(ctx, quiz);
   if (!missed.length) throw new HttpError(400, "nothing_missed", "You got every question right: nothing to retry.");

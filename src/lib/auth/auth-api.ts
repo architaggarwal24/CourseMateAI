@@ -1,5 +1,6 @@
 // The browser's side of accounts (Stage 4.1): Better Auth's endpoints under /api/auth, called with plain fetch, and
 // their refusals turned into a message (and the form field it belongs beside) in CourseMateAI's own words.
+import { CAPTCHA_PATHS, captchaToken } from "./captcha";
 
 export interface AuthFailure {
   message: string;
@@ -52,6 +53,8 @@ const MESSAGE_FOR_CODE: Record<string, string> = {
   INVALID_BACKUP_CODE: "That backup code isn't right, or it has been used.",
   INVALID_PASSWORD: "That password isn't right.",
   PASSWORD_COMPROMISED: "That password has appeared in a data breach. Please choose a different one.",
+  VERIFICATION_FAILED: "The quick bot check didn't pass. Please try again.",
+  MISSING_RESPONSE: "The quick bot check didn't load. Refresh the page and try again.",
 };
 
 export async function failureFrom(res: Response): Promise<AuthFailure> {
@@ -70,11 +73,20 @@ export async function failureFrom(res: Response): Promise<AuthFailure> {
 }
 
 async function post<T = unknown>(path: string, body: unknown): Promise<{ ok: true; data: T } | { ok: false; failure: AuthFailure }> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (CAPTCHA_PATHS.has(path)) {
+    try {
+      const token = await captchaToken();
+      if (token) headers["x-captcha-response"] = token;
+    } catch {
+      return { ok: false, failure: { message: "The quick bot check didn't finish. Please try again.", code: "CAPTCHA_FAILED" } };
+    }
+  }
   let res: Response;
   try {
     res = await fetch(`/api/auth${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       credentials: "same-origin",
       body: JSON.stringify(body ?? {}),
     });

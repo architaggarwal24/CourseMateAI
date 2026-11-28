@@ -7,7 +7,7 @@
 import * as log from "../log";
 import { and, count, desc, eq, gte, inArray, like, lt, sql } from "drizzle-orm";
 import type { CurrentUser, RequestContext } from "../context";
-import { conceptMaps, courseDocuments, courses, documentChunks, documents, trashChunks } from "../db/schema";
+import { conceptMaps, courseDocuments, courses, documentChunks, documents, trash, trashChunks } from "../db/schema";
 import { HttpError } from "../http";
 import { limits, nowIso, planLimit, requireFeature, tierFor, type Tier } from "../account/plans";
 import { CHUNK_OVERLAP, CHUNK_SIZE, chunkText } from "../search/chunker";
@@ -194,6 +194,11 @@ export async function startUpload(ctx: RequestContext, deps: SearchDeps | null, 
     // Security fix #15: a new document's id becomes part of its storage key (pdfs/<user>/<id>.pdf), so a new id from
     // the browser must be a plain UUID (as the app makes them); an existing document keeps the id it has.
     if (!existing && !UUID_RE.test(sessionId)) throw new HttpError(400, "invalid_input", "That document id isn't valid.", "reupload");
+    // an id waiting in the Trash (anyone's) can't be reused: deleting that one for good would take the new one's file
+    // and search index with it (audit run 2)
+    if (!existing && await ctx.db.select({ id: trash.id }).from(trash).where(eq(trash.id, sessionId)).get()) {
+      throw new HttpError(409, "invalid_input", "That document id is taken. Upload it again.", "reupload");
+    }
   }
   if (existing && existing.fileHash === hash && (existing.status === "ready" || IN_FLIGHT.has(existing.status))) {
     const settled = await settleStale(ctx, existing);
@@ -224,9 +229,16 @@ export async function startUpload(ctx: RequestContext, deps: SearchDeps | null, 
   };
   let id: string;
   if (existing) {
-    await purge(ctx, deps, existing, false);                // a new file under the same id: the old index goes
+    // A new file under the same id: the old index goes. Not while a batch of pages is being indexed (it would write
+    // into the new document after the clean-up), and only the row as read here (audit run 3).
+    if (existing.status === "indexing" && Date.now() - new Date(existing.updatedAt).getTime() < STALE_MINUTES * 60_000) {
+      throw new HttpError(409, "upload_state", "This document is still being indexed. Try again in a moment.", "retry");
+    }
+    const reset = await ctx.db.update(documents).set(fields)
+      .where(and(eq(documents.id, existing.id), eq(documents.updatedAt, existing.updatedAt), eq(documents.chunks, existing.chunks))).run();
+    if ((reset.meta?.changes ?? 0) === 0) throw new HttpError(409, "upload_state", "This document changed while uploading. Try again.", "retry");
+    await purge(ctx, deps, existing, false);
     if (existing.pdfStored) await ctx.env.FILES.delete(r2Key(existing.userId, existing.id));
-    await ctx.db.update(documents).set(fields).where(eq(documents.id, existing.id));
     id = existing.id;
   } else {
     id = sessionId ?? crypto.randomUUID();
@@ -302,8 +314,12 @@ export async function putFile(ctx: RequestContext, user: CurrentUser, id: string
     await ctx.env.FILES.delete(key);
     throw new HttpError(400, "not_a_pdf", "That file isn't a PDF. Choose a .pdf file and try again.", "reupload");
   }
+  // marked stored only if the row still names the file just checked (audit run 3: a re-upload during this PUT could
+  // otherwise swap in another hash, and pdf_stored would vouch for bytes nobody checked)
   const next = { status: "reading" as const, pdfStored: true, updatedAt: nowIso() };
-  await ctx.db.update(documents).set(next).where(eq(documents.id, id));
+  const done = await ctx.db.update(documents).set(next)
+    .where(and(eq(documents.id, id), eq(documents.fileHash, got), eq(documents.status, "queued"), eq(documents.updatedAt, row.updatedAt))).run();
+  if ((done.meta?.changes ?? 0) === 0) throw new HttpError(409, "upload_state", "This upload was started again. Upload the PDF again.", "reupload");
   return publicView({ ...row, ...next });
 }
 
@@ -374,6 +390,7 @@ export async function addPages(ctx: RequestContext, deps: SearchDeps, user: Curr
   const indexedPages = row.indexedPages + pages.length;
   const claim = await ctx.db.update(documents).set({ chunks, indexedPages, status: "indexing", updatedAt: nowIso() })
     .where(and(eq(documents.id, id), eq(documents.chunks, start), eq(documents.indexedPages, row.indexedPages),
+      eq(documents.fileHash, row.fileHash), eq(documents.updatedAt, row.updatedAt),   // the same upload as read (audit run 3)
       inArray(documents.status, ["reading", "indexing"]))).run();
   if ((claim.meta?.changes ?? 0) === 0) throw new HttpError(409, "upload_state", "Two uploads of this document crossed. Upload it again.", "reupload");
 

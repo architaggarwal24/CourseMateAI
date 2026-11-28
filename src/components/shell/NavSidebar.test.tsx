@@ -28,15 +28,15 @@ const main = () => screen.getByRole("navigation", { name: "Main" });
 const link = (name: RegExp) => within(main()).getByRole("link", { name });
 
 describe("the sidebar", () => {
-  it("groups Study (Today first, with Review and Mock exam) and your Courses; the Hero world is behind a portal", () => {
+  it("is one rail (Stage 4): Study (Today first, with Review and Mock exam); the Hero world is behind a portal", () => {
     render(<NavSidebar />);
+    expect(screen.getByRole("complementary").hasAttribute("data-rail")).toBe(true);
     expect(within(within(main()).getByRole("group", { name: "Study" })).getAllByRole("link")[0].getAttribute("href")).toBe("/today");
-    for (const g of ["Study", "Courses"]) expect(within(main()).getByRole("group", { name: g })).toBeTruthy();
+    expect(within(main()).queryByRole("group", { name: "Courses" })).toBeNull();   // courses are picked in the tool bar
     expect(within(main()).queryByRole("group", { name: "Play" })).toBeNull();
     expect(link(/^Review/).getAttribute("href")).toBe("/study?tab=review");
     expect(link(/^Review/).textContent).toContain("7 cards to review");          // the due count lives on Review
     expect(link(/^Mock exam/).getAttribute("href")).toBe("/study?tab=exam");
-    expect(link(/^Cell Biology/).getAttribute("href")).toBe("/study?tab=overview&doc=course-1");
     // the play pages live in the Hero world (its own panel); here one portal leads there
     for (const h of ["Quests", "Arena", "Bestiary", "Champion", "Shop"]) expect(within(main()).queryByRole("link", { name: new RegExp(`^${h}`) })).toBeNull();
     expect(screen.getByRole("link", { name: "Enter the Hero world" }).getAttribute("href")).toBe("/arena");
@@ -57,29 +57,17 @@ describe("the sidebar", () => {
     expect(link(/^Today/).getAttribute("aria-current")).toBe("page");
     expect(link(/^Study/).getAttribute("aria-current")).toBeNull();
     cleanup();
-    nav.path = "/study"; nav.query = "tab=overview&doc=course-1";
+    nav.path = "/study"; nav.query = "tab=overview&doc=course-1";            // a course's page: not "Study" (a course is picked in the tool bar)
     render(<NavSidebar />);
-    expect(link(/^Cell Biology/).getAttribute("aria-current")).toBe("page");
+    expect(link(/^Study/).getAttribute("aria-current")).toBeNull();
   });
 
-  it("hides the Courses group when the plan has no courses", () => {
-    useCourses.setState({ locked: true, courses: [] });
+  it("has no collapse button; every link keeps its name for screen readers and shows it as a tooltip", () => {
     render(<NavSidebar />);
-    expect(within(main()).queryByRole("group", { name: "Courses" })).toBeNull();
-  });
-
-  it("collapses to an icon rail with its button or Ctrl+B, keeps every link's name, and remembers it", () => {
-    render(<NavSidebar />);
-    const toggle = screen.getByRole("button", { name: "Collapse sidebar" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    fireEvent.click(toggle);
-    expect(document.documentElement.dataset.sidebar).toBe("collapsed");
-    expect(screen.getByRole("button", { name: "Expand sidebar" }).getAttribute("aria-expanded")).toBe("false");
-    expect(link(/^Review/)).toBeTruthy();                                          // names stay for screen readers
-    expect(link(/^Review/).getAttribute("data-tip")).toBe("Review");              // and show as a tooltip
-    expect(localStorage.getItem("cmai_sidebar")).toBe("collapsed");
-    act(() => { fireEvent.keyDown(window, { key: "b", ctrlKey: true }); });
-    expect(document.documentElement.dataset.sidebar).toBe("expanded");
+    expect(screen.queryByRole("button", { name: /sidebar/i })).toBeNull();
+    expect(link(/^Review/)).toBeTruthy();
+    expect(link(/^Review/).getAttribute("data-tip")).toBe("Review");
+    expect(link(/^Mock exam/).getAttribute("data-tip")).toBe("Mock exam");
   });
 
   it("Ctrl+B does nothing while typing", () => {

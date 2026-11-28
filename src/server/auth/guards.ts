@@ -93,6 +93,10 @@ export function checkFirstVerification(db: Db) {
 export function authGuards({ db, breachCheck, log = logs.warn }: GuardOptions) {
   const before = createAuthMiddleware(async (ctx) => {
     const body = (ctx.body ?? {}) as Record<string, unknown>;
+    // a reset code comes only from the reset routes (audit run 3): this door sends verification codes and nothing else
+    if (ctx.path === "/email-otp/send-verification-otp" && body.type !== "email-verification") {
+      throw new APIError("BAD_REQUEST", { code: "INVALID_OTP_TYPE", message: "Ask for a reset code on the password reset page." });
+    }
     if (ctx.path === VERIFY_PATH) {
       const email = str(body.email);
       if (email && ctx.request) {
@@ -161,6 +165,7 @@ export const pwnedCheck: BreachCheck = (password) => isPasswordCompromised(passw
 // and may use the whole cap, so filling the open budget with throwaway addresses never stops a real user's reset or
 // two-step code.
 export const MAIL_PER_ADDRESS = 5;
+export const MAIL_PER_ADDRESS_DAY = 10;
 export const DEFAULT_EMAIL_DAILY_CAP = 100;
 export const OPEN_SHARE = 0.6;
 export type MailBudget = "open" | "account";
@@ -185,6 +190,12 @@ export function limitedMailer<M extends { canSend: boolean; send: (m: Mail) => P
       const perAddress = budget === "account" ? `mail-to:account:${to}` : `mail-to:${to}`;
       if (await bumpCounter(db, perAddress, 3600) > MAIL_PER_ADDRESS) {
         log(`[coursemate-email] not sent: over ${MAIL_PER_ADDRESS} codes this hour for one address`);
+        return;
+      }
+      // and at most MAIL_PER_ADDRESS_DAY a day to one address, so a few accounts of one's own can't take the day's cap
+      // with two-step codes (audit run 3)
+      if (await bumpCounter(db, `mail-to-day:${to}`, 86_400) > MAIL_PER_ADDRESS_DAY) {
+        log(`[coursemate-email] not sent: over ${MAIL_PER_ADDRESS_DAY} codes today for one address`);
         return;
       }
       if (budget === "open" && await bumpCounter(db, "mail-day-open", 86_400) > openCap) {

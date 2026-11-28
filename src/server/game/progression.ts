@@ -8,7 +8,7 @@ import { bestiaryStats } from "./tome";
 import { and, eq, sql } from "drizzle-orm";
 import { HttpError } from "../http";
 import type { RequestContext } from "../context";
-import { dailyQuests, userAchievements, userBuffs } from "../db/schema";
+import { dailyQuests, userAchievements, userBuffs, userProgress } from "../db/schema";
 import {
   ACHIEVEMENTS, ITEMS, REWARD_ACTIONS, dailyQuestPool, rewards as REWARDS, xpProgress, type AchievementDef, type RewardAction,
 } from "./content";
@@ -268,9 +268,10 @@ export async function applyBuff(ctx: RequestContext, p: Player, effect: string):
     return { ok: true, effect, message: label, expires_at: expires.toISOString() };
   }
   if (effect === "streak_freeze") {
-    const prog = await getProgress(ctx, p.id);
-    await setProgress(ctx, p.id, { streakFreezes: prog.streakFreezes + 1 });
-    return { ok: true, effect, message: `Streak Shield activated! You now have ${prog.streakFreezes + 1} streak freeze(s).` };
+    await getProgress(ctx, p.id);                                 // makes the row if this is the first time
+    const row = await ctx.db.update(userProgress).set({ streakFreezes: sql`${userProgress.streakFreezes} + 1` })
+      .where(eq(userProgress.userId, p.id)).returning({ n: userProgress.streakFreezes }).get();   // one SQL increment: none lost
+    return { ok: true, effect, message: `Streak Shield activated! You now have ${row?.n ?? 1} streak freeze(s).` };
   }
   if (effect === "reset_daily_quests") {
     await ctx.db.delete(dailyQuests).where(and(eq(dailyQuests.userId, p.id), eq(dailyQuests.day, localDate(p.tz))));

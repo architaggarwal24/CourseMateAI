@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, type MouseEvent } from "react";
 import { motion } from "motion/react";
 import { SPRING } from "@/components/fx/motion";
+import type { IconType } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
 export interface SubNavItem {
@@ -24,6 +25,8 @@ export interface SubNavItem {
   group?: string;
   /** A count shown beside the label (e.g. cards due), with its meaning for screen readers. */
   badge?: { count: number; label: string };
+  /** An icon before the label (the Study tool bar shows it; at medium widths it is the whole button). */
+  icon?: IconType;
 }
 
 function isCurrent(pathname: string, item: SubNavItem) {
@@ -33,10 +36,13 @@ function isCurrent(pathname: string, item: SubNavItem) {
 }
 
 /** Link-based tabs for an area's sections. Each tab is a real URL, so deep links and refresh work. */
-export default function SubNav({ label, items, className, onNavigate }: {
+export default function SubNav({ label, items, className, onNavigate, variant = "tabs" }: {
   label: string;
   items: SubNavItem[];
   className?: string;
+  /** "toolbar": the Study tool bar (Stage 4): one row, icons with labels, groups set apart by a thin rule and named
+   *  for screen readers only. */
+  variant?: "tabs" | "toolbar";
   /** Called on a plain click before the link is followed; call event.preventDefault() to stay (an unsaved-changes guard). */
   onNavigate?: (item: SubNavItem, event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
@@ -62,15 +68,18 @@ export default function SubNav({ label, items, className, onNavigate }: {
     // a web font arriving late (the pixel font) widens the tabs: centre again once it has
     void document.fonts?.ready.then(center).catch(() => {});
   }, [currentHref]);
+  const toolbar = variant === "toolbar";
   const link = (item: SubNavItem) => (
     <Link
       key={item.href}
       href={item.href}
-      className="ui-tab"
+      className={toolbar ? "ui-tab ws-tool" : "ui-tab"}
       aria-current={isCurrent(pathname, item) ? "page" : undefined}
       onClick={onNavigate ? (e) => onNavigate(item, e) : undefined}
+      data-tip={toolbar ? item.label : undefined}
     >
-      {item.label}
+      {toolbar && item.icon && <item.icon size={16} aria-hidden="true" className="ws-tool__icon" />}
+      {toolbar ? <span className="ws-tool__label">{item.label}</span> : item.label}
       {item.badge && item.badge.count > 0 && (
         <span className="ui-tab__badge"><span aria-hidden="true">{item.badge.count > 99 ? "99+" : item.badge.count}</span>
           <span className="sr-only">, {item.badge.label}</span></span>
@@ -88,11 +97,11 @@ export default function SubNav({ label, items, className, onNavigate }: {
       else groups.push({ name: item.group ?? "", items: [item] });
     }
     return (
-      <nav ref={strip} aria-label={label} className={cn("ui-tabs__groups shrink-0 px-4", className)}>
+      <nav ref={strip} aria-label={label} className={cn(toolbar ? "ws-toolstrip" : "ui-tabs__groups shrink-0 px-4", className)}>
         {groups.map((g, gi) => (
-          <div key={`${g.name}-${gi}`} role="group" aria-labelledby={g.name ? `${barId}-g${gi}` : undefined} className="ui-tabs__grp">
-            {g.name && <span id={`${barId}-g${gi}`} className="ui-tabs__cap">{g.name}</span>}
-            <div className="ui-tabs__list ui-tabs__list--grp">{g.items.map(link)}</div>
+          <div key={`${g.name}-${gi}`} role="group" aria-labelledby={g.name ? `${barId}-g${gi}` : undefined} className={toolbar ? "ws-toolstrip__grp" : "ui-tabs__grp"}>
+            {g.name && <span id={`${barId}-g${gi}`} className={toolbar ? "sr-only" : "ui-tabs__cap"}>{g.name}</span>}
+            <div className={toolbar ? "ws-toolstrip__list" : "ui-tabs__list ui-tabs__list--grp"}>{g.items.map(link)}</div>
           </div>
         ))}
       </nav>

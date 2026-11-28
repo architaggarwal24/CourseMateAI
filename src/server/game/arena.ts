@@ -1270,8 +1270,10 @@ export async function leaderboard(ctx: RequestContext, userId: number, topic: st
     ? sql`difficulty = ${difficulty} AND created_at >= ${iso(weekStart())}`
     : docHash ? sql`topic_key = ${normTopic(topic)} AND difficulty = ${difficulty} AND doc_hash = ${docHash}` : sql`topic_key = ${normTopic(topic)} AND difficulty = ${difficulty}`;
   const rows = await ctx.db.all<{ user_id: number; username: string; grade: string; accuracy: number; time_seconds: number; created_at: string; topic: string }>(sql`
-    SELECT * FROM (SELECT s.*, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY accuracy DESC, time_seconds ASC, created_at ASC) AS rn
-      FROM arena_scores s WHERE ${where}) WHERE rn = 1 ORDER BY accuracy DESC, time_seconds ASC, created_at ASC LIMIT 100`);
+    SELECT b.*, coalesce(u.display_username, u.username, b.username) AS username
+      FROM (SELECT s.*, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY accuracy DESC, time_seconds ASC, created_at ASC) AS rn
+        FROM arena_scores s WHERE ${where}) b LEFT JOIN user u ON u.id = b.user_id
+      WHERE b.rn = 1 ORDER BY b.accuracy DESC, b.time_seconds ASC, b.created_at ASC LIMIT 100`);   // today's name, not the one at win time
   return rows.map((r, i) => ({
     rank: i + 1, username: r.username, grade: r.grade, accuracy: r.accuracy, time: r.time_seconds, date: r.created_at.slice(0, 10),
     is_me: r.user_id === userId, ...(scope === "global" ? { topic: r.topic } : {}),

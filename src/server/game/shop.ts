@@ -85,8 +85,9 @@ export async function purchase(ctx: RequestContext, p: Player, itemId: string) {
   if (it.consumable) await addInventory(ctx, p.id, itemId);
   if (it.consumable && itemId in STACK_LIMITS) {
     const held = ((await inventory(ctx, p.id))[itemId] ?? 0) + Number((await activeBuffs(ctx, p.id))[ITEM_TO_BUFF[itemId]]?.count ?? 0);
-    if (held > STACK_LIMITS[itemId]) {
-      await consumeInventory(ctx, p.id, itemId);
+    // refunded only when the extra potion really comes back out of the bag (audit run 3: a use racing the purchase
+    // could take it first, and both the potion and the coins were kept)
+    if (held > STACK_LIMITS[itemId] && await consumeInventory(ctx, p.id, itemId)) {
       await recordRewardEvent(ctx, p.id, "shop_refund", 0, it.price, itemId, `${key}:refund`);
       return { ok: false, reason: `Max stack of ${STACK_LIMITS[itemId]} reached — use one in arena first!` };
     }
@@ -134,7 +135,13 @@ export async function useItem(ctx: RequestContext, p: Player, itemId: string) {
   if (((await inventory(ctx, p.id))[itemId] ?? 0) < 1) throw new HttpError(400, "item_not_owned", "You don't have that item in your inventory.");
   // take it first, so two parallel uses can't both apply one potion
   if (!await consumeInventory(ctx, p.id, itemId)) throw new HttpError(400, "item_not_owned", "You don't have that item in your inventory.");
-  const result = await applyBuff(ctx, p, it.effect);
+  let result: Awaited<ReturnType<typeof applyBuff>>;
+  try {
+    result = await applyBuff(ctx, p, it.effect);
+  } catch (e) {
+    await addInventory(ctx, p.id, itemId);                       // busy or failed: the potion comes back
+    throw e;
+  }
   if (!result.ok) {
     await addInventory(ctx, p.id, itemId);                       // give it back
     throw new HttpError(400, "item_not_usable", result.reason || "You can't use that item right now.");

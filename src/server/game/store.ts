@@ -167,10 +167,14 @@ export async function modifyAvatar(ctx: RequestContext, userId: number, mutate: 
   extra: Partial<{ championId: string; championSetAt: string }> = {}): Promise<Avatar> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const a = await getAvatar(ctx, userId);
+    // compared on the stored lists too, not only the timestamp (two writes in one millisecond share it; audit run 2)
+    const before = { equipped: JSON.stringify(a.equipped), owned: JSON.stringify(a.owned) };
     mutate(a.equipped, a.owned);
     const t = nowIso();
     const done = await ctx.db.update(userAvatar).set({ equippedJson: JSON.stringify(a.equipped), ownedJson: JSON.stringify(a.owned), updatedAt: t, ...extra })
-      .where(and(eq(userAvatar.userId, userId), eq(userAvatar.updatedAt, a.updatedAt))).returning({ u: userAvatar.userId }).all();
+      .where(and(eq(userAvatar.userId, userId), eq(userAvatar.updatedAt, a.updatedAt),
+        sql`json(${userAvatar.equippedJson}) = json(${before.equipped})`, sql`json(${userAvatar.ownedJson}) = json(${before.owned})`))
+      .returning({ u: userAvatar.userId }).all();
     if (done.length) return { ...a, ...(extra.championId ? { championId: extra.championId, championSetAt: extra.championSetAt ?? a.championSetAt } : {}), updatedAt: t };
   }
   throw new Error("avatar busy");

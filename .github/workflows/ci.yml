@@ -21,6 +21,8 @@ jobs:
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # the job never pushes; no token left in .git/config for scripts to read
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -41,8 +43,9 @@ jobs:
   #
   # Security audit run 2: the job runs in the "production" environment. In GitHub -> Settings -> Environments ->
   # production, set "Deployment branches" to main only and move the two Cloudflare secrets there (Environment
-  # secrets), so a workflow edited on another branch can't reach them. The token is given only to the steps that
-  # talk to Cloudflare, not to npm install scripts or the build.
+  # secrets), so a workflow edited on another branch can't reach them. The token is in the environment of only the
+  # steps that talk to Cloudflare (install scripts and the build can't read it there, though they run on the same
+  # machine first: a separate build job would be the stricter set-up).
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -58,6 +61,8 @@ jobs:
       NEXT_PUBLIC_SITE_URL: https://coursemateai.architaggarwal.workers.dev
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # the job never pushes; no token left in .git/config for scripts to read
       - name: Cloudflare is set up
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -78,7 +83,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: node_modules
-          key: node-modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: deploy-node-modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}   # its own key: deploy never reuses a test job's install
       - if: steps.deps.outputs.cache-hit != 'true'
         run: npm ci
       # Next.js reuses the previous build's work for files that didn't change.

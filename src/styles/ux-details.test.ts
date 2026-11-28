@@ -116,7 +116,7 @@ describe("UX details", () => {
   });
   it("on a phone the workspace title shares its row with the action (Sign out, Replace) instead of pushing it below", () => {
     const study = read("components/study/study.css");
-    expect(study).toMatch(/@media \(max-width: 1023px\) \{ \.ws-top__tabs \{[^}]*\} \.ws-doc \{ flex: 1 1 0; \}/);
+    expect(study).toMatch(/@media \(max-width: 767px\) \{ \.ws-top \{ flex-wrap: nowrap; \} \.ws-doc \{ flex: 1 1 0; \} \}/);
     expect(read("components/shell/AccountNav.tsx")).toMatch(/className="ws-doc__meta"><span className="truncate/);
   });
 });

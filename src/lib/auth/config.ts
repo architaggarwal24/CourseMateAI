@@ -5,9 +5,11 @@ export interface AuthConfig {
   email_delivery: boolean;
   verification_required: boolean;
   invite_only: boolean;
+  /** Cloudflare Turnstile's site key when sign-up, sign-in and reset need a bot check (lib/auth/captcha.ts). */
+  turnstile_site_key: string | null;
 }
 
-const FALLBACK: AuthConfig = { google: false, github: false, email_delivery: false, verification_required: false, invite_only: false };
+const FALLBACK: AuthConfig = { google: false, github: false, email_delivery: false, verification_required: false, invite_only: false, turnstile_site_key: null };
 let cached: Promise<AuthConfig> | null = null;
 
 export function fetchAuthConfig(): Promise<AuthConfig> {

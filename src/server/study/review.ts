@@ -7,7 +7,7 @@
 import { and, count, desc, eq, gt, inArray, isNull, lte, min, sql, sum } from "drizzle-orm";
 import { createEmptyCard, fsrs, generatorParameters, type Card, type Grade, type State } from "ts-fsrs";
 import type { CurrentUser, RequestContext } from "../context";
-import { courses, documents, reviewItems, reviewLogs } from "../db/schema";
+import { conceptMastery, courses, documents, missedQuestions, reviewItems, reviewLogs } from "../db/schema";
 import { HttpError } from "../http";
 import { cleanText, questionKey, stamp } from "./text";
 import { courseMembers } from "./documents";
@@ -15,6 +15,20 @@ import { hasFeature } from "./plan";
 
 
 export const NEW_PER_DAY = 20;
+// How much study history one account may keep (security audit run 2, deferred unit): flashcard grades and answers
+// can come from the client at up to 120 a minute, so without a ceiling one account could fill the database. A real
+// student stays far below these; past one, new cards and concepts are simply not added (existing ones still update),
+// and grading stops for the day.
+export const MAX_REVIEW_ITEMS = 5000;
+export const MAX_CONCEPTS = 5000;
+export const MAX_MISSED_QUESTIONS = 5000;
+export const MAX_GRADES_PER_DAY = 1000;
+
+/** Whether `userId` has fewer than `cap` rows in `table` (every table here is indexed by user first). */
+export async function hasRoom(ctx: RequestContext, table: typeof reviewItems | typeof conceptMastery | typeof missedQuestions, userId: number, cap: number) {
+  const r = await ctx.db.select({ n: count() }).from(table).where(eq(table.userId, userId)).get();
+  return Number(r?.n ?? 0) < cap;
+}
 export const LEARN_AHEAD_MS = 20 * 60_000;
 export const MAX_CARDS_PER_ADD = 100;
 const MAX_FRONT = 2000, MAX_BACK = 1000, MAX_EXPLANATION = 2000, MAX_CONCEPT = 200;
@@ -44,6 +58,9 @@ export async function upsertItem(ctx: RequestContext, userId: number, docHash: s
   const concept = cleanText(card.concept, MAX_CONCEPT, true) || null;
   const explanation = cleanText(card.explanation, MAX_EXPLANATION) || null;
   const t = stamp(now);
+  const known = await ctx.db.select({ id: reviewItems.id }).from(reviewItems)
+    .where(and(eq(reviewItems.userId, userId), eq(reviewItems.docHash, docHash), eq(reviewItems.itemKey, key))).get();
+  if (!known && !(await hasRoom(ctx, reviewItems, userId, MAX_REVIEW_ITEMS))) return null;
   const row = await ctx.db.insert(reviewItems).values({
     userId, docHash, itemKey: key, source: card.source, concept, conceptKey: concept ? conceptKey(concept) : null,
     front, back, explanation, due: t, createdAt: t, updatedAt: t,
@@ -199,6 +216,11 @@ export async function grade(ctx: RequestContext, userId: number, itemId: number,
   const row = await getItem(ctx, userId, itemId);
   if (opts.reps !== undefined && opts.reps !== null && Number(opts.reps) !== row.reps) {
     throw new HttpError(409, "review_stale", "This card was already graded.", null, { item: (await publicItems(ctx, userId, [row], now))[0] });
+  }
+  const graded = await ctx.db.select({ n: count() }).from(reviewLogs)
+    .where(and(eq(reviewLogs.userId, userId), eq(reviewLogs.localDate, today(now)))).get();
+  if (Number(graded?.n ?? 0) >= MAX_GRADES_PER_DAY) {
+    throw new HttpError(429, "review_daily_limit", `That's ${MAX_GRADES_PER_DAY} reviews today: the queue opens again tomorrow.`);
   }
   const wasNew = row.reps === 0;
   const before = wasNew ? { ...createEmptyCard(now), due: new Date(row.due) } : toCard(row);

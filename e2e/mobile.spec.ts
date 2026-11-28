@@ -52,11 +52,12 @@ test.describe("360px: room for the content", () => {
     if (await news.count()) expect((await news.boundingBox())!.y).toBeGreaterThan(review.y);
   });
 
-  test("Study: the document bar and the tool tabs take a slim band; the tabs still name their groups for screen readers", async ({ page }) => {
+  test("Study: the document bar is one slim row; the tools come up in a sheet that names their groups", async ({ page }) => {
     await openPage(page, PAGES.find((p) => p.name === "study: chat")!);
-    const tabs = (await page.getByRole("navigation", { name: "Study tools" }).boundingBox())!;
-    expect(tabs.y + tabs.height).toBeLessThanOrEqual(140);
-    await expect(page.getByRole("group", { name: "Practice" })).toBeAttached();
+    const bar = (await page.locator("header[aria-label='Active document']").boundingBox())!;
+    expect(bar.y + bar.height).toBeLessThanOrEqual(100);
+    await page.getByRole("button", { name: /:\s*change tool/ }).click();
+    await expect(page.getByRole("dialog", { name: "Study tools" }).getByRole("group", { name: "Practice" })).toBeVisible();
   });
 
   test("Hero: a slim header with a menu (no Esc on a phone), readable tab labels, compact arena modes", async ({ page }) => {

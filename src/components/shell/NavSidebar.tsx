@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BookOpen, GraduationCap, Home, PanelLeft, Repeat, Search, type IconType } from "@/components/ui/icons";
+import { BookOpen, GraduationCap, Home, Repeat, Search, type IconType } from "@/components/ui/icons";
 import UserMenu from "@/components/shell/UserMenu";
 import Logo from "@/components/brand/Logo";
 import { dueBadge, useReview } from "@/hooks/useReview";
@@ -77,10 +77,11 @@ export function useSidebarShortcut() {
 }
 
 /**
- * The Study world's sidebar (hidden below md; phones get BottomNav). Search (Ctrl K) on top, then Study (Today,
- * Study, Review with its due count, Mock exam) and your Courses (when the plan has them), the portal into the Hero
- * world, and you at the bottom (the Hero world has a panel of its own: HeroSidebar). It collapses to a 64px icon rail (the button beside the logo, or Ctrl+B): every link keeps its name
- * for screen readers and shows it as a tooltip on hover and focus.
+ * The Study world's rail (Stage 4; hidden below md, where phones get BottomNav): one 64px column of icons. Search
+ * (Ctrl K) on top, then Today, Study, Review (with its due count), Mock exam and Focus mode, the portal into the Hero
+ * world, and you at the bottom. Every link keeps its name for screen readers and shows it as a tooltip on hover and
+ * focus. Courses and PDFs are picked in the workspace's tool bar (the switcher on the course's name), so the rail
+ * stays the same on every screen. (The Hero world has a panel of its own: HeroSidebar.)
  */
 export default function NavSidebar() {
   // The tab lives in the query string; while a page is prerendered there is none yet (useSearchParams suspends).
@@ -93,13 +94,11 @@ function WithQuery() {
 
 function Sidebar({ tab, doc }: { tab: string | null; doc: string | null }) {
   const pathname = usePathname();
-  const collapsed = useSidebarCollapsed();
   const paletteKey = useShortcutLabel(["mod", "K"]);
-  const toggleKey = useShortcutLabel(["mod", "B"]);
   const due = useReview((s) => dueBadge(s.stats));
-  const { courses, locked } = useCourses();
+  const { courses } = useCourses();
 
-  useSidebarShortcut();
+  useSidebarShortcut();                                         // Ctrl+B still folds the Hero panel
 
   const inStudy = pathname === ROUTES.study;
   const study: Item[] = [
@@ -110,13 +109,9 @@ function Sidebar({ tab, doc }: { tab: string | null; doc: string | null }) {
   ];
 
   return (
-    <aside className="side" data-collapsed={collapsed || undefined}>
+    <aside className="side" data-rail="">
       <div className="side__top">
         <Link href={ROUTES.today} className="side__brand" aria-label="CourseMateAI, go to Today"><Logo size={24} /></Link>
-        <button type="button" className="side__toggle" onClick={toggleSidebar} aria-expanded={!collapsed}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={`${collapsed ? "Expand" : "Collapse"} sidebar (${toggleKey})`}>
-          <PanelLeft size={18} aria-hidden="true" />
-        </button>
       </div>
 
       <button type="button" className="side__search" onClick={openCommandPalette} data-tip={`Search (${paletteKey})`}>
@@ -132,19 +127,6 @@ function Sidebar({ tab, doc }: { tab: string | null; doc: string | null }) {
             <Timer size={18} aria-hidden="true" className="side__icon" /><span className="side__label">Focus mode</span>
           </button>
         </Group>
-        {!locked && courses.length > 0 && (
-          <Group id="side-courses" title="Courses">
-            {courses.slice(0, 6).map((c) => (
-              <Link key={c.id} href={ROUTES.studyTab("overview", undefined, c.id)} className="side__link side__course"
-                aria-current={inStudy && doc === c.id ? "page" : undefined} data-tip={c.name}>
-                <span className="side__dot" aria-hidden="true" />
-                <span className="side__label">{c.name}</span>
-                <span className="side__meta" aria-hidden="true">{c.documents.length}</span>
-                <span className="sr-only">, {c.documents.length} {c.documents.length === 1 ? "PDF" : "PDFs"}</span>
-              </Link>
-            ))}
-          </Group>
-        )}
       </nav>
 
       <HeroChip />

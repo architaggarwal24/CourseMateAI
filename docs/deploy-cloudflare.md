@@ -94,6 +94,12 @@ Sign up as the owner before anyone else can. Until the email is verified the acc
   - Codes are written to the Worker's log, for you.
   - Students can't reset a forgotten password themselves. You can ban and re-invite, or set up email.
 
+**Bot check (Cloudflare Turnstile):** optional, recommended once the site is public.
+1. Cloudflare dashboard → *Turnstile* → *Add widget*: hostname `coursemateai.<you>.workers.dev` (and your own domain), mode *Managed*.
+2. Set `TURNSTILE_SITE_KEY` (a plain variable: it is shown in the page) and `npx wrangler secret put TURNSTILE_SECRET_KEY`.
+
+With both set, sign-up, sign-in and password-reset requests need a passed check (most people never see it; it shows above the button only when Cloudflare wants a click). With either missing, the check is off.
+
 **Google sign-in:**
 1. In Google Cloud Console → APIs & Services → Credentials, create an *OAuth client ID* of type *Web application*.
 2. Under *Authorised redirect URIs*, add `https://<your address>/api/auth/callback/google`.
@@ -231,6 +237,25 @@ A deploy doesn't cut off people already using the app: requests that are already
 Don't also connect the repository under Workers Builds in the dashboard (Worker → Settings → Build): every push would deploy twice, and Workers Builds skips the tests and the D1 migrations. If it is connected, disconnect it there.
 
 **Renaming the Worker:** change `"name"` and the `WORKER_SELF_REFERENCE` `"service"` in `wrangler.jsonc` together, deploy (a new Worker is created), set its Variables and Secrets again (they belong to a Worker), then delete the old Worker. D1 and R2 aren't touched.
+
+## Staging (for security testing)
+
+A second copy of the app with its own Worker, database, file bucket and search index, for PentAGI and other tests that create accounts and spend AI. `wrangler.jsonc` has it as the `staging` environment.
+
+1. Once:
+   ```
+   npx wrangler d1 create coursemate-staging --location apac
+   npx wrangler r2 bucket create coursemate-files-staging
+   npx wrangler vectorize create coursemate-chunks-staging --dimensions=384 --metric=cosine
+   npx wrangler vectorize create-metadata-index coursemate-chunks-staging --property-name=doc --type=string
+   ```
+   Paste the database id over `PASTE_STAGING_DATABASE_ID` in `wrangler.jsonc`.
+2. Its settings, with `--env staging` on each: `npx wrangler secret put BETTER_AUTH_SECRET --env staging` (a new value), `OWNER_EMAIL`, and an AI key. Leave email and Turnstile unset (or use Turnstile's test keys).
+3. `npm run db:migrate:staging`, then `npm run cf:deploy:staging`.
+
+Staging is public on its `workers.dev` address while it is deployed, with no bot check and your AI key. Keep its AI budget low (Admin → AI), and when you're not testing, turn its address off: Workers & Pages → `coursemateai-staging` → Settings → Domains & Routes → `workers.dev` → Disable (or delete the Worker).
+
+Never point a test tool at production.
 
 ## Payments (Stage 4.6)
 

@@ -315,6 +315,38 @@ describe("deleting", () => {
     expect((await restore.POST(b.request(`/api/v1/trash/${one}/restore`, { method: "POST" }), params({ id: one }))).status).toBe(404);
   });
 
+  it("deleted for good, a PDF takes what was made from it too, unless another copy of the file is still kept (audit run 2)", async () => {
+    const b = await person("owner@example.com", "boss");
+    const one = (await uploadPdf(b, "One.pdf")).id;
+    const db = p.env.DB;
+    const { user_id: uid, file_hash: hash } = (await db.prepare("SELECT user_id, file_hash FROM documents WHERE id = ?").bind(one).first<{ user_id: number; file_hash: string }>())!;
+    const t = new Date().toISOString();
+    const seed = () => db.batch([
+      db.prepare("INSERT OR IGNORE INTO review_items (user_id, doc_hash, item_key, source, front, back, due, created_at, updated_at) VALUES (?, ?, 'k', 'flashcard', 'f', 'b', ?, ?, ?)").bind(uid, hash, t, t, t),
+      db.prepare("INSERT OR IGNORE INTO concept_mastery (user_id, doc_hash, concept_key, concept, seen, last_seen_at) VALUES (?, ?, 'c', 'c', 1, ?)").bind(uid, hash, t),
+      db.prepare("INSERT OR IGNORE INTO missed_questions (user_id, doc_hash, text_key, concept_key, concept, source, question, correct_answer, missed_at) VALUES (?, ?, 'q', 'c', 'c', 'quiz', 'q', 'a', ?)").bind(uid, hash, t),
+    ]);
+    const left = async () => Number(await db.prepare("SELECT (SELECT count(*) FROM review_items WHERE doc_hash = ?1) + (SELECT count(*) FROM concept_mastery WHERE doc_hash = ?1) + (SELECT count(*) FROM missed_questions WHERE doc_hash = ?1) AS n").bind(hash).first("n"));
+    await seed();
+    // the same file also in a second document: deleting the first keeps the shared study data
+    const twin = (await uploadPdf(b, "One.pdf", BIOLOGY, { sessionId: crypto.randomUUID() })).id;
+    await doc.DELETE(b.request(`/api/v1/documents/${one}`, { method: "DELETE" }), params({ id: one }));
+    await trashItem.DELETE(b.request(`/api/v1/trash/${one}`, { method: "DELETE" }), params({ id: one }));
+    expect(await left()).toBe(3);
+    await doc.DELETE(b.request(`/api/v1/documents/${twin}`, { method: "DELETE" }), params({ id: twin }));
+    await trashItem.DELETE(b.request(`/api/v1/trash/${twin}`, { method: "DELETE" }), params({ id: twin }));
+    expect(await left()).toBe(0);
+  });
+
+  it("an id waiting in the Trash can't be used for a new upload (audit run 2)", async () => {
+    const b = await person("owner@example.com", "boss");
+    const id = (await uploadPdf(b, "One.pdf")).id;
+    await doc.DELETE(b.request(`/api/v1/documents/${id}`, { method: "DELETE" }), params({ id }));
+    const again = await uploadPdf(b, "Other.pdf", BIOLOGY, { sessionId: id });
+    expect(again.start.status).toBe(409);
+    expect((await restore.POST(b.request(`/api/v1/trash/${id}/restore`, { method: "POST" }), params({ id }))).status).toBe(200);
+  });
+
   it("parallel restores can't pass the plan's document count either (security audit run 1)", async () => {
     const b = await person("free@example.com", "freeuser");
     const ids: string[] = [];

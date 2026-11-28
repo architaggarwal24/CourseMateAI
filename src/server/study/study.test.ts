@@ -228,6 +228,22 @@ describe("quizzes", () => {
     expect(again.topic).toBe("mitochondria ATP respiration (retry)");
   });
 
+  it("retries stop at the account's ceiling on open quizzes (audit run 3: a retry costs no AI call)", async () => {
+    const b = await person(mail, "free@example.com", "free");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    const q = await json(await quiz.POST(post(b, "/api/v1/quiz", { topic: "mitochondria ATP respiration", num_questions: 3, question_type: "MCQ", session_id: id })));
+    for (const qid of [1, 2, 3]) await quizAnswer.POST(post(b, "/api/v1/quiz/answer", { quiz_id: q.quiz_id, question_id: qid, answer: "DNA" }));
+    await quizFinish.POST(post(b, "/api/v1/quiz/finish", { quiz_id: q.quiz_id }));
+    const uid = (await p.env.DB.prepare("SELECT user_id FROM quizzes WHERE id = ?").bind(q.quiz_id).first<number>("user_id"))!;
+    const t = new Date().toISOString();
+    await p.env.DB.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 50)
+      INSERT INTO quizzes (id, user_id, session_id, topic, question_type, questions_json, question_count, created_at)
+      SELECT 'open-' || i, ?1, ?2, 'x (retry)', 'MCQ', '[]', 0, ?3 FROM n`).bind(uid, id, t).run();
+    const stop = await quizRetry.POST(post(b, "/api/v1/quiz/retry", { quiz_id: q.quiz_id }));
+    expect(stop.status).toBe(429);
+    expect((await json(stop)).error.code).toBe("quiz_limit");
+  });
+
   it("shuffles multiple-choice options but leaves True/False alone", () => {
     const q = { question: "Q?", options: ["ATP", "DNA", "RNA", "Fat"], correct_answer: "ATP", explanation: "", difficulty: "easy" as const };
     const seq = [0.1, 0.9, 0.5];
@@ -323,6 +339,30 @@ describe("flashcards, notes and history", () => {
 });
 
 describe("the review queue", () => {
+  it("one account's review history has a ceiling: past it nothing new is added, and grading stops for the day (audit run 2)", async () => {
+    const b = await person(mail, "owner@example.com", "boss");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    const db = p.env.DB;
+    const { user_id: uid, file_hash: hash } = (await db.prepare("SELECT user_id, file_hash FROM documents WHERE id = ?").bind(id).first<{ user_id: number; file_hash: string }>())!;
+    const t = new Date().toISOString();
+    const fill = (sql: string, n: number) => db.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${n}) ${sql}`).bind(uid, hash, t).run();
+    await fill("INSERT INTO review_items (user_id, doc_hash, item_key, source, front, back, due, created_at, updated_at) SELECT ?1, ?2, 'k' || i, 'flashcard', 'f' || i, 'b', ?3, ?3, ?3 FROM n", 5000);
+    const card = (front: string, concept: string) => cardReview.POST(post(b, "/api/v1/study/flashcards/review", { session_id: id, concept, correct: false, front, back: "Mitochondria" }));
+    const full = await json(await card("What makes ATP?", "Mitochondria"));
+    expect(full).toMatchObject({ ok: true, review_item: null, mastery: { seen: 1 } });         // no new card; the concept still counts
+
+    await fill("INSERT INTO concept_mastery (user_id, doc_hash, concept_key, concept, seen, last_seen_at) SELECT ?1, ?2, 'c' || i, 'c' || i, 1, ?3 FROM n", 5000);
+    expect((await json(await card("Q?", "Brand new concept"))).mastery).toBeNull();            // no new concept
+    expect((await json(await card("Q?", "Mitochondria"))).mastery).toMatchObject({ seen: 2 }); // known ones still update
+
+    const item = (await db.prepare("SELECT id FROM review_items WHERE user_id = ? LIMIT 1").bind(uid).first<{ id: number }>())!.id;
+    await db.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000)
+      INSERT INTO review_logs (user_id, item_id, rating, was_new, reviewed_at, local_date) SELECT ?1, ?2, 3, 0, ?3, ?4 FROM n`).bind(uid, item, t, t.slice(0, 10)).run();
+    const stop = await reviewGrade.POST(post(b, "/api/v1/review/grade", { item_id: item, rating: 3 }));
+    expect(stop.status).toBe(429);
+    expect((await json(stop)).error.code).toBe("review_daily_limit");
+  });
+
   it("is locked on Free (stats still answer); on a plan with it, cards are added, graded and removed", async () => {
     const free = await person(mail, "free@example.com", "free");
     expect(await json(await reviewStats.GET(free.request("/api/v1/review/stats")))).toMatchObject({ due: 0, locked: true });

@@ -167,7 +167,11 @@ export async function upgrade(ctx: RequestContext, userId: number, itemId: unkno
   const took = await spend(ctx, userId, it.next.common, it.next.rare);
   if (!took) throw short();
   const paid = await recordRewardEvent(ctx, userId, "forge_upgrade", 0, -it.next.coins, `${it.id}:${it.tier + 1}`, `u${userId}:forge:${it.id}:${it.tier + 1}`);
-  if (!paid.applied) { await giveBack(ctx, userId, took); throw new HttpError(402, "not_enough_coins", `That costs ${it.next.coins} coins.`); }
+  if (!paid.applied) {
+    await giveBack(ctx, userId, took);
+    if ("reason" in paid && paid.reason === "duplicate") throw new HttpError(409, "already_upgraded", "That upgrade just went through. Refresh to see it.");
+    throw new HttpError(402, "not_enough_coins", `That costs ${it.next.coins} coins.`);
+  }
   const t = nowIso();
   await ctx.db.insert(itemProgress).values({ userId, itemId: it.id, xp: it.xp - it.next.xp, tier: it.tier + 1, updatedAt: t })
     .onConflictDoUpdate({ target: [itemProgress.userId, itemProgress.itemId], set: { xp: it.xp - it.next.xp, tier: it.tier + 1, updatedAt: t } });
@@ -184,7 +188,11 @@ export async function saddle(ctx: RequestContext, userId: number, petId: unknown
   const took = await spend(ctx, userId, 0, SADDLE.rare);           // materials first (see upgrade)
   if (!took) throw new HttpError(409, "not_enough_materials", `A saddle needs ${SADDLE.rare} rare materials.`);
   const paid = await recordRewardEvent(ctx, userId, "saddle", 0, -SADDLE.coins, it.id, `u${userId}:saddle:${it.id}`);
-  if (!paid.applied) { await giveBack(ctx, userId, took); throw new HttpError(402, "not_enough_coins", `A saddle costs ${SADDLE.coins} coins.`); }
+  if (!paid.applied) {
+    await giveBack(ctx, userId, took);
+    if ("reason" in paid && paid.reason === "duplicate") throw new HttpError(409, "already_saddled", "That saddle just went on. Refresh to see it.");
+    throw new HttpError(402, "not_enough_coins", `A saddle costs ${SADDLE.coins} coins.`);
+  }
   await ctx.db.update(itemProgress).set({ saddled: true, updatedAt: nowIso() })
     .where(and(eq(itemProgress.userId, userId), eq(itemProgress.itemId, it.id), eq(itemProgress.saddled, false)));
   return forgeView(ctx, userId, heroStyles);

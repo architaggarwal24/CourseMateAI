@@ -17,9 +17,9 @@
 .app-shell > :not(.app-backdrop, .fx-coin-rain, .fx-ach, .portal-fx, .focusbar) { position: relative; z-index: 1; }
 
 /* ── Sidebar ─────────────────────────────────────────────────────────────────────────────────────────────────── *
- * Expanded: logo, search, three labelled groups, you at the bottom. Collapsed (html[data-sidebar="collapsed"], set
- * before first paint; components/shell/NavSidebar.tsx): a 64px icon rail, labels kept for screen readers and shown
- * as tooltips on hover and focus. */
+ * Study (Stage 4): one 64px icon rail (NavSidebar, .side[data-rail]); labels are kept for screen readers and shown
+ * as tooltips on hover and focus. The Hero panel (HeroSidebar) is wide, or the same rail when collapsed
+ * (html[data-sidebar="collapsed"], set before first paint). */
 .side {
   display: none;
   width: 15.5rem;
@@ -69,33 +69,34 @@
 .side__meta { flex: none; font-size: 0.75rem; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .side__foot { border-top: 1px solid var(--color-border); }
 
-/* the rail */
-html[data-sidebar="collapsed"] .side { width: 4rem; }
-html[data-sidebar="collapsed"] .side__top { flex-direction: column; padding: var(--space-3) 0 var(--space-1); }
-html[data-sidebar="collapsed"] .brand__word,
-html[data-sidebar="collapsed"] .side__kbd,
-html[data-sidebar="collapsed"] .side__meta,
-html[data-sidebar="collapsed"] .side__heading { display: none; }
-html[data-sidebar="collapsed"] .side__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-html[data-sidebar="collapsed"] .side__nav { padding: var(--space-2) 0.625rem; gap: var(--space-3); }
-html[data-sidebar="collapsed"] .side__group + .side__group { padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
-html[data-sidebar="collapsed"] .side__link,
-html[data-sidebar="collapsed"] .side__search { justify-content: center; width: 2.75rem; min-height: 2.75rem; padding: 0; margin: 0 auto; }
-html[data-sidebar="collapsed"] .side__search { border-color: transparent; background: none; }
-html[data-sidebar="collapsed"] .side__link .nav-badge { position: absolute; top: 3px; right: 2px; }
-html[data-sidebar="collapsed"] .umenu { justify-content: center; padding-inline: 0; }
-html[data-sidebar="collapsed"] .umenu__who,
-html[data-sidebar="collapsed"] .umenu__chev { display: none; }
+/* the rail: the Study world's sidebar is always one (Stage 4: .side[data-rail], NavSidebar); the Hero panel becomes
+ * one when collapsed (html[data-sidebar="collapsed"], Ctrl+B) */
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) { width: 4rem; }
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__top { flex-direction: column; padding: var(--space-3) 0 var(--space-1); }
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .brand__word,
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__kbd,
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__meta,
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__heading { display: none; }
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__nav { padding: var(--space-2) 0.625rem; gap: var(--space-3); }
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__group + .side__group { padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__link,
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__search { justify-content: center; width: 2.75rem; min-height: 2.75rem; padding: 0; margin: 0 auto; }
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__search { border-color: transparent; background: none; }
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__link .nav-badge { position: absolute; top: 3px; right: 2px; }
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .umenu { justify-content: center; padding-inline: 0; }
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .umenu__who,
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .umenu__chev { display: none; }
 /* rail tooltips: the label beside the icon, on hover and keyboard focus */
-html[data-sidebar="collapsed"] .side [data-tip]:hover::after,
-html[data-sidebar="collapsed"] .side [data-tip]:focus-visible::after {
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) [data-tip]:hover::after,
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) [data-tip]:focus-visible::after {
   content: attr(data-tip); position: absolute; z-index: 50; left: calc(100% + 0.625rem); top: 50%; translate: 0 -50%;
   padding: 0.3rem 0.55rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
   background: var(--color-elevated); color: var(--color-text); box-shadow: var(--shadow-md);
   font: 500 0.78rem var(--font-sans); white-space: nowrap; pointer-events: none;
 }
-html[data-sidebar="collapsed"] .side__search { position: relative; }
-html[data-sidebar="collapsed"] .side__nav { overflow: visible; }
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__search { position: relative; }
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__nav { overflow: visible; }
 
 /* ── Phone tab bar ───────────────────────────────────────────────────────────────────────────────────────────── */
 .bottom {

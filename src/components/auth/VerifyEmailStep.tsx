@@ -5,6 +5,7 @@ import { MailCheck } from "@/components/ui/icons";
 import { Button, Card } from "@/components/ui";
 import { sendVerificationCode, verifyEmail } from "@/lib/auth/auth-api";
 import CodeField from "./CodeField";
+import { TurnstileSlot } from "./TurnstileSlot";
 
 /**
  * "We emailed you a code": enter it to confirm the address. `sent` says whether a code is already on its way (sign-up
@@ -55,6 +56,7 @@ export default function VerifyEmailStep({ email, password, sent = true, onVerifi
       {note && <p className="text-sm text-fg-2" role="status">{note}</p>}
       {hasCode && <CodeField value={code} onChange={(v) => { setCode(v); setError(""); }} error={error || undefined} />}
       {!hasCode && error && <Card tone="danger" pad="sm" role="alert"><p className="text-sm text-ink-red">{error}</p></Card>}
+      <TurnstileSlot />
       <div className="flex flex-wrap gap-3">
         {hasCode && <Button type="submit" variant="primary" loading={busy}>Verify</Button>}
         <Button variant={hasCode ? "ghost" : "primary"} onClick={() => void send()} disabled={busy}>

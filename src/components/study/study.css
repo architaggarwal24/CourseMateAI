@@ -29,11 +29,72 @@
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--glass-border);
 }
-/* the tabs scroll sideways on a narrow screen (their own scroll box, so the workspace never shifts) */
-.ws-top__tabs { order: 2; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+/* The tool bar (Stage 4): one row. From md up every tool is a button in it (SubNav variant="toolbar"): icon only
+ * up to 1439px, with a tooltip; icon and name from 1440px (where the row has room for all eight names). On a phone the row holds one button instead, the open tool,
+ * which brings up the tools in a bottom sheet (ToolSheet). */
+.ws-top__tabs { order: 2; min-width: 0; display: flex; align-items: center; }
 .ws-top__end { order: 3; margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
-/* below 1024 the tabs take their own row; the title shrinks (and truncates) so the action stays beside it */
-@media (max-width: 1023px) { .ws-top__tabs { order: 4; flex-basis: 100%; } .ws-doc { flex: 1 1 0; } }
+.ws-doc { flex: 0 1 auto; }
+@media (max-width: 767px) { .ws-top { flex-wrap: nowrap; } .ws-doc { flex: 1 1 0; } }
+/* phones: the name gets the room the document's icon took (the tool button beside it says where you are) */
+@media (max-width: 767px) { .ws-doc__icon { display: none; } }
+
+.ws-toolstrip { display: flex; align-items: center; gap: var(--space-2); }
+.ws-toolstrip__grp { display: flex; align-items: center; }
+.ws-toolstrip__grp + .ws-toolstrip__grp { padding-left: var(--space-2); border-left: 1px solid var(--color-border-subtle); }
+.ws-toolstrip__list { display: flex; align-items: center; gap: 2px; }
+.ws-tool { gap: var(--space-2); padding: 0 var(--space-3); min-height: 2.5rem; }
+.ws-tool__icon { flex: none; color: var(--color-muted); transition: color var(--motion-fast) var(--motion-ease); }
+.ws-tool:hover .ws-tool__icon, .ws-tool[aria-current="page"] .ws-tool__icon { color: var(--color-accent-text); }
+@media (max-width: 767px) { .ws-toolstrip { display: none; } }
+@media (min-width: 768px) and (max-width: 1439px) {
+  .ws-tool { width: 2.5rem; padding: 0; justify-content: center; }
+  .ws-tool__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ws-tool .ui-tab__badge { position: absolute; top: 1px; right: 0; margin: 0; }
+  .ws-tool[data-tip]:hover::after,
+  .ws-tool[data-tip]:focus-visible::after {
+    content: attr(data-tip); position: absolute; z-index: 50; top: calc(100% + 0.4rem); left: 50%; translate: -50% 0;
+    padding: 0.3rem 0.55rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+    background: var(--color-elevated); color: var(--color-text); box-shadow: var(--shadow-md);
+    font: 500 0.78rem var(--font-sans); white-space: nowrap; pointer-events: none;
+  }
+}
+
+/* phones: the open tool, as a button that brings up the sheet */
+.ws-sheet-btn {
+  display: none; align-items: center; gap: var(--space-1); flex: none; min-height: 2.75rem; padding: 0 var(--space-2);
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-elevated);
+  color: var(--color-text); font: 600 0.8125rem var(--font-sans); cursor: pointer;
+  transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease);
+}
+.ws-sheet-btn:hover { border-color: var(--color-border-strong); }
+.ws-sheet-btn:active { transform: scale(0.97); transition-duration: var(--motion-press); }
+.ws-sheet-btn svg:first-child { color: var(--color-accent-text); }
+.ws-sheet-btn__label { max-width: 6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-sheet-btn__chev { color: var(--color-muted); }
+.ws-sheet-btn__dot { width: 0.45rem; height: 0.45rem; border-radius: var(--radius-full); background: var(--color-accent); }
+@media (max-width: 767px) { .ws-sheet-btn { display: inline-flex; } }
+
+/* the sheet: every tool, grouped; 48px rows */
+.ws-sheet__nav { display: grid; gap: var(--space-4); }
+.ws-sheet__cap { margin: 0 0 var(--space-1); font-size: 0.75rem; font-weight: 600; color: var(--color-muted); }
+.ws-sheet__list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ws-sheet__link {
+  display: flex; align-items: center; gap: var(--space-3); min-height: 3rem; padding: 0 var(--space-3);
+  border-radius: var(--radius-md); color: var(--color-text-secondary); font-size: 0.9375rem; font-weight: 500; text-decoration: none;
+  transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
+}
+.ws-sheet__link:hover { background: var(--color-raised-hover); color: var(--color-text); }
+.ws-sheet__link[aria-current="page"] { background: var(--color-raised); color: var(--color-text); font-weight: 600; }
+.ws-sheet__icon { flex: none; color: var(--color-muted); }
+.ws-sheet__link[aria-current="page"] .ws-sheet__icon { color: var(--color-accent-text); }
+.ws-sheet__label { flex: 1; }
+/* the open tool's name is marked like a word on a page, as in the tool bar */
+.ws-sheet__link[aria-current="page"] .ws-sheet__label { position: relative; isolation: isolate; flex: 0 1 auto; margin-right: auto; }
+.ws-sheet__link[aria-current="page"] .ws-sheet__label::after {
+  content: ""; position: absolute; z-index: -1; inset: auto -0.2em 0.1em; height: 0.62em;
+  border-radius: 2px 3px 2px 4px; background: var(--highlighter); transform: skewX(-8deg);
+}
 
 .ws-doc { order: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-3); }
 .ws-doc__icon {
@@ -390,10 +451,6 @@
 /* ── Phones (the mobile pass): the document bar and the tool tabs take less of the screen ─────────────────────── */
 @media (max-width: 639.98px) {
   .ws-top { padding: var(--space-2) var(--space-3); gap: var(--space-2); }
-  /* the group names (Learn, Practice) stay for screen readers; on a phone the tabs alone say enough */
-  .ws-top .ui-tabs__cap { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .ws-top .ui-tabs__groups { gap: var(--space-2); }
-  .ws-top .ui-tabs__groups > .ui-tabs__grp + .ui-tabs__grp { padding-left: var(--space-2); }
   /* the tool's one-line description: the tab already says which tool this is */
   .ws-toolbar p { display: none; }
 }

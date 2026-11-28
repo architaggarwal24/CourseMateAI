@@ -18,7 +18,10 @@ test("the due count is on the Review nav item and the Review tab, and the keyboa
   await page.goto("/study?tab=chat&doc=doc-1");
   const nav = page.getByRole("navigation", { name: "Main" }).filter({ visible: true }).first();
   await expect(nav.getByRole("link", { name: /Review/ })).toContainText("2 cards to review");
-  const tabs = page.getByRole("navigation", { name: "Study tools" });
+  // the tool bar (or, on a phone, the tool sheet) shows the count on Review too
+  const phone = await page.getByRole("button", { name: /:\s*change tool/ }).isVisible();
+  if (phone) await page.getByRole("button", { name: /:\s*change tool/ }).click();
+  const tabs = phone ? page.getByRole("dialog", { name: "Study tools" }) : page.getByRole("navigation", { name: "Study tools" });
   await expect(tabs.getByRole("link", { name: /Review/ })).toContainText("2 cards due");
 
   await tabs.getByRole("link", { name: /Review/ }).click();

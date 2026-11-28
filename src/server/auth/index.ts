@@ -9,7 +9,7 @@
 import { TERMS_VERSION } from "@/lib/legal";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { admin, emailOTP, twoFactor, username } from "better-auth/plugins";
+import { admin, captcha, emailOTP, twoFactor, username } from "better-auth/plugins";
 import { and, eq, ne } from "drizzle-orm";
 import { getDb } from "../db";
 import * as schema from "../db/schema";
@@ -30,6 +30,10 @@ export interface AuthSettings extends MailerEnv {
   EMAIL_DAILY_CAP?: string;
   /** "off" turns the breached-password check off (it is also off under tests). */
   PASSWORD_BREACH_CHECK?: string;
+  /** Cloudflare Turnstile: the public site key (shown in the page) and the secret (a Worker secret). With the secret
+   *  set, sign-up, sign-in and password-reset requests need a passed bot check. */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
   NODE_ENV?: string;
 }
 
@@ -52,6 +56,22 @@ export function googleEnabled(settings: AuthSettings): boolean {
 export function githubEnabled(settings: AuthSettings): boolean {
   return !!(settings.GITHUB_CLIENT_ID && settings.GITHUB_CLIENT_SECRET);
 }
+
+/** The public Turnstile site key when the bot check is on (both keys set), else null. */
+export function turnstileSiteKey(settings: AuthSettings): string | null {
+  const site = (settings.TURNSTILE_SITE_KEY || "").trim();
+  return site && (settings.TURNSTILE_SECRET_KEY || "").trim() ? site : null;
+}
+
+/** The auth routes a bot check guards: where an anonymous caller makes an account, tries a password or asks for a
+ *  reset code (security audit run 2: the per-account sign-in pause and the reset-code budget could otherwise be
+ *  used up by a script from many addresses). */
+export const CAPTCHA_PATHS = [
+  "/sign-up/email", "/sign-in/email", "/sign-in/username",
+  "/forget-password/email-otp", "/email-otp/request-password-reset", "/request-password-reset",
+  // every other door that mails a code to an address an anonymous caller names (audit run 3)
+  "/email-otp/send-verification-otp", "/send-verification-email",
+];
 
 export type SocialProvider = "google" | "github";
 export const SOCIAL_PROVIDERS: readonly SocialProvider[] = ["google", "github"];
@@ -168,7 +188,13 @@ export function authOptions(d1: D1Database, settings: AuthSettings, { origin, ma
       // it over). Sessions are already revoked by revokeSessionsOnPasswordReset.
       onPasswordReset: async ({ user }: { user: { id: string | number; emailVerified?: boolean | null } }) => {
         if (user.emailVerified) return;
-        await db.delete(schema.account).where(and(eq(schema.account.userId, Number(user.id)), ne(schema.account.providerId, "credential")));
+        const id = Number(user.id);
+        await db.batch([
+          db.delete(schema.account).where(and(eq(schema.account.userId, id), ne(schema.account.providerId, "credential"))),
+          // and their two-step set-up (its secret and backup codes): the new holder sets up their own (audit run 3)
+          db.delete(schema.twoFactor).where(eq(schema.twoFactor.userId, id)),
+          db.update(schema.user).set({ twoFactorEnabled: false }).where(eq(schema.user.id, id)),
+        ]);
       },
       password: { hash: (password: string) => hashPassword(password, iterations), verify: verifyPassword },
     },
@@ -257,6 +283,8 @@ export function authOptions(d1: D1Database, settings: AuthSettings, { origin, ma
         // instead of replacing it, so asking again for someone else can't void the code in their inbox.
         disableSignUp: true,
         resendStrategy: "reuse",
+        // codes are kept encrypted (with BETTER_AUTH_SECRET), not in plain text, while they wait to be used
+        storeOTP: "encrypted",
         sendVerificationOTP: async ({ email, otp, type }) => {
           if (type === "sign-in") return;
           const verified = type === "forget-password" && !!(await db.select({ v: schema.user.emailVerified }).from(schema.user)
@@ -269,6 +297,12 @@ export function authOptions(d1: D1Database, settings: AuthSettings, { origin, ma
         otpOptions: { sendOTP: async ({ user, otp }) => mail.send(codeMail(user.email, otp, "two-factor"), "account") },
       }),
       admin({ defaultRole: "user", adminRoles: ["admin"] }),
+      ...(turnstileSiteKey(settings) ? [captcha({
+        provider: "cloudflare-turnstile",
+        secretKey: settings.TURNSTILE_SECRET_KEY!.trim(),
+        endpoints: CAPTCHA_PATHS,
+        ...(baseURL ? { allowedHostnames: [new URL(baseURL).hostname] } : {}),
+      })] : []),
     ],
   } satisfies BetterAuthOptions;
 }
