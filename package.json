@@ -10,6 +10,8 @@
     "test": "vitest run",
     "test:quick": "vitest run --changed",
     "check": "tsc --noEmit && vitest run",
+    "check:push": "tsc --noEmit && vitest run --changed origin/main --passWithNoTests",
+    "prepare": "git config core.hooksPath .githooks || true",
     "test:e2e": "playwright test",
     "cf:typegen": "wrangler types --env-interface CloudflareEnv --include-runtime=false cloudflare-env.d.ts",
     "cf:build": "opennextjs-cloudflare build",

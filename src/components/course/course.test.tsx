@@ -189,6 +189,18 @@ describe("course overview", () => {
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();                      // the header's "Edit course" does that
   });
 
+  it("Stage 5: a weak concept opens a quiz on it, the cards due open the review, each tool says what it does", async () => {
+    server();
+    render(<CourseOverview course={course()} onEdit={vi.fn()} />);
+    await screen.findByText("Concepts mastered", { exact: false });
+    expect(screen.getByRole("link", { name: "ATP" }).getAttribute("href")).toBe("/study?tab=quiz&doc=c1&topic=ATP");
+    expect(screen.getByRole("link", { name: "3 cards due: review them" }).getAttribute("href")).toBe("/study?tab=review&doc=c1");
+    const quiz = screen.getByRole("link", { name: "Quiz" });
+    expect(quiz.getAttribute("aria-describedby") && document.getElementById(quiz.getAttribute("aria-describedby")!)?.textContent).toBe("Questions across all of it");
+    expect(screen.getByRole("progressbar", { name: "Concepts mastered" }).getAttribute("aria-valuenow")).toBe("50");
+    expect(screen.getAllByRole("progressbar").some((m) => /right answers/.test(m.getAttribute("aria-label") ?? ""))).toBe(true);
+  });
+
   it("an empty course asks for its first PDF: upload one, or pick from PDFs you have", () => {
     server();
     const edit = vi.fn(), upload = vi.fn();

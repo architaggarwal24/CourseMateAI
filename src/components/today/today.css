@@ -4,18 +4,28 @@
 .today > * { max-width: 72rem; margin-inline: auto; }
 @media (max-width: 767px) { .today { padding: var(--space-5) var(--space-4) var(--space-6); } }
 
-.today__hello { display: grid; gap: var(--space-1); margin-bottom: var(--space-5); }
+/* the greeting on the left, the focus session on the right (below it on a phone) */
+.today__hello { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3) var(--space-5); margin-bottom: var(--space-5); }
+.today__hello-text { display: grid; gap: var(--space-1); min-width: 0; }
 .today__hello h1 { margin: 0; font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.2rem); font-weight: 700; line-height: 1.15; }
 .today__hello p { margin: 0; color: var(--color-text-secondary); font-size: 1rem; }
 /* The summary changes once the review count and quests arrive ("You're all caught up" -> "Two things left today:
  * ..."); on a phone the longer one takes two lines. Its room is kept from the start so the tiles don't jump. */
 @media (max-width: 640px) { .today__hello p { min-height: calc(2lh); } }
 
+/* Stage 5: three rows on a wide screen. The next thing to do and where you left off; then the day's numbers, your
+ * hero and your courses; then the drop zone across the bottom. */
 .today__grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); }
+.today-stats { grid-column: span 2; display: grid; grid-template-rows: auto auto; gap: var(--space-3); min-width: 0; }
+.today-stats > .today-tile { grid-column: auto; }
 .today-tile { grid-column: span 2; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0;
   padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-elevated); }
 .today-tile--wide { grid-column: span 3; }
-@media (max-width: 1023px) { .today__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .today-tile, .today-tile--wide { grid-column: span 1; } }
+@media (max-width: 1023px) {
+  .today__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .today-tile, .today-tile--wide, .today-stats { grid-column: span 1; }
+  .today__grid > [aria-labelledby="today-courses"] { grid-column: 1 / -1; }
+}
 @media (max-width: 639px) { .today__grid { grid-template-columns: minmax(0, 1fr); } }
 
 .today-tile__title { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-1);
@@ -51,11 +61,11 @@
 
 /* the Hero tile is the portal into the Hero world (the two worlds, Stage 2) */
 .today-portal__row { display: flex; align-items: center; gap: var(--space-3); }
-.today-portal__go { margin-top: var(--space-2); border: 1px dashed color-mix(in srgb, #8b5cf6 60%, var(--color-border)); }
+.today-portal__go { margin-top: var(--space-2); border: 1px dashed color-mix(in srgb, var(--portal-color, #8b5cf6) 60%, var(--color-border)); }
 .today-portal__go:hover { background: var(--glass-tint); }
 
 /* ── Phones (the mobile pass) ─────────────────────────────────────────────────────────────────────────────────── */
-.today__focus { justify-self: start; min-height: 2.75rem; display: inline-flex; align-items: center; }
+.today__focus { flex: none; min-height: 2.75rem; }
 .today__news { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
 .today__news:empty { display: none; }
 .today__news .bridge-teaser { margin: 0; }
@@ -68,11 +78,33 @@
    Streak and daily quests are numbers to glance at, not cards to read: smaller, and side by side on a phone. */
 .today-tile--stat .today-big { font-size: 1.35rem; }
 .today-tile--stat .today-tile__meta, .today-tile--stat .today-tile__text { font-size: 0.82rem; }
+.today-tile--stat { gap: var(--space-1); }
+.today-tile--stat .today-tile__link { min-height: 2.75rem; padding-top: 0; }
 @media (max-width: 639px) {
-  .today__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .today-tile, .today-tile--wide { grid-column: 1 / -1; }
-  .today-tile.today-tile--stat { grid-column: span 1; padding: var(--space-3); }
+  .today__grid { grid-template-columns: minmax(0, 1fr); }
+  .today-tile, .today-tile--wide, .today-stats { grid-column: 1 / -1; }
+  /* the two numbers side by side */
+  .today-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
+  .today-tile.today-tile--stat { padding: var(--space-3); }
   .today-tile--stat .today-big { font-size: 1.15rem; }
+}
+
+/* the streak's week: seven marks, one per day of the streak (up to seven) */
+.today-week { display: flex; gap: 4px; margin: var(--space-1) 0; }
+.today-week > span { flex: 1; max-width: 1.5rem; height: 0.4rem; border-radius: var(--radius-full); background: var(--color-border); }
+.today-week > span[data-on] { background: var(--color-reward-text, var(--color-accent-text)); }
+
+/* the drop zone: across the whole grid, the words on the left and the button on the right */
+.today-tile--drop {
+  grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-5);
+  border-style: dashed; border-color: var(--color-border-strong); background: transparent;
+}
+.today-tile--drop > .today-tile__title { grid-column: 1 / -1; }
+.today-tile--drop > .today-tile__cta { grid-column: 2; grid-row: 2 / span 2; margin-top: 0; align-self: center; }
+.today-tile--drop > .today-tile__hint { grid-column: 1; margin-top: var(--space-1); }
+@media (max-width: 639px) {
+  .today-tile--drop { grid-template-columns: minmax(0, 1fr); }
+  .today-tile--drop > .today-tile__cta { grid-column: 1; grid-row: auto; margin-top: var(--space-2); justify-self: start; }
 }
 
 /* the Add tile: a quiet line under the button about dropping and pasting (no line on phones, which can't drag) */

@@ -74,6 +74,12 @@
 .ws-sheet-btn__chev { color: var(--color-muted); }
 .ws-sheet-btn__dot { width: 0.45rem; height: 0.45rem; border-radius: var(--radius-full); background: var(--color-accent); }
 @media (max-width: 767px) { .ws-sheet-btn { display: inline-flex; } }
+/* the smallest phones: the button is the open tool's icon (its name stays for screen readers), so the course's name
+   keeps its room */
+@media (max-width: 400px) {
+  .ws-sheet-btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ws-sheet-btn { min-width: 2.75rem; justify-content: center; }
+}
 
 /* the sheet: every tool, grouped; 48px rows */
 .ws-sheet__nav { display: grid; gap: var(--space-4); }

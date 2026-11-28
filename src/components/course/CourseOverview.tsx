@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { BookMarked, Brain, FileText, GraduationCap, Layers, MessageSquare, Repeat, Upload } from "@/components/ui/icons";
 import StudyToolbar from "@/components/study/StudyToolbar";
-import { Badge, Button, ButtonLink, Card, EmptyState, Skeleton, toast } from "@/components/ui";
+import Link from "next/link";
+import { Badge, Button, EmptyState, Skeleton, toast } from "@/components/ui";
+import Meter from "@/components/ui/Meter";
 import { ROUTES, type StudyTab } from "@/lib/routes";
 import { fetchCourseProgress, type Course, type CourseProgress } from "@/lib/study/courses";
 
@@ -29,10 +31,13 @@ export default function CourseOverview({ course, onEdit, onUpload, uploading, ha
   }, [course.id, course.updated_at]);
 
   const link = (tab: StudyTab) => ROUTES.studyTab(tab, undefined, course.id);
-  const tools: { tab: StudyTab; label: string; Icon: typeof Brain }[] = [
-    { tab: "chat", label: "Ask the course", Icon: MessageSquare }, { tab: "quiz", label: "Quiz", Icon: Brain },
-    { tab: "flashcards", label: "Flashcards", Icon: Layers }, { tab: "exam", label: "Mock exam", Icon: GraduationCap },
-    { tab: "review", label: "Review", Icon: Repeat },
+  // each tool says in a few words what it does over the whole course (Stage 5: cards, not a row of equal buttons)
+  const tools: { tab: StudyTab; label: string; note: string; Icon: typeof Brain }[] = [
+    { tab: "chat", label: "Ask the course", note: "Answers that cite the page", Icon: MessageSquare },
+    { tab: "quiz", label: "Quiz", note: "Questions across all of it", Icon: Brain },
+    { tab: "flashcards", label: "Flashcards", note: "A deck for the whole course", Icon: Layers },
+    { tab: "exam", label: "Mock exam", note: "Timed, marked at the end", Icon: GraduationCap },
+    { tab: "review", label: "Review", note: "What's due, spaced out", Icon: Repeat },
   ];
   return (
     <div className="ws-pane flex flex-col h-full overflow-hidden">
@@ -61,27 +66,41 @@ export default function CourseOverview({ course, onEdit, onUpload, uploading, ha
                 ) : (
                   // one number leads (how much of the course you've got), the other three are facts beside it
                   <dl className="course-tiles course-stats">
-                    <div className="course-stat course-stat--lead">
-                      <dt>Concepts mastered <span>({p.concepts.strong ?? 0} of {p.concepts.seen ?? 0})</span></dt><dd>{pct(p.mastery)}</dd>
-                      <span className="course-stat__bar" aria-hidden="true"><span style={{ width: `${Math.round((p.mastery ?? 0) * 100)}%` }} /></span>
+                    <div className="course-stat course-stat--lead lit">
+                      <dt>Concepts mastered <span>({p.concepts.strong ?? 0} of {p.concepts.seen ?? 0})</span></dt>
+                      <dd>{pct(p.mastery)}</dd>
+                      {/* the bar belongs to the number (a <dd> of its own: a definition list holds only dt and dd) */}
+                      <dd className="course-stat__meter"><Meter label="Concepts mastered" value={Math.round((p.mastery ?? 0) * 100)} size="md" /></dd>
                     </div>
                     <div className="course-stat"><dt>Right answers <span>({p.answers.correct ?? 0} of {p.answers.total ?? 0})</span></dt><dd>{pct(p.answers.accuracy)}</dd></div>
-                    <div className="course-stat"><dt>Cards due <span>({p.review.cards} in review)</span></dt><dd>{p.review.due}</dd></div>
+                    <div className="course-stat" data-due={p.review.due > 0 || undefined}>
+                      <dt>Cards due <span>({p.review.cards} in review)</span></dt>
+                      <dd>{p.review.due > 0 ? <Link href={link("review")} className="course-stat__go" aria-label={`${p.review.due} cards due: review them`}>{p.review.due}</Link> : p.review.due}</dd>
+                    </div>
                     <div className="course-stat"><dt>Last exam <span>({p.exams.length} taken)</span></dt><dd>{p.exams[0] ? pct(p.exams[0].accuracy) : "–"}</dd></div>
                   </dl>
                 )}
                 {p && p.concepts.weakest?.length ? (
-                  <p className="course-weak">Weakest so far: {p.concepts.weakest.map((c) => <mark key={c} className="hl">{c}</mark>)}</p>
+                  // each weak concept is a way straight into a quiz on it
+                  <p className="course-weak">Weakest so far: {p.concepts.weakest.map((c) => (
+                    <Link key={c} href={ROUTES.studyTopic("quiz", course.id, c)} className="course-weak__go" title={`Quiz on ${c}`}><mark className="hl">{c}</mark></Link>
+                  ))}</p>
                 ) : null}
               </section>
 
               <section aria-labelledby="course-tools-title">
                 <h3 id="course-tools-title" className="course-h">Study the whole course</h3>
-                <div className="course-tools">
-                  {tools.map(({ tab, label, Icon }) => (
-                    <ButtonLink key={tab} href={link(tab)}><Icon size={15} aria-hidden="true" />{label}</ButtonLink>
+                <ul className="course-tools stage" role="list">
+                  {tools.map(({ tab, label, note, Icon }) => (
+                    // the whole card is the link (its ::after covers it); the note sits beside the link, so the link's
+                    // name is just the tool's (and the note is its description)
+                    <li key={tab} className="course-tool">
+                      <span className="course-tool__icon" aria-hidden="true"><Icon size={18} /></span>
+                      <Link href={link(tab)} className="course-tool__label" aria-describedby={`course-tool-${tab}-note`}>{label}</Link>
+                      <span id={`course-tool-${tab}-note`} className="course-tool__note">{note}</span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </section>
 
               <section aria-labelledby="course-docs-title">
@@ -94,6 +113,9 @@ export default function CourseOverview({ course, onEdit, onUpload, uploading, ha
                         <FileText size={16} aria-hidden="true" />
                         <a className="course-docs__name" href={ROUTES.studyTab("chat", undefined, d.id)}>{d.filename}</a>
                         {d.status !== "ready" && <Badge tone={d.status === "failed" ? "danger" : "accent"}>{d.status === "failed" ? "Failed" : "Indexing"}</Badge>}
+                        {stats?.answered ? (
+                          <Meter label={`${d.filename}: right answers`} value={Math.round((stats.accuracy ?? 0) * 100)} size="sm" className="course-docs__meter" />
+                        ) : null}
                         <span className="course-docs__meta">
                           {stats?.answered ? `${stats.concepts} concepts · ${pct(stats.accuracy)} right` : "Not studied yet"}
                         </span>

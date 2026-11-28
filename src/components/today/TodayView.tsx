@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BookMarked, BookOpen, CheckCircle, Coins, Flame, Plus, Repeat, ScrollText, Swords, Upload } from "@/components/ui/icons";
+import { ArrowRight, BookMarked, BookOpen, CheckCircle, Coins, Flame, Hourglass, Plus, Repeat, ScrollText, Swords, Upload } from "@/components/ui/icons";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReview } from "@/hooks/useReview";
 import { useHUDStore } from "@/hooks/useHUD";
@@ -86,6 +86,7 @@ export default function TodayView() {
     <div className="today">
       <DropOverlay show={dragging && !!latest} title={latest ? `Drop files into ${latest.name}` : "Drop files"} hint={`${DOCUMENT_KINDS}. Release to upload`} />
       <header className="today__hello">
+        <div className="today__hello-text">
         <h1>
           {/* Study's calm motif (two worlds, Stage 6): a small open book */}
           <svg className="study-book" viewBox="0 0 36 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
@@ -94,7 +95,10 @@ export default function TodayView() {
           {greeting(now)}, {firstName(user)}
         </h1>
         <p>{todaySummary({ due: review.locked ? 0 : review.due, questsLeft })}</p>
-        <button type="button" className="today__focus" onClick={() => useFocusMode.getState().start()}>Start a focus session</button>
+        </div>
+        <button type="button" className="ui-btn ui-btn--secondary today__focus" onClick={() => useFocusMode.getState().start()}>
+          <Hourglass size={16} aria-hidden="true" />Start a focus session
+        </button>
       </header>
 
       <div className="today__grid stage">
@@ -134,16 +138,23 @@ export default function TodayView() {
           )}
         </Tile>
 
-        <Tile id="today-streak" title="Streak" icon={<Flame size={18} />} className="today-tile--stat">
-          <p className="today-big"><span className="num">{streakDays}</span>-day streak</p>
-          <p className="today-tile__meta">{streakFreezes > 0 ? `${streakFreezes} streak ${streakFreezes === 1 ? "freeze" : "freezes"} saved` : "Study once a day to keep it."}</p>
-        </Tile>
+        {/* two numbers to glance at, stacked in one column of the grid (the unslop pass: facts, not cards to read) */}
+        <div className="today-stats">
+          <Tile id="today-streak" title="Streak" icon={<Flame size={18} />} className="today-tile--stat">
+            <p className="today-big"><span className="num">{streakDays}</span>-day streak</p>
+            {/* this week at a glance: one mark per day of the streak, up to seven */}
+            <span className="today-week" aria-hidden="true">
+              {Array.from({ length: 7 }, (_, i) => <span key={i} data-on={i < Math.min(streakDays, 7) || undefined} />)}
+            </span>
+            <p className="today-tile__meta">{streakFreezes > 0 ? `${streakFreezes} streak ${streakFreezes === 1 ? "freeze" : "freezes"} saved` : "Study once a day to keep it."}</p>
+          </Tile>
 
-        <Tile id="today-quests" title="Daily quests" icon={<ScrollText size={18} />} className="today-tile--stat">
-          <p className="today-big"><span className="num">{questsDone}</span> of {questList.length} done</p>
-          <Meter label="Daily quests" value={questsDone} max={questList.length} size="lg" className="today-bar" />
-          <Link href={ROUTES.heroQuests} className="today-tile__link">See quests<ArrowRight size={16} /></Link>
-        </Tile>
+          <Tile id="today-quests" title="Daily quests" icon={<ScrollText size={18} />} className="today-tile--stat">
+            <p className="today-big"><span className="num">{questsDone}</span> of {questList.length} done</p>
+            <Meter label="Daily quests" value={questsDone} max={questList.length} size="md" className="today-bar" />
+            <Link href={ROUTES.heroQuests} className="today-tile__link">See quests<ArrowRight size={16} /></Link>
+          </Tile>
+        </div>
 
         <Tile id="today-hero" title="Hero" icon={<Swords size={18} />} className="today-portal">
           <div className="today-portal__row">
@@ -159,7 +170,7 @@ export default function TodayView() {
           <PortalLink to="hero" className="today-portal__go" label="Step into the Hero world" peek={false} />
         </Tile>
 
-        <Tile id="today-courses" title="Your courses" icon={<BookMarked size={18} />} className="today-tile--wide">
+        <Tile id="today-courses" title="Your courses" icon={<BookMarked size={18} />}>
           {courses.length ? (
             <ul className="today-list">
               {courses.slice(0, 4).map((c) => (
@@ -175,7 +186,7 @@ export default function TodayView() {
           ) : <p className="today-tile__text">{coursesLoaded ? "Your courses show up here once you make one." : "Loading your courses…"}</p>}
         </Tile>
 
-        <Tile id="today-add" title="Add" icon={<Upload size={18} />} className="today-tile--wide">
+        <Tile id="today-add" title="Add" icon={<Upload size={18} />} className="today-tile--drop">
           {latest ? (
             <>
               <p className="today-tile__text">Drop in lecture notes, a textbook chapter or past papers for <strong>{latest.name}</strong>. It is ready to study in about a minute.</p>

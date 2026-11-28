@@ -1,0 +1,9 @@
+#!/bin/sh
+# Before a push: the type check, and the tests of whatever changed since origin/main (CI audit: a red CI run costs
+# about 6 minutes, this a fraction of that). The full suite is `npm run check`. Skip once with `git push --no-verify`.
+# Turned on by `npm install` (package.json "prepare" sets core.hooksPath to .githooks).
+echo "pre-push: type check and the changed tests (npm run check:push)..."
+npm run --silent check:push || {
+  echo "pre-push: fix the above, or push anyway with: git push --no-verify"
+  exit 1
+}

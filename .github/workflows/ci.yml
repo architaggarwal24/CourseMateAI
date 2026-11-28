@@ -1,6 +1,7 @@
 name: CI
 
-# You run the tests on your machine before pushing (npm run check). A push to main deploys straight away;
+# Your machine checks before a push (.githooks/pre-push: types, and the tests touched since origin/main; the full
+# set with npm run check). A push to main deploys straight away;
 # the tests also run here, side by side, as a safety net: a red X means something slipped through.
 # Commits that only touch docs or .md files run nothing.
 on:
@@ -34,6 +35,14 @@ jobs:
           key: node-modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.deps.outputs.cache-hit != 'true'
         run: npm ci
+      # tsc keeps what it learned in tsconfig.tsbuildinfo ("incremental" in tsconfig.json): with last run's copy it
+      # re-checks only what changed (CI audit: about 18 s cold, a few seconds warm).
+      - name: Restore the type-check cache
+        uses: actions/cache@v4
+        with:
+          path: tsconfig.tsbuildinfo
+          key: tsc-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: tsc-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run typecheck
       - run: npm test
 

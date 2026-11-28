@@ -85,6 +85,8 @@ describe("Today", () => {
   it("shows the streak, the quests, your level and coins, and your courses", () => {
     render(<TodayView />);
     expect(screen.getByRole("region", { name: "Streak" }).textContent).toContain("6-day streak");
+    // Stage 5: the week at a glance, one mark per streak day (up to seven)
+    expect(screen.getByRole("region", { name: "Streak" }).querySelectorAll(".today-week > [data-on]")).toHaveLength(6);
     const quests = screen.getByRole("region", { name: "Daily quests" });
     expect(quests.textContent).toContain("1 of 2 done");
     expect(within(quests).getByRole("link").getAttribute("href")).toBe("/quests");
