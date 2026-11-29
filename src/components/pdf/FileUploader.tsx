@@ -10,6 +10,7 @@ import { useFileDrop } from "@/hooks/useFileDrop";
 import { useDocument, useSessionStore } from "@/hooks/useSessions";
 import { describeDocument, isInFlight, STAGES, stageIndex, stageLabel } from "@/lib/study/documents";
 import type { DocumentStatus } from "@/lib/api";
+import "./file-uploader.css";
 
 interface FileUploaderProps {
   sessionId: string;
@@ -78,19 +79,11 @@ export default function FileUploader({ sessionId }: FileUploaderProps) {
     <>
       {/* Drag overlay — rendered via portal at body root for true full-screen coverage */}
       {isPageDragging && typeof document !== "undefined" && createPortal(
-        <div style={{
-          position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
-          zIndex: 2147483647, // max z-index
-          background: "color-mix(in srgb, var(--color-surface) 94%, transparent)",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          border: "3px dashed var(--color-accent-text)",
-          margin: 0,
-          pointerEvents: "none",
-        }}>
-          <div style={{ textAlign: "center", color: "var(--color-text)", pointerEvents: "none" }}>
-            <FileText size={56} aria-hidden="true" style={{ margin: "0 auto 16px", color: "var(--color-accent-text)" }} />
-            <div style={{ fontSize: 24, fontWeight: 600, marginBottom: 8 }}>Drop your PDF anywhere</div>
-            <div style={{ fontSize: 14, color: "var(--color-muted)" }}>Release to upload immediately</div>
+        <div className="drop-anywhere">
+          <div className="drop-anywhere__inner">
+            <FileText size={56} aria-hidden="true" className="drop-anywhere__icon" />
+            <div className="drop-anywhere__title">Drop your PDF anywhere</div>
+            <div className="drop-anywhere__hint">Release to upload immediately</div>
           </div>
         </div>,
         document.body

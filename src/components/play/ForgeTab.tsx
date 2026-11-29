@@ -50,7 +50,7 @@ function Pips({ tier }: { tier: number }) {
 }
 
 function Bar({ it }: { it: ForgeItem }) {
-  if (!it.next) return <span className="forge-bar forge-bar--max" aria-hidden="true"><span style={{ width: "100%" }} /></span>;
+  if (!it.next) return <span className="forge-bar forge-bar--max" aria-hidden="true"><span /></span>;
   const pct = Math.min(100, Math.round((100 * it.xp) / it.next.xp));
   return (
     <span className="forge-bar" role="progressbar" aria-label="XP to the next tier" aria-valuemin={0} aria-valuemax={it.next.xp} aria-valuenow={Math.min(it.xp, it.next.xp)}>

@@ -85,7 +85,12 @@ describe("UX details", () => {
     expect(toasts).toMatch(/top:\s*calc\(var\(--space-4\) \+ var\(--safe-top\)\)/);
     expect(toasts).toMatch(/right:\s*calc\(var\(--space-4\) \+ var\(--safe-right\)\)/);
     expect(block(read("app/login/login.css"), ".login")).toMatch(/padding:\s*var\(--safe-top\) var\(--safe-right\) var\(--safe-bottom\) var\(--safe-left\)/);
-    expect(block(read("app/legal/legal.css"), ".legal")).toMatch(/--safe-top/);
+    // the policy pages sit in the public site's frame (Stage 9): .landing keeps the sides and bottom clear, its
+    // sticky header the top
+    expect(read("app/legal/layout.tsx")).toMatch(/className="landing"/);
+    const landing = read("components/landing/landing.css");
+    expect(block(landing, ".landing")).toMatch(/padding:\s*0 var\(--safe-right\) var\(--safe-bottom\) var\(--safe-left\)/);
+    expect(block(landing, ".landing-nav")).toMatch(/calc\(var\(--safe-top\) \+ var\(--space-3\)\)/);
     expect(block(globals, ".offline")).toMatch(/--safe-top/);
     expect(read("components/pdf/pdf.css")).toMatch(/\.pdf-panel\[data-side\] \{ position: fixed; inset: 0;[^}]*padding: var\(--safe-top\) var\(--safe-right\) var\(--safe-bottom\) var\(--safe-left\)/);
   });

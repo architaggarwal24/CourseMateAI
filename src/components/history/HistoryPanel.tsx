@@ -52,7 +52,7 @@ export default function HistoryPanel({ activeMode = "all", onSelect, onNew, onCl
 
   return (
     <aside aria-label="History" className="history-drawer">
-      <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[color:var(--glass-border)]">
+      <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[color:var(--color-border)]">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-fg">
           <Clock size={16} className="text-fg-muted" aria-hidden="true" />History
         </h2>
@@ -79,7 +79,7 @@ export default function HistoryPanel({ activeMode = "all", onSelect, onNew, onCl
               const mode = modeMeta(meta.type);
               const when = formatWhen(meta.updated);
               return (
-                <li key={id} className="history-item group relative border-b border-[color:var(--glass-border)] last:border-0">
+                <li key={id} className="history-item group relative border-b border-[color:var(--color-border)] last:border-0">
                   <button type="button" onClick={() => onSelect(id, meta.type)}
                           className="block w-full px-4 py-3 pr-11 text-left">
                     <span className="flex items-center gap-2 text-xs text-fg-muted">

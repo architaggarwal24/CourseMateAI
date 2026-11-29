@@ -166,7 +166,7 @@ export default function ExamView({ documentId }: { documentId?: string }) {
         </div>
       </div>
 
-      <div className="exam-setup">
+      <div className="exam-setup study-card">
         <fieldset className="exam-field">
           <legend>Length</legend>
           <div className="exam-choices">
@@ -207,10 +207,10 @@ export default function ExamView({ documentId }: { documentId?: string }) {
           )}
         </fieldset>
 
-        <Card pad="sm" className="exam-summary">
+        <div className="exam-summary">
           <span>{length} questions · {DIFFICULTY_LABEL[difficulty]} · <b>{clock(length * perQ)}</b> on the clock ({perQ}s a question)</span>
           <Button variant="primary" onClick={() => void begin()}>Start exam</Button>
-        </Card>
+        </div>
       </div>
 
       {history.length > 0 && (

@@ -1,13 +1,13 @@
 /* The side-by-side PDF viewer (components/pdf/PdfViewer.tsx). Study theme, tokens only. */
 .pdf-panel {
   display: flex; flex-direction: column; min-height: 0; height: 100%;
-  background: var(--glass-bg-strong);
-  border-left: 1px solid var(--glass-border-strong);
+  background: var(--color-raised);
+  border-left: 1px solid var(--color-border-strong);
 }
-.pdf-panel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--glass-border); }
+.pdf-panel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); }
 .pdf-panel__title { margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pdf-panel__sub { margin: 2px 0 0; font-size: 0.75rem; color: var(--color-muted); }
-.pdf-panel__nav { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--glass-border); }
+.pdf-panel__nav { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--color-border); }
 .pdf-panel__page { font-size: 0.8rem; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
 .pdf-panel__body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-4); display: grid; gap: var(--space-4); align-content: start; }
 .pdf-panel__frame { width: 100%; }
@@ -19,11 +19,11 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-reward) 60%, transparent);
   mix-blend-mode: multiply;
 }
-.pdf-panel__notice { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-3); border-radius: var(--radius-md); background: var(--glass-tint); border: 1px solid var(--glass-border); color: var(--color-text-secondary); font-size: 0.875rem; }
+.pdf-panel__notice { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-tint); border: 1px solid var(--color-border); color: var(--color-text-secondary); font-size: 0.875rem; }
 .pdf-panel__notice p { margin: 0; }
 .pdf-panel__quote { margin: 0; }
 .pdf-panel__quote figcaption { font-size: 0.8rem; font-weight: 600; color: var(--color-text-secondary); margin-bottom: var(--space-2); }
-.pdf-panel__quote blockquote { margin: 0; padding: var(--space-3) var(--space-4); border-left: 3px solid var(--color-reward); border-radius: var(--radius-sm); background: var(--glass-tint); color: var(--color-text-secondary); font-size: 0.875rem; line-height: 1.6; }
+.pdf-panel__quote blockquote { margin: 0; padding: var(--space-3) var(--space-4); border-left: 3px solid var(--color-reward); border-radius: var(--radius-sm); background: var(--surface-tint); color: var(--color-text-secondary); font-size: 0.875rem; line-height: 1.6; }
 
 /* chat: citation markers in the answer, and the list of sources under it */
 /* a cited page: highlighted like a reference in the margin (the Study signature) */

@@ -102,7 +102,7 @@ export default function LoginPage() {
             <Zap size={13} aria-hidden="true" /> Your AI study companion
           </p>
           <TextReveal as="h2" className="login__headline" text="Study smarter. Level up while you do." />
-          <p className="login__lede fx-rise" style={{ "--fx-delay": "500ms", "--fx-dur": "800ms", "--fx-y": "0px" } as CSSProperties}>
+          <p className="login__lede fx-rise">
             Upload a PDF. Chat with it, turn it into quizzes, flashcards and notes — then take what you learned into the arena.
           </p>
           <ul className="login__features">
@@ -137,7 +137,7 @@ export default function LoginPage() {
 
       {/* Right: the form */}
       <section className="login__panel">
-        <div className="login__card fx-rise" style={{ "--fx-y": "18px" } as CSSProperties}>
+        <div className="login__card fx-rise">
           <div className="login__card-head">
             <h1 className="login__title"><Logo size={24} /></h1>
           </div>

@@ -1,12 +1,13 @@
 "use client";
 
 import DeskObject from "@/components/study/DeskObject";
+import CountField from "@/components/study/CountField";
 import AiLabel from "@/components/study/AiLabel";
 import { announceAchievements } from "@/lib/fx/celebrate";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { SPRING } from "@/components/fx/motion";
-import { ChevronLeft, ChevronRight, RotateCcw, Shuffle, CheckCircle2, XCircle, Sparkles, Minus, Plus, Repeat } from "@/components/ui/icons";
+import { ChevronLeft, ChevronRight, RotateCcw, Shuffle, CheckCircle2, XCircle, Sparkles, Repeat } from "@/components/ui/icons";
 import HistoryPanel from "../history/HistoryPanel";
 import StudyToolbar from "../study/StudyToolbar";
 import Writing from "../study/Writing";
@@ -287,18 +288,8 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
               <form hidden={loading} className="study-card space-y-5" onSubmit={(e) => { e.preventDefault(); void handleGenerate(); }}>
                 <Input label="Topic" value={topic} onChange={(e) => setTopic(e.target.value)}
                        placeholder="e.g. Machine learning, The French Revolution" />
-                <div>
-                  <label htmlFor="card-count" className="block text-sm font-medium text-fg-2 mb-2">
-                    Cards
-                  </label>
-                  <div className="study-count">
-                    <Button size="sm" icon aria-label="Fewer cards" onClick={() => setNumCards(Math.max(5, numCards - 1))}><Minus size={14} /></Button>
-                    <input id="card-count" type="range" min={5} max={30} value={numCards} onChange={(e) => setNumCards(parseInt(e.target.value))}
-                           className="flex-1 cursor-pointer" style={{ ["--fill" as string]: `${((numCards - 5) / 25) * 100}%` }} />
-                    <span className="study-count__value" aria-hidden="true">{numCards}</span>
-                    <Button size="sm" icon aria-label="More cards" onClick={() => setNumCards(Math.min(30, numCards + 1))}><Plus size={14} /></Button>
-                  </div>
-                </div>
+                <CountField id="card-count" label="Cards" value={numCards} min={5} max={30} onChange={setNumCards}
+                  fewerLabel="Fewer cards" moreLabel="More cards" />
                 <Button type="submit" variant="primary" block loading={loading} disabled={!topic.trim()}>
                   {loading ? "Generating cards…" : <><Sparkles size={16} aria-hidden="true" />Generate {numCards} cards</>}
                 </Button>

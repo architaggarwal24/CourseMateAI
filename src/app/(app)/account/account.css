@@ -1,12 +1,26 @@
 /* Account: a profile banner with live stats; settings with a section rail on wide screens. Tokens only. */
+
+/* Every account page shares one frame (Stage 7): the same width, gutters, title and lead line. */
+.acct-page { width: 100%; max-width: 64rem; margin-inline: auto; padding: var(--space-6); display: grid; gap: var(--space-6); align-content: start; }
+.acct-title { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: var(--color-text); }
+.acct-lead { margin: var(--space-1) 0 0; font-size: 0.875rem; color: var(--color-muted); }
+@media (max-width: 639.98px) {
+  .acct-page { padding: var(--space-4); gap: var(--space-5); }
+  .acct-title { font-size: 1.3rem; }
+  /* the section tabs get the room: Sign out keeps its name for screen readers and shows only its icon */
+  .acct-signout { width: 2.75rem; padding: 0; justify-content: center; }
+  .acct-signout__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* the profile banner: one flat card on the elevated surface, with the accent wash as its one light (Stage 7) */
 .profile-hero {
   position: relative; overflow: hidden;
   display: grid; gap: var(--space-5);
   padding: var(--space-6);
-  border: 1px solid var(--glass-border-strong);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
-  background-color: color-mix(in srgb, var(--color-surface-sunken) 50%, transparent);
-  box-shadow: var(--shadow-md);
+  background-color: var(--color-elevated);
+  box-shadow: var(--shadow-sm);
 }
 .profile-hero__id { display: flex; align-items: center; gap: var(--space-5); }
 .profile-hero__ring {
@@ -25,7 +39,7 @@
 .profile-stat {
   --tone: var(--color-accent-text);
   padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg);
-  border: 1px solid var(--glass-border); background: var(--glass-tint);
+  border: 1px solid var(--color-border-subtle); background: var(--color-surface-sunken);
 }
 .profile-stat[data-tone="reward"] { --tone: var(--color-reward); }
 .profile-stat[data-tone="warning"] { --tone: var(--color-warning-text); }
@@ -49,8 +63,8 @@
   white-space: nowrap;
   transition: color var(--motion-base) var(--motion-ease), background-color var(--motion-base) var(--motion-ease), border-color var(--motion-base) var(--motion-ease);
 }
-.section-index a:hover { color: var(--color-text); background: var(--glass-tint); }
-.section-index a[aria-current="true"] { color: var(--color-accent-text); border-color: var(--color-accent-text); background: var(--glass-tint); }
+.section-index a:hover { color: var(--color-text); background: var(--color-raised-hover); }
+.section-index a[aria-current="true"] { color: var(--color-accent-text); border-color: var(--color-accent-text); background: var(--color-raised); }
 @media (min-width: 1100px) {
   .settings-grid { grid-template-rows: minmax(0, 1fr); grid-template-columns: 12rem minmax(0, 1fr); gap: var(--space-6); }
   .section-index { flex-direction: column; overflow: visible; padding: var(--space-1) 0 0; gap: 2px; }
@@ -76,9 +90,7 @@
 .profile-link:focus-visible { outline-offset: calc(-1 * var(--focus-ring-width)); }
 
 /* Account -> Trash (data-loss safety): one row per deleted PDF or course */
-.trash { display: grid; gap: var(--space-5); max-width: 48rem; padding: var(--space-6); }
-.trash__title { margin: 0; font-size: 1.4rem; font-weight: 700; }
-.trash__lead { margin: var(--space-1) 0 0; color: var(--color-text-secondary); font-size: 0.9rem; }
+/* .trash also carries .acct-page, which gives it the shared frame */
 .trash__list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .trash__item {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3);
@@ -90,7 +102,6 @@
 .trash__meta { color: var(--color-text-secondary); font-size: 0.8rem; }
 .trash__actions { display: flex; gap: var(--space-1); }
 @media (max-width: 639.98px) {
-  .trash { padding: var(--space-4); }
   .trash__item { grid-template-columns: auto minmax(0, 1fr); }
   .trash__item > .ui-badge { grid-column: 2; justify-self: start; }
   .trash__actions { grid-column: 1 / -1; justify-content: flex-end; }

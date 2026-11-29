@@ -85,7 +85,7 @@ export default function ArenaHub({ sessionId, onPick, onSeason, starting }: { se
       <Roster />
 
       {board.length > 0 && (
-        <section className="arena-hub__board glass" aria-label="This week's leaderboard">
+        <section className="arena-hub__board panel" aria-label="This week's leaderboard">
           <h3 className="arena-board__title">This week · {DIFFICULTY_LABEL.medium} · every topic</h3>
           <ol className="arena-board !border-0 !bg-transparent">
             {board.slice(0, 5).map((e) => (

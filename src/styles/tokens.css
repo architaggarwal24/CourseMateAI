@@ -23,14 +23,41 @@
  *   --light-*   the one light layer: a soft radial wash of the accent from the top edge. Only through the .lit
  *               utility (app/globals.css); src/styles/flat.test.ts names the files allowed to use it. None in Hero,
  *               none with reduced transparency, none in print.
- *   --glass-*   historic names for the panel fills and borders (opaque; no blur). Cleaned up in Stage 10.
- *   --glow-*, --aurora-*, --spotlight*, --sheen   kept only so old rules resolve: all transparent.
+ *   --surface-tint     a faint wash over a surface (hover rows, chips, quiet fills); --shadow-panel the panel's own
+ *               shadow. (Stage 10 retired the old --glass-*, --glow-*, --aurora-*, --spotlight* and --sheen names;
+ *               src/styles/tokens.test.ts keeps them out.)
  *
  * Variable names are prefixed (--color-*) on purpose: some screens set their own local --accent / --shadow.
  */
 
 /* ── primitives ─────────────────────────────────────────────────────────────── */
 :root {
+  /* paint: fixed colours for pixel art and scenes (the portal, the Hero night sky, fanfares, emotes). The same in every
+     theme. Component CSS names them instead of writing raw hex (Stage 10; src/styles/tokens.test.ts checks). */
+  --paint-ink: #03040d;
+  --paint-black: #000;
+  --paint-white: #fff;
+  --paint-violet: #8b5cf6;
+  --paint-violet-light: #a78bfa;
+  --paint-violet-soft: #c4b5fd;
+  --paint-night: #0b0e26;
+  --paint-night-deep: #06071a;
+  --paint-navy: #151a3d;
+  --paint-cream: #fff3c4;
+  --paint-gold: #f5b942;
+  --paint-gold-ink: #1a1300;
+  --paint-mist: #dfe1f5;
+  --paint-snow: #f8fafc;
+  --paint-ink-soft: #0b0d1f;
+  --paint-sky-dawn: #1c1534;
+  --paint-sky-day: #142252;
+  --paint-sky-dusk: #24133a;
+  --paint-sun: #fde68a;
+  --paint-moon: #e5e7eb;
+  --paint-ember: #fb923c;
+  --paint-wood: #78350f;
+  --paint-flame: #f59e0b;
+
   /* ink: a cool blue-black ramp for dark mode */
   --prim-ink-950: #0b0d12;
   --prim-ink-925: #0f1218;
@@ -117,16 +144,9 @@
   --color-scroll-thumb: rgba(255, 255, 255, 0.12);
   --color-scroll-thumb-hover: rgba(255, 255, 255, 0.22);
 
-  /* panels: opaque (historic --glass-* names) */
-  --glass-bg: var(--color-elevated);
-  --glass-bg-strong: var(--color-raised);
-  --glass-bg-hover: var(--color-elevated-hover);
-  --glass-tint: rgba(255, 255, 255, 0.04);
-  --glass-border: var(--color-border);
-  --glass-border-strong: var(--color-border-strong);
-  --glass-highlight: 0 0 0 0 transparent;
-  --glass-blur: 0px;
-  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  /* panels: a faint wash for quiet fills, and the panel's own shadow */
+  --surface-tint: rgba(255, 255, 255, 0.04);
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.5);
   --scrim: rgba(4, 5, 8, 0.72);
 
   /* shadows: only for things that float (menus, dialogs, toasts) */
@@ -144,17 +164,6 @@
   /* focus ring: an outline in the accent, set off from the element by a gap */
   --focus-ring-color: var(--color-accent-text);
 
-  /* retired light effects: transparent so any rule still naming them paints nothing */
-  --aurora-a: transparent;
-  --aurora-b: transparent;
-  --aurora-c: transparent;
-  --spotlight: transparent;
-  --spotlight-border: transparent;
-  --glow-accent: transparent;
-  --glow-success: transparent;
-  --glow-danger: transparent;
-  --glow-reward: transparent;
-  --sheen: transparent;
   --grain-opacity: 0;
 
   /* the arena's scenery: flat (the stars are dots, drawn in the Hero theme only) */
@@ -248,8 +257,8 @@
   --color-scroll-thumb: rgba(0, 0, 0, 0.14);
   --color-scroll-thumb-hover: rgba(0, 0, 0, 0.26);
 
-  --glass-tint: rgba(20, 22, 27, 0.035);
-  --glass-shadow: 0 1px 2px rgba(40, 34, 20, 0.06);
+  --surface-tint: rgba(20, 22, 27, 0.035);
+  --shadow-panel: 0 1px 2px rgba(40, 34, 20, 0.06);
   --scrim: rgba(20, 22, 27, 0.45);
 
   /* warm shadows: paper casts brown-grey, not blue-black */
@@ -309,15 +318,8 @@
   --color-scroll-thumb: rgba(255, 255, 255, 0.14);
   --color-scroll-thumb-hover: rgba(255, 255, 255, 0.26);
 
-  --glass-bg: var(--color-elevated);
-  --glass-bg-strong: #1a2049;
-  --glass-bg-hover: var(--color-elevated-hover);
-  --glass-tint: rgba(255, 255, 255, 0.05);
-  --glass-border: #3c4590;
-  --glass-border-strong: #9ea4e0;
-  --glass-highlight: 0 0 0 0 transparent;
-  --glass-blur: 0px;
-  --glass-shadow: 4px 4px 0 0 #03040d;
+  --surface-tint: rgba(255, 255, 255, 0.05);
+  --shadow-panel: 4px 4px 0 0 #03040d;
   --scrim: rgba(0, 0, 0, 0.78);
 
   --shadow-sm: 2px 2px 0 0 #03040d;
@@ -327,7 +329,7 @@
   --edge-light: 0 0 0 0 transparent;
 
   /* Hero has no light layer: pixel panels stay flat */
-  --color-raised: var(--glass-bg-strong);
+  --color-raised: #1a2049;
   --color-raised-hover: var(--color-elevated-hover);
   --light-color: transparent;
   --light-soft: none;

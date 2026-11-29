@@ -8,7 +8,7 @@
 .exam-topic-form { display: flex; gap: var(--space-2); }
 .exam-topic-form > :first-child { flex: 1; min-width: 0; }
 .exam-suggest { margin-top: var(--space-3); }
-.exam-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--color-text-secondary); }
+.exam-summary { padding-top: var(--space-4); border-top: 1px solid var(--color-border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--color-text-secondary); }
 .exam-summary b { color: var(--color-text); font-variant-numeric: tabular-nums; }
 .exam-history { margin-top: var(--space-7); }
 .exam-history ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
@@ -31,7 +31,7 @@
   position: sticky; top: calc(-1 * var(--space-6)); z-index: 2;
   display: flex; align-items: center; gap: var(--space-3); justify-content: space-between;
   padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg);
-  background: var(--glass-bg-strong); border: 1px solid var(--glass-border-strong); box-shadow: none;
+  background: var(--color-raised); border: 1px solid var(--color-border-strong); box-shadow: none;
 }
 .exam-clock { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-text); }
 .exam-clock[data-low] { color: var(--color-warning-text); }
@@ -58,11 +58,11 @@
 .exam-h { margin: var(--space-6) 0 var(--space-2); font-size: 1rem; font-weight: 700; color: var(--color-text); }
 .exam-h span { font-weight: 500; color: var(--color-muted); }
 .exam-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-.exam-table th, .exam-table td { padding: var(--space-2) var(--space-2); border-bottom: 1px solid var(--glass-border); text-align: left; color: var(--color-text-secondary); }
+.exam-table th, .exam-table td { padding: var(--space-2) var(--space-2); border-bottom: 1px solid var(--color-border); text-align: left; color: var(--color-text-secondary); }
 .exam-table thead th { font-size: 0.8rem; font-weight: 600; color: var(--color-text-secondary); }
 .exam-table tbody th { font-weight: 600; color: var(--color-text); }
 .exam-table__acc { display: inline-flex; align-items: center; gap: var(--space-2); font-variant-numeric: tabular-nums; }
-.exam-bar { display: inline-block; width: 7rem; height: 0.4rem; border-radius: 999px; background: var(--glass-border); overflow: hidden; }
+.exam-bar { display: inline-block; width: 7rem; height: 0.4rem; border-radius: 999px; background: var(--color-border); overflow: hidden; }
 .exam-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--color-danger-text); }
 .exam-bar > span[data-tone="ok"] { background: var(--color-warning-text); }
 .exam-bar > span[data-tone="good"] { background: var(--color-success-text); }
@@ -70,7 +70,7 @@
 .exam-next { margin-top: var(--space-5); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--color-text-secondary); }
 .exam-next svg { display: inline; vertical-align: -2px; }
 .exam-answers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-3); }
-.exam-answers li { padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); border: 1px solid var(--glass-border); background: var(--glass-bg); }
+.exam-answers li { padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); border: 1px solid var(--color-border); background: var(--color-elevated); }
 .exam-answers__q { margin: 0; display: flex; gap: var(--space-2); font-weight: 600; color: var(--color-text); line-height: 1.5; }
 .exam-answers__q svg { flex: none; margin-top: 3px; }
 .exam-answers__line { margin: var(--space-1) 0 0; font-size: 0.875rem; color: var(--color-text-secondary); }

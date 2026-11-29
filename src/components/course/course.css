@@ -4,7 +4,7 @@
   margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)); border: 0; border-radius: var(--radius-md);
   background: transparent; color: inherit; text-align: left; cursor: pointer;
 }
-.lib-trigger:hover, .lib-trigger[data-state="open"] { background: var(--glass-tint); }
+.lib-trigger:hover, .lib-trigger[data-state="open"] { background: var(--surface-tint); }
 .lib-trigger__chev { flex: none; color: var(--color-muted); }
 .lib-menu { width: 19rem; max-height: min(70vh, 32rem); overflow-y: auto; }
 .lib-menu__label { padding: var(--space-2) var(--space-3) var(--space-1); font-size: 0.78rem; font-weight: 600; color: var(--color-text-secondary); }
@@ -69,7 +69,7 @@
 .course-docs { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
 .course-docs li {
   display: flex; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-4); border-radius: var(--radius-lg);
-  background: var(--glass-bg); border: 1px solid var(--glass-border); color: var(--color-muted);
+  background: var(--color-elevated); border: 1px solid var(--color-border); color: var(--color-muted);
 }
 .course-docs__name { min-width: 0; flex: 1; line-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); font-weight: 600; text-decoration: none; }
 .course-docs__name:hover { text-decoration: underline; }

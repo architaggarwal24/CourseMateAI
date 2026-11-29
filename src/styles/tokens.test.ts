@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
+const SRC = here("..");
 const css = readFileSync(here("./tokens.css"), "utf8");
 const code = css.replace(/\/\*[\s\S]*?\*\//g, "");               // without comments
 
@@ -165,11 +166,29 @@ describe("flat: no gradients, glass or glow (one light layer allowed)", () => {
       expect(code, media).toMatch(new RegExp(`@media \\(?${media.replace(/[()]/g, "\\$&")}\\)?\\s*\\{[^}]*--light-soft:\\s*none`));
     }
   });
-  it.each(Object.entries(THEMES))("%s: panels are opaque, nothing blurs, glows are transparent", (_n, t) => {
-    expect(t["--glass-bg"]).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(t["--glass-border"]).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(t["--glass-blur"]).toBe("0px");
-    for (const k of ["--glow-accent", "--aurora-a", "--spotlight", "--sheen"]) expect(t[k], k).toBe("transparent");
+  it.each(Object.entries(THEMES))("%s: panels are opaque and have a tint and a panel shadow", (_n, t) => {
+    expect(t["--color-elevated"]).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(t["--color-raised"]).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(t["--color-border"]).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(t["--surface-tint"]).toMatch(/^rgba\(/);
+    expect(t["--shadow-panel"]).toBeTruthy();
+  });
+  // Stage 10: the retired glass, glow, aurora, spotlight and sheen names are gone, defined nowhere and used nowhere
+  it("no retired token name anywhere in src", () => {
+    const hits: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/\.(css|tsx?)$/.test(name) && !/\.test\.tsx?$/.test(name)) {
+          const text = readFileSync(p, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+          for (const m of text.matchAll(/--(glass|glow|aurora|spotlight|sheen)[a-z-]*/g)) hits.push(`${relative(SRC, p)}: ${m[0]}`);
+          if (/className=[^>]*\bglass(-strong)?\b/.test(text)) hits.push(`${relative(SRC, p)}: .glass class`);
+        }
+      }
+    };
+    walk(SRC);
+    expect(hits).toEqual([]);
   });
 });
 

@@ -61,6 +61,12 @@
 .landing-opt--ok { border-color: var(--color-success); color: var(--color-success-text); }
 .landing-xp { height: 8px; border-radius: var(--radius-full); background: var(--color-surface-sunken); border: 1px solid var(--color-border-subtle); overflow: hidden; }
 .landing-xp span { display: block; height: 100%; background: var(--color-reward, var(--color-warning-text)); }
+/* the hero's staggered entrance (fx-rise in components/fx/fx.css) */
+.fx-rise--1 { --fx-delay: 80ms; }
+.fx-rise--2 { --fx-delay: 160ms; }
+.fx-rise--3 { --fx-delay: 240ms; }
+.fx-rise--shot { --fx-delay: 200ms; --fx-y: 20px; }
+.landing-xp .landing-xp__demo { width: 68%; }   /* the hero mock-up's XP bar */
 
 /* sections */
 .landing-section { max-width: 72rem; margin: 0 auto; padding: var(--space-8) var(--space-4); border-top: 1px solid var(--color-border-subtle); scroll-margin-top: 4rem; }
@@ -75,7 +81,7 @@
 .landing-features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
 .landing-feature { display: grid; gap: var(--space-2); align-content: start; padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-elevated);
   transition: border-color var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
-.landing-feature:hover { border-color: var(--color-border-strong); transform: translateY(-2px); }
+.landing-feature:hover { border-color: var(--color-border-strong); }
 .landing-feature p { color: var(--color-text-secondary); line-height: 1.6; font-size: 0.92rem; }
 .landing-feature__icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; margin-bottom: var(--space-1); border-radius: var(--radius-md);
   color: var(--color-accent-text); border: 1px solid var(--color-border); background: var(--color-surface); }
@@ -95,11 +101,11 @@
 .landing-play__copy { display: grid; gap: var(--space-3); }
 .landing-play__copy > p:not(.landing-kicker) { color: var(--color-text-secondary); line-height: 1.7; font-family: var(--font-sans); }
 .landing-kicker--play { font-family: var(--font-label); font-size: 0.6rem; color: var(--color-reward, var(--color-warning-text)); }
-.landing-h2--play { font-family: var(--font-label); font-size: clamp(1.05rem, 2.2vw, 1.5rem); line-height: 1.5; letter-spacing: 0; text-shadow: 2px 2px 0 var(--px-ink, #000); }
+.landing-h2--play { font-family: var(--font-label); font-size: clamp(1.05rem, 2.2vw, 1.5rem); line-height: 1.5; letter-spacing: 0; text-shadow: 2px 2px 0 var(--px-ink, var(--paint-black)); }
 .landing-play__list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-2); color: var(--color-text); }
 .landing-play__list li { display: flex; align-items: center; gap: var(--space-2); }
 .landing-play__list svg { color: var(--color-reward, var(--color-warning-text)); flex: none; }
-.landing-duel { position: relative; height: 15rem; border: 3px solid var(--px-rim, var(--color-border)); background: var(--color-surface-sunken); box-shadow: 4px 4px 0 var(--px-ink, #000); overflow: hidden; }
+.landing-duel { position: relative; height: 15rem; border: 3px solid var(--px-rim, var(--color-border)); background: var(--color-surface-sunken); box-shadow: 4px 4px 0 var(--px-ink, var(--paint-black)); overflow: hidden; }
 .landing-duel__fighter { position: absolute; bottom: 2.2rem; left: 12%; width: 9rem; height: 10rem; }
 .landing-duel__fighter--boss { left: auto; right: 8%; width: 11rem; height: 11rem; }
 .landing-duel .landing-duel__sprite { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; image-rendering: pixelated; }
@@ -131,13 +137,18 @@
 .landing-final p { color: var(--color-text-secondary); }
 .landing-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); max-width: 72rem; margin: 0 auto; padding: var(--space-5) var(--space-4) var(--space-6);
   border-top: 1px solid var(--color-border-subtle); color: var(--color-muted); font-size: 0.85rem; }
-.landing-foot__links { display: flex; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.landing-foot__links { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); list-style: none; margin: 0; padding: 0; }
+/* phones (Stage 9): each list on its own row and the links wrap, so nothing runs off the screen */
+@media (max-width: 639.98px) {
+  .landing-foot { display: grid; gap: var(--space-2); }
+  .landing-foot__links { margin-inline: calc(-1 * var(--space-2)); }
+  .landing-foot > p { margin-left: 0; }
+}
 .landing-foot__links a { display: inline-flex; align-items: center; min-height: 2.75rem; min-width: 2.75rem; padding: 0 var(--space-2); text-decoration: none; }
 .landing-foot__links a:hover { color: var(--color-text); }
 .landing-foot p { margin-left: auto; }
 
-@media (prefers-reduced-motion: reduce) { .landing-feature { transition: none; } .landing-feature:hover { transform: none; } }
-html.reduce-animations .landing-feature:hover { transform: none; }
+@media (prefers-reduced-motion: reduce) { .landing-feature { transition: none; } }
 
 /* ── the feature pages (src/app/features) ────────────────────────────────────────────────────────────────────── */
 .feature-hero { padding-bottom: 0; }
@@ -162,7 +173,13 @@ html.reduce-animations .landing-feature:hover { transform: none; }
 .feature-points li::marker { color: var(--color-accent-text); }
 .feature-hub { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
 .feature-hub__card h2, .feature-hub__card h3 { margin-top: 0; }
+/* four cards make two rows of two, not three and one left over (Stage 9) */
+.feature-hub:has(> li:nth-child(4):last-child) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); }
+/* the whole card opens its page: the title link's hit area covers the card (Stage 9) */
+.feature-hub__card { position: relative; }
 .feature-hub__card a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-text); text-decoration: none; }
+/* only the title link stretches, so a second link in a card can never sit under its overlay */
+.feature-hub__card :is(h2, h3) > a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .feature-hub__card a:hover { color: var(--color-accent-text); text-decoration: underline; }
 .feature-hub__plan { margin-top: var(--space-2); font-size: 0.82rem; color: var(--color-muted); }
 .landing-more { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-accent-text); font-weight: 600; text-decoration: none; }

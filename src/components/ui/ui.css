@@ -78,7 +78,7 @@
 .ui-btn--reward:hover:not(:disabled) { background: color-mix(in srgb, var(--color-reward) 88%, var(--color-text)); }
 
 .ui-btn--ghost { background: transparent; color: var(--color-muted); }
-.ui-btn--ghost:hover:not(:disabled) { background: var(--glass-tint); color: var(--color-text); }
+.ui-btn--ghost:hover:not(:disabled) { background: var(--surface-tint); color: var(--color-text); }
 .ui-btn--ghost[aria-pressed="true"] { color: var(--color-accent-text); background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
 /* A ghost button that reads as an inline link ("Retry", "Add key", "Register"). */
 .ui-btn--link {
@@ -318,10 +318,10 @@ textarea.ui-control { min-height: 5rem; resize: vertical; line-height: var(--lin
 /* ── Card ────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .ui-card {
   position: relative;
-  background-color: var(--glass-bg);
-  border: 1px solid var(--glass-border);
+  background-color: var(--color-elevated);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--glass-shadow);
+  box-shadow: var(--shadow-panel);
   color: var(--color-text);
   overflow: hidden;
 }
@@ -329,15 +329,15 @@ textarea.ui-control { min-height: 5rem; resize: vertical; line-height: var(--lin
 .ui-card--inset { background-color: var(--color-surface-sunken); box-shadow: none; }
 .ui-card--interactive { transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease); }
 .ui-card--interactive:hover { border-color: var(--color-border-strong); }
-.ui-card--danger { border-color: color-mix(in srgb, var(--color-danger-text) 55%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-danger-text) 12%, transparent), var(--glass-shadow); }
+.ui-card--danger { border-color: color-mix(in srgb, var(--color-danger-text) 55%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-danger-text) 12%, transparent), var(--shadow-panel); }
 .ui-card--warning { border-color: color-mix(in srgb, var(--color-warning-text) 55%, transparent); }
 .ui-card--success { border-color: color-mix(in srgb, var(--color-success-text) 55%, transparent); }
 .ui-card--pad { padding: var(--space-3) var(--space-4); }
 .ui-card--pad-lg { padding: var(--space-5); }
 .ui-card__header {
   padding: var(--space-4) var(--space-5);
-  background: var(--glass-tint);
-  border-bottom: 1px solid var(--glass-border);
+  background: var(--surface-tint);
+  border-bottom: 1px solid var(--color-border);
 }
 .ui-card__title { margin: 0; color: var(--color-text); font-size: 0.875rem; font-weight: 600; letter-spacing: -0.005em; }
 .ui-card__body { padding: var(--space-5); }
@@ -367,8 +367,8 @@ textarea.ui-control { min-height: 5rem; resize: vertical; line-height: var(--lin
   max-height: calc(100vh - 2 * var(--space-4));
   overflow-y: auto;
   padding: var(--space-6) var(--space-5) var(--space-5);
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border-strong);
+  background: var(--color-raised);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
   color: var(--color-text);
@@ -421,7 +421,7 @@ textarea.ui-control { min-height: 5rem; resize: vertical; line-height: var(--lin
   width: fit-content;
   max-width: 100%;
   background: color-mix(in srgb, var(--color-surface-sunken) 70%, transparent);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: inset 0 1px 2px color-mix(in srgb, var(--color-surface-sunken) 80%, transparent);
   overflow-x: auto;
@@ -469,8 +469,8 @@ textarea.ui-control { min-height: 5rem; resize: vertical; line-height: var(--lin
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: var(--glass-bg-hover);
-  border: 1px solid var(--glass-border-strong);
+  background: var(--color-elevated-hover);
+  border: 1px solid var(--color-border-strong);
   box-shadow: var(--shadow-sm);
 }
 /* In Study the tool you're in is marked like a word on a page: a highlighter stroke across the lower half of its
@@ -511,8 +511,8 @@ a.ui-tab { display: inline-flex; align-items: center; text-decoration: none; }
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4) var(--space-3) var(--space-4);
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border-strong);
+  background: var(--color-raised);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   color: var(--color-text);
@@ -615,8 +615,8 @@ a.ui-tab { display: inline-flex; align-items: center; text-decoration: none; }
   margin-bottom: var(--space-2);
   border-radius: var(--radius-lg);
   color: var(--color-accent-text);
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border-strong);
+  background: var(--color-elevated);
+  border: 1px solid var(--color-border-strong);
   box-shadow: none;
   animation: float 6s ease-in-out infinite;
 }
@@ -661,8 +661,8 @@ a.ui-tab { display: inline-flex; align-items: center; text-decoration: none; }
   transform: translateX(-50%);
   max-width: 16rem;
   padding: 0.3rem 0.55rem;
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border-strong);
+  background: var(--color-raised);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-md);
   color: var(--color-text);
@@ -694,6 +694,11 @@ a.ui-tab { display: inline-flex; align-items: center; text-decoration: none; }
   main select,
   main input[type="range"],
   main [role="button"]:not(.ui-btn) { min-height: 2.75rem; min-width: 2.75rem; }
+  /* a slider keeps its 44px touch height, but its track stays a thin line in the middle (Stage 6: it used to fill
+     the whole 44px, a fat pill around the thumb) */
+  main input[type="range"] { padding-block: calc((2.75rem - 6px) / 2); background-clip: content-box; box-sizing: border-box;
+    /* the corner radius is drawn on the padded box, so give it 3px across and 22px down: the 6px track keeps round ends */
+    border-radius: 3px / 1.375rem; }
 }
 
 /* ── Range slider ─────────────────────────────────────────────────────────────────────────────────────────────── */

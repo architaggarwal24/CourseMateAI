@@ -237,8 +237,8 @@ export default function SettingsPage() {
   return (
     <div className="settings-page">
       <div className="settings-head">
-        <h1 className="text-2xl font-bold tracking-tight text-fg">Settings</h1>
-        <p className="text-sm text-fg-muted">Manage your account and preferences</p>
+        <h1 className="acct-title">Settings</h1>
+        <p className="acct-lead">Manage your account and preferences</p>
       </div>
 
       <div className="settings-grid">

@@ -40,7 +40,7 @@ function Meter({ name, p }: { name: string; p: ChampionProgress }) {
       <p className="mmeter__pct pixel-font">{p.mastered ? "Mastered" : `${pct}%`}<span className="mmeter__of">{name}&apos;s mastery</span></p>
       <div className="mmeter__bar" role="progressbar" aria-label={`${name}'s mastery`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
         <span style={{ width: `${pct}%` }} />
-        <i style={{ left: "50%" }} data-reached={pct >= 50 || undefined} aria-hidden="true" />
+        <i data-reached={pct >= 50 || undefined} aria-hidden="true" />
       </div>
       <p className="mmeter__marks" aria-hidden="true"><span>0</span><span>50%</span><span>100%</span></p>
     </div>
@@ -138,7 +138,7 @@ function HeroDetail({ v }: { v: HeroView }) {
   const free = v.skill_points - v.skill_spent;
   const styles = v.catalog.styles;
   return (
-    <section className="mdetail" aria-label="Your hero" data-testid="mastery-hero" style={{ "--hero-accent": "var(--color-reward)" } as React.CSSProperties}>
+    <section className="mdetail mdetail--own" aria-label="Your hero" data-testid="mastery-hero">
       <div className="mdetail__hero">
         <div className="mdetail__stage"><PixelSprite hero={sprite} anim="idle" fidget label="Your hero" className="mdetail__sprite" /></div>
         <div className="mdetail__id">

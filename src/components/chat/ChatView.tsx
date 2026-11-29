@@ -432,9 +432,8 @@ export default function ChatView({ documentId, restoreSessionId }: { documentId?
               {messages.map((msg, idx) => {
                 if (msg.role === "user") {
                   return (
-                    <motion.article key={idx} aria-label="You" className="flex justify-end"
-                      {...enter({ ...POP, initial: { ...POP.initial, y: 8 }, animate: { ...POP.animate, y: 0 }, transition: SPRING.snappy })}
-                      style={{ transformOrigin: "100% 100%" }}>
+                    <motion.article key={idx} aria-label="You" className="flex justify-end origin-bottom-right"
+                      {...enter({ ...POP, initial: { ...POP.initial, y: 8 }, animate: { ...POP.animate, y: 0 }, transition: SPRING.snappy })}>
                       <div className="flex max-w-[85%] flex-col items-end gap-1">
                         {msg.attachments?.length ? <SentAttachments items={msg.attachments} /> : null}
                         <p className="chat-user whitespace-pre-wrap break-words">

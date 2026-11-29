@@ -44,8 +44,6 @@
   --color-ink-blue: var(--color-accent-text);
   --color-ink-purple: var(--color-accent-alt-text);
 
-  --color-glass: var(--glass-bg);
-
   /* --font-sans, --font-mono, --radius-* and --ease-* share Tailwind's names on purpose: the unlayered tokens
    * override Tailwind's defaults, so font-sans / rounded-lg / ... follow the theme. */
 
@@ -120,15 +118,16 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Panels (historic names): `.glass` is a flat card; `.glass-strong` is for things that float (menus, dialogs). */
-  .glass {
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-shadow);
+  /* Panels: `.panel` is a flat card; `.panel-float` is for things that float (menus, dialogs). (Before Stage 10 they
+     were .glass and .glass-strong.) */
+  .panel {
+    background: var(--color-elevated);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-panel);
   }
-  .glass-strong {
-    background: var(--glass-bg-strong);
-    border: 1px solid var(--glass-border-strong);
+  .panel-float {
+    background: var(--color-raised);
+    border: 1px solid var(--color-border-strong);
     box-shadow: var(--edge-light), var(--shadow-lg);
   }
 
@@ -148,9 +147,9 @@
     height: 1.4em;
     padding: 0 0.35em;
     border-radius: 6px;
-    border: 1px solid var(--glass-border-strong);
-    background: var(--glass-tint);
-    box-shadow: inset 0 -1px 0 var(--glass-border);
+    border: 1px solid var(--color-border-strong);
+    background: var(--surface-tint);
+    box-shadow: inset 0 -1px 0 var(--color-border);
     font-family: var(--font-mono);
     font-size: 0.72em;
     color: var(--color-muted);
@@ -226,8 +225,8 @@ html.reduce-animations::view-transition-new(*) { animation: none; }
 .notes-canvas li { margin-bottom: 0.3rem; line-height: 1.65; }
 .notes-canvas li::marker { color: var(--color-accent-text); }
 .notes-canvas code {
-  background: var(--glass-tint);
-  border: 1px solid var(--glass-border);
+  background: var(--surface-tint);
+  border: 1px solid var(--color-border);
   color: var(--color-accent-text);
   padding: 0.1rem 0.35rem;
   border-radius: 6px;
@@ -249,7 +248,7 @@ html.reduce-animations::view-transition-new(*) { animation: none; }
   font-style: italic;
   color: var(--color-muted);
   margin-bottom: 1rem;
-  background: var(--glass-tint);
+  background: var(--surface-tint);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 .notes-canvas table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
@@ -339,7 +338,7 @@ html.reduce-animations .loading-dot {
 .offline__card { max-width: 26rem; display: grid; justify-items: center; gap: var(--space-3); text-align: center; color: var(--color-text-secondary); }
 .offline__card h1 { margin: 0; font-size: 1.4rem; font-weight: 700; color: var(--color-text); }
 .offline__card p { margin: 0; line-height: 1.5; }
-.offline__icon { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 16px; color: var(--color-accent-text); background: var(--glass-bg); border: 1px solid var(--glass-border); }
+.offline__icon { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 16px; color: var(--color-accent-text); background: var(--color-elevated); border: 1px solid var(--color-border); }
 
 /* The one light layer (redesign Stage 1): a soft wash of the accent from the top edge, laid over the surface's own
    fill. For a few places only: the page's lead panel, the tool in use, a focused card. None in Hero, none with

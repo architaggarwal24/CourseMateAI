@@ -172,10 +172,15 @@
 .mmeter { display: grid; gap: var(--space-2); }
 .mmeter__pct { display: grid; margin: 0; color: var(--color-reward); font-size: 1.6rem; line-height: 1.1; }
 .mmeter__of { color: var(--color-muted); font-family: var(--font-sans); font-size: 0.75rem; }
+/* a gear slot and a wearable named in its rarity colour (--rarity comes from the rarity class) */
+/* your own hero (the custom one) is drawn in the reward gold */
+.mdetail--own { --hero-accent: var(--color-reward); }
+.champ-rarity-text { color: var(--rarity); }
+.champ-rarity-edge { border-color: var(--rarity); }
 .mmeter__bar { position: relative; height: 1rem; border: 2px solid var(--px-ink, var(--color-border)); background: var(--color-border); }
 .mmeter__bar > span { display: block; height: 100%; background-color: var(--color-reward); background-image: var(--px-ticks, none); }
 .mmeter[data-mastered] .mmeter__bar > span { background-color: var(--hero-accent, var(--color-reward)); }
-.mmeter__bar > i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--color-text-secondary); }
+.mmeter__bar > i { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: var(--color-text-secondary); }
 .mmeter__bar > i[data-reached] { background: var(--color-reward); }
 .mmeter__marks { display: flex; justify-content: space-between; margin: 0; color: var(--color-muted); font-size: 0.6875rem; }
 .mdetail__cols { display: grid; gap: var(--space-5); }

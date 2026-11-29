@@ -10,6 +10,7 @@ import { rawApi } from "@/lib/api";
 import * as authApi from "@/lib/auth/auth-api";
 import type { AuthFailure, SignInResult, SignUpForm } from "@/lib/auth/auth-api";
 import { ROUTES } from "@/lib/routes";
+import { toast } from "@/components/ui/Toast";
 import { useChampion } from "@/hooks/useChampion";
 import { useMyHero } from "@/hooks/useMyHero";
 import { useForge } from "@/hooks/useForge";
@@ -89,7 +90,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function logout() {
-    try { await rawApi.POST("/auth/logout"); } catch { /* signed out here either way */ }
+    // The server must end the session, or its cookie would still sign this browser in. A 2xx, or a 401 (no session
+    // left to end), counts as signed out. A network error or a server error is tried once more; if that fails too,
+    // nothing is cleared and the person is told, so the screen never claims a sign-out that did not happen.
+    const endSession = async () => {
+      try {
+        const { response } = await rawApi.POST("/auth/logout");
+        return response.ok || response.status === 401;
+      } catch { return false; }
+    };
+    if (!(await endSession()) && !(await endSession())) {
+      toast.error("Couldn't sign you out: the server didn't answer. Check your connection and try again.");
+      return;
+    }
     clearStudyStorage();                        // chats, notes, quizzes and drafts stay with the account, not the browser
     useChampion.getState().reset();             // the next person on this browser starts from the default
     useMyHero.getState().reset();

@@ -29,7 +29,7 @@
 .login__features li { display: flex; align-items: center; gap: var(--space-3); color: var(--color-text-secondary); font-size: 0.92rem; }
 .login__feature-icon {
   display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 10px; flex: none;
-  color: var(--color-accent-text); background: var(--glass-tint); border: 1px solid var(--glass-border-strong);
+  color: var(--color-accent-text); background: var(--surface-tint); border: 1px solid var(--color-border-strong);
 }
 
 .login__previews { position: relative; height: 15rem; margin-top: var(--space-6); }
@@ -38,8 +38,8 @@
   display: grid; gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border-strong);
+  background: var(--color-elevated);
+  border: 1px solid var(--color-border-strong);
   box-shadow: var(--shadow-lg);
 font-size: 0.8rem;
   animation: float 7s ease-in-out infinite;
@@ -50,10 +50,10 @@ font-size: 0.8rem;
 .login__preview--xp span { color: var(--color-muted); }
 .login__bubble { padding: 0.45rem 0.7rem; border-radius: 12px; max-width: 90%; }
 .login__bubble--you { justify-self: end; background: var(--color-accent); color: var(--color-on-accent); border-bottom-right-radius: 4px; }
-.login__bubble--ai { display: inline-flex; align-items: center; gap: 0.35rem; background: var(--glass-tint); border: 1px solid var(--glass-border); color: var(--color-text-secondary); border-top-left-radius: 4px; }
+.login__bubble--ai { display: inline-flex; align-items: center; gap: 0.35rem; background: var(--surface-tint); border: 1px solid var(--color-border); color: var(--color-text-secondary); border-top-left-radius: 4px; }
 .login__bubble--ai svg { color: var(--color-accent-text); }
 .login__preview-label { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--color-muted); font-size: 0.72rem; }
-.login__opt { padding: 0.4rem 0.6rem; border-radius: 10px; border: 1px solid var(--glass-border-strong); color: var(--color-text-secondary); }
+.login__opt { padding: 0.4rem 0.6rem; border-radius: 10px; border: 1px solid var(--color-border-strong); color: var(--color-text-secondary); }
 .login__opt--ok { border-color: var(--color-success-text); background: color-mix(in srgb, var(--color-success) 18%, transparent); color: var(--color-text); box-shadow: none; }
 
 .login__panel { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: var(--space-6) var(--space-4); }
@@ -61,8 +61,8 @@ font-size: 0.8rem;
   width: 100%; max-width: 26rem;
   padding: var(--space-6);
   border-radius: var(--radius-xl);
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border-strong);
+  background: var(--color-raised);
+  border: 1px solid var(--color-border-strong);
   box-shadow: var(--shadow-lg);
 }
 .login__card-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-5); }
@@ -77,10 +77,14 @@ font-size: 0.8rem;
 .signup-ai { margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .signup-ai__opt {
   display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); min-height: 44px; cursor: pointer;
-  border-radius: var(--radius-lg); border: 1px solid var(--glass-border); background: var(--glass-bg);
+  border-radius: var(--radius-lg); border: 1px solid var(--color-border); background: var(--color-elevated);
 }
 .signup-ai__opt:has(input:checked) { border-color: var(--color-accent-text); }
 .signup-ai__opt input { margin-top: 3px; accent-color: var(--color-accent); }
 .signup-ai__opt > span { display: grid; gap: 2px; font-size: 0.85rem; color: var(--color-text); }
 .signup-ai__opt > span > span { font-size: 0.75rem; color: var(--color-muted); }
 @media (max-width: 420px) { .signup-ai { grid-template-columns: 1fr; } }
+
+/* the entrance (fx-rise in components/fx/fx.css): the lede fades in late and in place, the card rises a little */
+.login__lede.fx-rise { --fx-delay: 500ms; --fx-dur: 800ms; --fx-y: 0px; }
+.login__card.fx-rise { --fx-y: 18px; }

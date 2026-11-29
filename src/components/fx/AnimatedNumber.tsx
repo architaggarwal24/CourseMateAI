@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { animate } from "motion/react";
 import { reducedMotion } from "./motion";
+import { cn } from "@/lib/utils";
 
 /**
  * A number that counts to its new value (coins, XP, scores). The text node is updated directly, so a fast-ticking
@@ -37,5 +38,5 @@ export default function AnimatedNumber({ value, duration = 0.9, format = (n: num
     from.current = value;
     return () => controls.stop();
   }, [value, inView]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <span ref={ref} className={className} style={{ fontVariantNumeric: "tabular-nums" }}>{format(value)}</span>;
+  return <span ref={ref} className={cn("tabular-nums", className)}>{format(value)}</span>;
 }

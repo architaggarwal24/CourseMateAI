@@ -68,3 +68,9 @@ describe("bestiary", () => {
     for (const id of Object.keys(STAGES)) expect(filled(stageBackdrop(id))).toBe(STAGE_W * STAGE_H);
   });
 });
+
+describe("bossById own keys (security run 7)", () => {
+  it.each(["constructor", "__proto__", "toString"])("?hunt=%s falls back to the default creature", (id) => {
+    expect(bossById(id)).toBe(BOSSES.hydra);
+  });
+});

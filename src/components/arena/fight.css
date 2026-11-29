@@ -254,7 +254,7 @@
 .arena-vs__title { font-size: 0.8rem; color: var(--color-text-secondary); }
 .arena-vs__tag { font-size: 0.6rem; padding: 2px 6px; border: 1px solid var(--color-border); color: var(--color-text-secondary); }
 .arena-vs__vs {
-  font-size: clamp(2rem, 7vw, 4rem); color: var(--color-reward); text-shadow: 4px 4px 0 #000;
+  font-size: clamp(2rem, 7vw, 4rem); color: var(--color-reward); text-shadow: 4px 4px 0 var(--paint-black);
   animation: arena-vs-slam 0.5s steps(5, end) 0.35s both;
 }
 .arena-vs__foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); }

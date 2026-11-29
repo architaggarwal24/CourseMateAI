@@ -56,10 +56,10 @@ export default function TrashPanel() {
   }
 
   return (
-    <section className="trash" aria-labelledby="trash-title">
+    <section className="trash acct-page" aria-labelledby="trash-title">
       <header className="trash__head">
-        <h1 id="trash-title" className="trash__title">Trash</h1>
-        <p className="trash__lead">Deleted PDFs and courses stay here for {days} days, then they&apos;re deleted for good.</p>
+        <h1 id="trash-title" className="acct-title">Trash</h1>
+        <p className="acct-lead">Deleted PDFs and courses stay here for {days} days, then they&apos;re deleted for good.</p>
       </header>
 
       {items === null ? (

@@ -15,7 +15,7 @@
 /* the Hero area's panel: the Study workspace's glass, tinted for Play (see components/study/study.css .ws) */
 /* The Hero area's own frame: it must not depend on the Study stylesheet (that one only loads on Study pages, so
    opening /hero directly left the panel unbounded and nothing scrolled). The tab's content scrolls inside it. */
-.ws--play { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--glass-shadow); }
+.ws--play { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow-panel); }
 .hero-tabs-pin { flex: none; padding: var(--space-3) var(--space-4) 0; }
 .hero-tabs { margin: 0; }
 
@@ -26,8 +26,8 @@
   align-items: center;
   gap: var(--space-3) var(--space-5);
   padding: var(--space-3) var(--space-5);
-  border-bottom: 1px solid var(--glass-border);
-  background: var(--glass-tint);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--surface-tint);
 }
 /* the champion is also the menu button (the pause menu: a phone has no Esc key) */
 .hero-header__menu.ui-btn { position: relative; flex: none; min-width: 2.75rem; min-height: 2.75rem; height: auto; padding: 0; border: 0; background: none; box-shadow: none; }
@@ -51,7 +51,7 @@
 .hero-header__xp-label { display: flex; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-1); color: var(--color-text-secondary); font-size: 0.75rem; }
 .hero-header__bar { height: 0.75rem; overflow: hidden; border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-surface-sunken); }
 .hero-header__bar > span { position: relative; overflow: hidden; display: block; height: 100%; border-radius: var(--radius-full); background: var(--color-accent-text); transition: width var(--motion-slow) var(--motion-ease); }
-.hero-header__stat { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3); border: 1px solid var(--glass-border-strong); border-radius: var(--radius-full); background: var(--glass-tint); box-shadow: none; color: var(--color-text); font-size: 0.8rem; white-space: nowrap; }
+.hero-header__stat { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--surface-tint); box-shadow: none; color: var(--color-text); font-size: 0.8rem; white-space: nowrap; }
 .hero-header__coins { color: var(--color-reward); box-shadow: none; }
 .hero-header__streak { color: var(--color-warning-text); }
 .hero-header__streak:not([data-idle="true"]) svg { animation: hero-flicker 1.6s ease-in-out infinite; }
@@ -77,11 +77,9 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-4);
-  --spotlight: color-mix(in srgb, var(--rarity) 16%, transparent);
-  --spotlight-border: color-mix(in srgb, var(--rarity) 80%, transparent);
-  border: 1px solid color-mix(in srgb, var(--rarity, var(--color-border)) 40%, var(--glass-border));
+  border: 1px solid color-mix(in srgb, var(--rarity, var(--color-border)) 40%, var(--color-border));
   border-radius: var(--radius-lg);
-  background: var(--glass-bg);
+  background: var(--color-elevated);
   /* the rarity stripe along the top edge is an inset shadow (::before / ::after belong to the pointer spotlight) */
   box-shadow: inset 0 3px 0 -1px var(--rarity, transparent), var(--shadow-sm);
   transition: transform var(--motion-slow) var(--ease-spring), box-shadow var(--motion-slow) var(--ease-out-expo), border-color var(--motion-base) var(--motion-ease);
@@ -98,7 +96,7 @@
   align-self: center;
   padding: var(--space-3);
   min-width: 6.5rem; min-height: 6.5rem;
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--color-surface-sunken) 70%, transparent);
   box-shadow: inset 0 -24px 40px -22px color-mix(in srgb, var(--rarity) 45%, transparent);
@@ -120,11 +118,11 @@ button.hero-item__sprite:hover { border-color: var(--color-accent-alt-text); }
 
 /* ── Two-column tabs (shop / inventory): a side panel and the item area ─────────────────────────────────────── */
 .hero-split { display: flex; flex-direction: column; min-height: 100%; }
-.hero-split__side { flex: none; padding: var(--space-4); border-bottom: 1px solid var(--glass-border); background: color-mix(in srgb, var(--color-surface-sunken) 35%, transparent); }
+.hero-split__side { flex: none; padding: var(--space-4); border-bottom: 1px solid var(--color-border); background: color-mix(in srgb, var(--color-surface-sunken) 35%, transparent); }
 .hero-split__main { flex: 1; min-width: 0; padding: var(--space-4); }
 @media (min-width: 768px) {
   .hero-split { flex-direction: row; }
-  .hero-split__side { width: 21rem; border-right: 1px solid var(--glass-border); border-bottom: 0; }
+  .hero-split__side { width: 21rem; border-right: 1px solid var(--color-border); border-bottom: 0; }
   .hero-split__main { padding: var(--space-5); }
 }
 .hero-stage + .hero-label, .hero-stage ~ .hero-label { margin-top: var(--space-5); }
@@ -139,15 +137,15 @@ button.hero-item__sprite:hover { border-color: var(--color-accent-alt-text); }
   width: 100%;
   min-height: 2.75rem;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--glass-tint);
+  background: var(--surface-tint);
   color: var(--color-text);
   text-align: left;
   cursor: pointer;
   transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
 }
-.hero-cat:hover { background: var(--glass-bg-hover); transform: translateX(3px); }
+.hero-cat:hover { background: var(--color-elevated-hover); transform: translateX(3px); }
 .hero-cat[aria-pressed="true"] { border-color: var(--color-highlight-text); background: color-mix(in srgb, var(--color-highlight) 10%, var(--color-elevated)); }
 .hero-cat[aria-pressed="true"] .hero-cat__name { color: var(--color-highlight-text); }
 .hero-cat[aria-pressed="true"] .hero-cat__hint { color: var(--color-text-secondary); }
@@ -161,9 +159,9 @@ button.hero-item__sprite:hover { border-color: var(--color-accent-alt-text); }
 /* Quests */
 .quest-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .quest-empty { padding: var(--space-6); text-align: center; color: var(--color-muted); font-size: 0.875rem; }
-.quest { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--glass-border); border-radius: var(--radius-lg); background: var(--glass-bg); box-shadow: none; transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease); }
+.quest { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-elevated); box-shadow: none; transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease); }
 /* a ready quest pulses: an outline that fades in and out (opacity only, so the compositor runs it, not the page) */
-.quest[data-state="ready"] { position: relative; border-color: var(--color-highlight-text); background: color-mix(in srgb, var(--color-highlight) 9%, var(--glass-bg)); box-shadow: none; }
+.quest[data-state="ready"] { position: relative; border-color: var(--color-highlight-text); background: color-mix(in srgb, var(--color-highlight) 9%, var(--color-elevated)); box-shadow: none; }
 .quest[data-state="ready"]::after { content: ""; position: absolute; inset: -1px; border: 1px solid var(--color-reward); border-radius: inherit; opacity: 0; pointer-events: none; animation: quest-ready 2.4s ease-in-out infinite; }
 @keyframes quest-ready { 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .quest[data-state="ready"]::after { animation: none; } }
@@ -189,7 +187,7 @@ button.hero-item__sprite:hover { border-color: var(--color-accent-alt-text); }
 /* Active buffs */
 .buffs { display: grid; gap: var(--space-2); }
 .buffs__label { margin: 0; color: var(--color-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.buff { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--glass-border); border-radius: var(--radius-md); background: var(--glass-tint); font-size: 0.8125rem; font-weight: 600; }
+.buff { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--surface-tint); font-size: 0.8125rem; font-weight: 600; }
 .buff__time { font-size: 0.75rem; }
 .buff[data-urgency="warning"] .buff__time { color: var(--color-warning-text); }
 .buff[data-urgency="urgent"] .buff__time { color: var(--color-danger-text); }
@@ -203,7 +201,7 @@ button.hero-item__sprite:hover { border-color: var(--color-accent-alt-text); }
 
 /* Phones (after the base rules above, so these win) */
 @media (max-width: 767.98px) {
-  .hero-tabs-pin { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--glass-border); }
+  .hero-tabs-pin { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); }
   /* the header, slim (the mobile pass): the champion (the menu button), level over the XP bar, coins, streak, sound -
      about 60px high, not 115 */
   .hero-header {

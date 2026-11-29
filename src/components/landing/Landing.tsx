@@ -56,14 +56,14 @@ export default function Landing({ plans }: { plans: LandingPlan[] }) {
         <section className="landing-hero" aria-labelledby="landing-title">
           <div className="landing-hero__copy">
             <p className="landing-eyebrow fx-rise"><Sparkles size={13} aria-hidden="true" />Free to start · no card needed</p>
-            <h1 id="landing-title" className="landing-hero__title fx-rise" style={{ "--fx-delay": "80ms" } as React.CSSProperties}>
+            <h1 id="landing-title" className="landing-hero__title fx-rise fx-rise--1">
               Your PDFs, turned into a <span className="landing-hero__mark">tutor</span>.
             </h1>
-            <p className="landing-hero__lede fx-rise" style={{ "--fx-delay": "160ms" } as React.CSSProperties}>
+            <p className="landing-hero__lede fx-rise fx-rise--2">
               Upload your course notes. Ask questions and get answers that show the page. Make quizzes, flashcards and
               notes from your own material, and watch a pixel hero level up while you learn.
             </p>
-            <div className="landing-hero__cta fx-rise" style={{ "--fx-delay": "240ms" } as React.CSSProperties}>
+            <div className="landing-hero__cta fx-rise fx-rise--3">
               <ButtonLink href={ROUTES.signup} variant="primary">Start studying free</ButtonLink>
               <ButtonLink href="#how" variant="secondary">See how it works</ButtonLink>
             </div>
@@ -75,7 +75,7 @@ export default function Landing({ plans }: { plans: LandingPlan[] }) {
           </div>
 
           {/* a still of the Study workspace: chat with citations, a quiz, the review count */}
-          <div className="landing-shot fx-rise" style={{ "--fx-delay": "200ms", "--fx-y": "20px" } as React.CSSProperties} aria-hidden="true">
+          <div className="landing-shot fx-rise fx-rise--shot" aria-hidden="true">
             <div className="landing-shot__bar"><span /><span /><span /><em>Biology 101 · Chat</em></div>
             <div className="landing-shot__body">
               <p className="landing-msg landing-msg--you">Why do cells need mitochondria?</p>
@@ -92,7 +92,7 @@ export default function Landing({ plans }: { plans: LandingPlan[] }) {
                 </div>
                 <div className="landing-card landing-card--xp">
                   <span className="landing-card__label"><Trophy size={12} />Level 7</span>
-                  <span className="landing-xp"><span style={{ width: "68%" }} /></span>
+                  <span className="landing-xp"><span className="landing-xp__demo" /></span>
                   <span className="landing-card__meta">+25 XP · 4-day streak</span>
                 </div>
               </div>

@@ -95,9 +95,9 @@ export const toast = {
 };
 
 const ICONS: Record<ToastKind, ReactNode> = {
-  success: <CheckCircle2 size={16} style={{ color: "var(--color-success-text)" }} />,
-  error: <AlertCircle size={16} style={{ color: "var(--color-danger-text)" }} />,
-  info: <Info size={16} style={{ color: "var(--color-accent-text)" }} />,
+  success: <CheckCircle2 size={16} className="text-ink-green" />,
+  error: <AlertCircle size={16} className="text-ink-red" />,
+  info: <Info size={16} className="text-ink-blue" />,
 };
 
 function ToastView({ item }: { item: ToastItem }) {

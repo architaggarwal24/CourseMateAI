@@ -1,0 +1,13 @@
+/* The full-screen "drop your PDF anywhere" overlay (FileUploader.tsx), drawn in a portal at the body root while a
+ * file is dragged over the page. It never takes the pointer: the drop lands on the page beneath. */
+.drop-anywhere {
+  position: fixed; inset: 0; z-index: 2147483647; margin: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  border: 3px dashed var(--color-accent-text);
+  pointer-events: none;
+}
+.drop-anywhere__inner { text-align: center; color: var(--color-text); pointer-events: none; }
+.drop-anywhere__icon { margin: 0 auto 16px; color: var(--color-accent-text); }
+.drop-anywhere__title { margin-bottom: 8px; font-size: 24px; font-weight: 600; }
+.drop-anywhere__hint { font-size: 14px; color: var(--color-muted); }

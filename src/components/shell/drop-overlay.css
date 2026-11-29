@@ -10,7 +10,7 @@
   display: grid; justify-items: center; gap: var(--space-2);
   padding: var(--space-7) var(--space-8);
   border-radius: var(--radius-xl);
-  background: var(--glass-bg-strong);
+  background: var(--color-raised);
   color: var(--color-text);
   box-shadow: var(--shadow-lg);
   animation: ui-pop var(--motion-slow) var(--ease-spring);

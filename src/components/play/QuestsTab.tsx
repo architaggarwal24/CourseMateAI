@@ -20,7 +20,7 @@ import "./quests.css";
 function Section({ id, title, note, children, empty }: { id: string; title: string; note?: React.ReactNode; children: React.ReactNode[]; empty: string }) {
   return (
     <section className="qboard__section" aria-labelledby={`qboard-${id}`}>
-      <h3 id={`qboard-${id}`} className="qboard__title pixel-font">{title}</h3>
+      <h2 id={`qboard-${id}`} className="qboard__title pixel-font">{title}</h2>
       {note && <p className="qboard__note">{note}</p>}
       {children.length ? <ul className="qboard__list">{children}</ul> : <p className="qboard__empty">{empty}</p>}
     </section>

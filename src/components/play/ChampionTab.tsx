@@ -232,7 +232,7 @@ export default function ChampionTab() {
                   <span className="flex-1 min-w-0">
                     <span className="block text-xs text-fg-2 uppercase">{label}</span>
                     <span className="block text-sm font-semibold truncate">{on ? on.name : "Champion's own"}</span>
-                    {on && <span className="block text-xs" style={{ color: "var(--rarity)" }}>{RARITY_LABEL[rarityOf(on)]}</span>}
+                    {on && <span className="block text-xs champ-rarity-text">{RARITY_LABEL[rarityOf(on)]}</span>}
                   </span>
                   {on && <ItemArt itemId={on.id} size={40} rarity={rarityOf(on)} />}
                   <ChevronDown size={14} aria-hidden="true" className={open ? "rotate-180" : ""} />
@@ -259,8 +259,7 @@ export default function ChampionTab() {
                             <li key={item.id}>
                               <button
                                 type="button"
-                                className={cn("min-h-11 min-w-11 p-2 rounded-md border-2 bg-canvas flex flex-col items-center gap-1 text-xs text-fg-2", rarityClass(r))}
-                                style={{ borderColor: "var(--rarity)" }}
+                                className={cn("min-h-11 min-w-11 p-2 rounded-md border-2 bg-canvas flex flex-col items-center gap-1 text-xs text-fg-2", rarityClass(r), "champ-rarity-edge")}
                                 aria-pressed={isOn}
                                 aria-label={`${isOn ? "Take off" : "Wear"} ${item.name}`}
                                 title={item.name}

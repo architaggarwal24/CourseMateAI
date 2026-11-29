@@ -80,7 +80,7 @@ export default function DailyChest() {
         {reward && <PixelConfetti burst={reward.items.some((i) => i.kind === "skin") ? "epic" : "rare"} className="chest__confetti" />}
       </div>
       <div className="chest__body">
-        <h3 id="chest-title" className="chest__title pixel-font">Daily chest</h3>
+        <h2 id="chest-title" className="chest__title pixel-font">Daily chest</h2>
         {reward ? (
           <div role="status">
             <p className="m-0 text-sm">Inside:</p>

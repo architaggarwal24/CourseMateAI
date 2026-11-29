@@ -109,7 +109,7 @@ export default function ExamRunner({ exam, onSubmit, submitting }: { exam: Exam;
 
       <section className="exam-q" aria-labelledby="exam-q-title">
         <p className="exam-q__count">Question {index + 1} of {questions.length}</p>
-        <h3 id="exam-q-title" ref={heading} tabIndex={-1} style={{ outline: "none" }} className="exam-q__text">{q.question}</h3>
+        <h3 id="exam-q-title" ref={heading} tabIndex={-1} className="exam-q__text outline-none">{q.question}</h3>
         <div role="radiogroup" aria-labelledby="exam-q-title" className="exam-q__options">
           {q.options.map((opt, i) => (
             <button key={opt} type="button" role="radio" aria-checked={q.answer === opt} className="quiz-opt"

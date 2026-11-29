@@ -1,9 +1,10 @@
 "use client";
 import DeskObject from "@/components/study/DeskObject";
+import CountField from "@/components/study/CountField";
 import { rewardText } from "@/lib/game/reward-text";
 import { announceAchievements } from "@/lib/fx/celebrate";
 import { useState, useEffect, useCallback } from "react";
-import { HelpCircle, Brain, Zap, Target, TrendingUp, History, Plus, Minus } from "@/components/ui/icons";
+import { HelpCircle, Brain, Zap, Target, TrendingUp, History, Plus } from "@/components/ui/icons";
 import HistoryPanel from "../history/HistoryPanel";
 import QuizQuestionView from "./QuizQuestionView";
 import QuizReview from "./QuizReview";
@@ -299,18 +300,8 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
                   <option value="medium">Medium: understand and apply</option>
                   <option value="hard">Hard: analyse and compare</option>
                 </Select>
-                <div>
-                  <label htmlFor="quiz-count" className="block text-sm font-medium text-fg-2 mb-2">
-                    Questions
-                  </label>
-                  <div className="study-count">
-                    <Button size="sm" icon aria-label="Fewer questions" onClick={() => setNumQ(Math.max(3, numQ - 1))}><Minus size={14} /></Button>
-                    <input id="quiz-count" type="range" min={3} max={20} value={numQ} onChange={(e) => setNumQ(parseInt(e.target.value))}
-                           className="flex-1 cursor-pointer" style={{ ["--fill" as string]: `${((numQ - 3) / 17) * 100}%` }} />
-                    <span className="study-count__value" aria-hidden="true">{numQ}</span>
-                    <Button size="sm" icon aria-label="More questions" onClick={() => setNumQ(Math.min(20, numQ + 1))}><Plus size={14} /></Button>
-                  </div>
-                </div>
+                <CountField id="quiz-count" label="Questions" value={numQ} min={3} max={20} onChange={setNumQ}
+                  fewerLabel="Fewer questions" moreLabel="More questions" />
               </div>
               <Button type="submit" variant="primary" block loading={loading} disabled={!topic.trim()}>
                 {loading ? "Generating quiz…" : <><Zap size={16} aria-hidden="true" />Generate quiz</>}

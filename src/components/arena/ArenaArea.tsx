@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { useArenaBattle } from "@/hooks/useArenaBattle";
 import { useSessionStore } from "@/hooks/useSessions";
 import { fetchGauntlet, fetchRun } from "@/lib/arena/api";
+import { takeInvasionIntent } from "@/lib/arena/invasion-intent";
+import { Button } from "@/components/ui";
 import type { Gauntlet, GauntletKind, Run } from "@/lib/arena/types";
 import ArenaHub, { type ArenaMode } from "./ArenaHub";
 import BattleScreen from "./BattleScreen";
@@ -36,6 +38,8 @@ export default function ArenaArea() {
   // ?invasion=1 (the Quests page's "Face the invasion": two worlds, Stage 5): this week's invasion, at once
   const invasionParam = params?.get("invasion") === "1";
   const invaded = useRef(false);
+  // set when ?invasion=1 came without the button's mark: the arena asks before it starts the battle
+  const [askInvasion, setAskInvasion] = useState(false);
   const arena = useArenaBattle({ documentId: docParam });
   const [mode, setMode] = useState<ArenaMode | null>(topicParam || huntParam ? "quick" : null);
   // A course from the map isn't in the document list: fetch its record so the uploader names it.
@@ -66,7 +70,8 @@ export default function ArenaArea() {
   useEffect(() => {
     if (!invasionParam || invaded.current || arena.phase !== "summon" || !arena.sessionId) return;
     invaded.current = true;
-    void arena.summon("", "medium", "invasion");
+    if (takeInvasionIntent()) void arena.summon("", "medium", "invasion");
+    else setAskInvasion(true);
   }, [invasionParam, arena.phase, arena.sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (arena.phase === "loading") return <p className="arena__status" role="status">Looking for your battle…</p>;
@@ -143,6 +148,22 @@ export default function ArenaArea() {
           onSummon={(topic, difficulty, m) => arena.summon(topic, difficulty, m, m === "quick" ? hunt : null)}
           initialTopic={mode === "quick" ? topicParam : undefined}
           hunt={mode === "quick" ? hunt : null} onCancelHunt={() => setHunt(null)} />
+      </div>
+    );
+  }
+
+  if (askInvasion) {
+    return (
+      <div className="arena">
+        <section className="arena-ask" aria-labelledby="arena-ask-title">
+          <h2 id="arena-ask-title" className="arena__title">This week&apos;s invasion</h2>
+          <p>A creature made of what you studied this week is waiting. Start the battle?</p>
+          <div className="arena-ask__actions">
+            <Button variant="primary" disabled={arena.phase === "starting"}
+              onClick={() => { setAskInvasion(false); void arena.summon("", "medium", "invasion"); }}>Face the invasion</Button>
+            <Button variant="ghost" onClick={() => setAskInvasion(false)}>Not now</Button>
+          </div>
+        </section>
       </div>
     );
   }

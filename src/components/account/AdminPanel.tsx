@@ -484,10 +484,10 @@ export default function AdminPanel() {
     return <div className="max-w-5xl mx-auto px-6 py-6"><EmptyState title="Admins only" description="This page is for the CourseMateAI team." /></div>;
   }
   return (
-    <div className="max-w-5xl mx-auto px-6 py-6 space-y-6">
+    <div className="acct-page">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-fg">Admin</h1>
-        <p className="text-sm text-fg-muted">Accounts, plans and invite codes</p>
+        <h1 className="acct-title">Admin</h1>
+        <p className="acct-lead">Accounts, plans and invite codes</p>
         <EnvironmentLabel />
       </div>
       <Users isOwnerActor={!!user.is_owner} />

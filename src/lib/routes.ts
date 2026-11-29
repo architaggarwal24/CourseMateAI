@@ -19,7 +19,10 @@ export const DEFAULT_CHAMPION_TAB: ChampionTab = "champion";
 export const HERO_TABS = [...PLAY_PAGES, ...CHAMPION_TABS] as const;
 export type HeroTab = (typeof HERO_TABS)[number];
 /** Retired tabs and the tab that replaced them (the Avatar tab and the Hero Forge became the Champion tab). */
-export const LEGACY_HERO_TABS: Readonly<Record<string, HeroTab>> = { avatar: "champion" };
+export const LEGACY_HERO_TABS: Readonly<Record<string, HeroTab>> = Object.freeze({ avatar: "champion" });
+/** The tab that replaced a retired one. Own keys only, so ?tab=constructor or __proto__ is not mistaken for one. */
+export const legacyHeroTab = (raw: string | null | undefined): HeroTab | undefined =>
+  raw && Object.hasOwn(LEGACY_HERO_TABS, raw) ? LEGACY_HERO_TABS[raw] : undefined;
 
 const isPlayPage = (t: HeroTab): t is PlayPage => (PLAY_PAGES as readonly string[]).includes(t);
 /** Where a play screen lives: /quests, /arena, /bestiary, or /champion?tab=<tab>. */
@@ -93,7 +96,7 @@ export const PLAY_PATHS = ["/quests", "/arena", "/bestiary", "/champion", "/adve
  */
 export function legacyHeroUrl(query: URLSearchParams): string {
   const raw = query.get("tab");
-  const tab: HeroTab = isHeroTab(raw) ? raw : (raw && LEGACY_HERO_TABS[raw]) || "quests";
+  const tab: HeroTab = isHeroTab(raw) ? raw : legacyHeroTab(raw) || "quests";
   const rest = new URLSearchParams(query);
   rest.delete("tab");
   const more = rest.toString();

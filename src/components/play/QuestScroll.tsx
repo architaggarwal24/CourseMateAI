@@ -45,7 +45,7 @@ export default function QuestScroll({ scroll, onClaim, busy, creature }: {
       </span>
       <div className="qscroll__body">
         <p className="qscroll__kind">{KIND_LABEL[scroll.kind]}{state === "open" ? " · seal broken" : state === "ready" ? " · done" : ""}</p>
-        <h4 id={titleId} className="qscroll__title">{scroll.title}</h4>
+        <h3 id={titleId} className="qscroll__title">{scroll.title}</h3>
         {scroll.text && <p className="qscroll__text">{scroll.text}</p>}
         <div className="qscroll__progress">
           <div className="qscroll__bar" role="progressbar" aria-label={`${scroll.title}: progress`} aria-valuemin={0} aria-valuemax={scroll.target} aria-valuenow={Math.min(scroll.progress, scroll.target)}>

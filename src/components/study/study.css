@@ -9,9 +9,9 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  background: var(--color-elevated);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-panel);
 }
 /* A tool coming in (StudyWorkspace sets data-enter once you switch): the "reveal" motion (components/ui/ui.css). */
 .ws-tools[data-enter] > * { animation: motion-reveal var(--motion-base) var(--ease-out-expo) backwards; }
@@ -27,7 +27,7 @@
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
   padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--color-border);
 }
 /* The tool bar (Stage 4): one row. From md up every tool is a button in it (SubNav variant="toolbar"): icon only
  * up to 1439px, with a tooltip; icon and name from 1440px (where the row has room for all eight names). On a phone the row holds one button instead, the open tool,
@@ -106,7 +106,7 @@
 .ws-doc__icon {
   display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: 11px;
   color: var(--color-accent-text);
-  background: color-mix(in srgb, var(--color-accent) 16%, var(--glass-bg));
+  background: color-mix(in srgb, var(--color-accent) 16%, var(--color-elevated));
   border: 1px solid color-mix(in srgb, var(--color-accent-text) 28%, transparent);
   box-shadow: none;
 }
@@ -141,7 +141,7 @@
   gap: var(--space-1) var(--space-5);
   margin: 0 var(--space-6);
   padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--color-border);
   font-size: 0.78rem;
   color: var(--color-muted);
 }
@@ -151,37 +151,40 @@
 .study-intro h3 { margin: 0 0 0.25rem; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; color: var(--color-text); }
 .study-intro p { margin: 0; color: var(--color-muted); }
 
+/* the setup form of a tool (quiz, notes, flashcards, exam): one flat card on the elevated surface (Stage 6) */
 .study-card {
   position: relative;
   padding: var(--space-5);
-  border: 1px solid var(--glass-border-strong);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
-  background: color-mix(in srgb, var(--color-surface-sunken) 40%, transparent);
-  box-shadow: var(--shadow-md);
+  background: var(--color-elevated);
+  box-shadow: var(--shadow-sm);
 }
 .study-suggest-label { margin: 0 0 var(--space-3); color: var(--color-text-secondary); font-size: 0.85rem; font-weight: 600; }
 
 /* a number picker: [-] [ big number ] [+] over a slider */
 .study-count { display: flex; align-items: center; gap: var(--space-3); }
-.study-count input[type="range"] { background: linear-gradient(90deg, var(--color-accent-text) var(--fill, 0%), var(--color-border-strong) var(--fill, 0%)); }
+.study-count__range { flex: 1; min-width: 0; cursor: pointer; }
+.study-count input[type="range"] { background-image: linear-gradient(90deg, var(--color-accent-text) var(--fill, 0%), var(--color-border-strong) var(--fill, 0%)); }
 .study-count__value { min-width: 2.5ch; text-align: center; font-family: var(--font-mono); font-size: 1.35rem; font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
 
-/* a suggestion / prompt tile */
+/* a suggestion / prompt tile: the raised surface and an icon chip, like the course page's tool cards (Stage 6). Calm:
+ * the surface lightens on hover, nothing jumps. */
 .study-prompt {
-  --spot-size: 260px;
   position: relative;
-  display: flex; align-items: flex-start; gap: var(--space-3); width: 100%;
-  padding: var(--space-3) var(--space-4); text-align: left; cursor: pointer;
-  border: 1px solid var(--glass-border); border-radius: var(--radius-lg);
-  background: var(--glass-tint);
-  color: var(--color-text-secondary); font-size: 0.875rem; line-height: 1.5;
-  transition: transform var(--motion-slow) var(--ease-spring), border-color var(--motion-base) var(--motion-ease),
-    color var(--motion-base) var(--motion-ease), box-shadow var(--motion-slow) var(--ease-out-expo);
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 3rem;
+  padding: var(--space-2) var(--space-3); text-align: left; cursor: pointer;
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  background: var(--color-raised);
+  color: var(--color-text); font-size: 0.875rem; font-weight: 500; line-height: 1.4;
+  transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
 }
-.study-prompt svg { flex: none; margin-top: 0.15rem; color: var(--color-accent-text); transition: transform var(--motion-slow) var(--ease-spring); }
-.study-prompt:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--glass-border-strong); color: var(--color-text); box-shadow: var(--shadow-md); }
-.study-prompt:hover:not(:disabled) svg { transform: scale(1.15) rotate(-6deg); }
-.study-prompt:active:not(:disabled) { transform: translateY(0) scale(0.98); transition-duration: var(--motion-fast); }
+.study-prompt > svg, .study-prompt > span[aria-hidden="true"] {
+  flex: none; display: grid; place-items: center; box-sizing: content-box; padding: 0.4rem; border-radius: var(--radius-md);
+  color: var(--color-accent-text); background: var(--color-surface-sunken);
+}
+.study-prompt:hover:not(:disabled) { background: var(--color-raised-hover); border-color: var(--color-border-strong); }
+.study-prompt:active:not(:disabled) { transform: scale(0.98); transition-duration: var(--motion-press); }
 .study-prompt:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ── Chat ────────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -204,13 +207,13 @@
 .chat-ai__body { min-width: 0; padding-top: 0.2rem; }
 /* the copy / retry buttons under an answer: quiet ghost buttons, always at full contrast (touch has no hover) */
 .chat-ai__actions { display: flex; gap: var(--space-1); margin-top: var(--space-2); }
-.chat-typing { display: inline-flex; align-items: center; gap: 6px; padding: 0.85rem 1rem; border-radius: 0.4rem 1.25rem 1.25rem 1.25rem; border: 1px solid var(--glass-border); background: var(--glass-tint); }
+.chat-typing { display: inline-flex; align-items: center; gap: 6px; padding: 0.85rem 1rem; border-radius: 0.4rem 1.25rem 1.25rem 1.25rem; border: 1px solid var(--color-border); background: var(--surface-tint); }
 .chat-typing .loading-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-accent-text); box-shadow: none; }
 
 .source-chip {
   display: inline-flex; align-items: center; gap: 0.4rem;
   padding: 0.2rem 0.55rem; border-radius: var(--radius-full);
-  border: 1px solid var(--glass-border); background: var(--glass-tint);
+  border: 1px solid var(--color-border); background: var(--surface-tint);
   font-size: 0.72rem; color: var(--color-text-secondary);
   transition: border-color var(--motion-base) var(--motion-ease), color var(--motion-base) var(--motion-ease);
 }
@@ -218,9 +221,9 @@
 
 .study-notfound {
   max-width: 72ch;
-  border: 1px solid var(--glass-border-strong);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-lg);
-  background: var(--glass-tint);
+  background: var(--surface-tint);
   padding: var(--space-4) var(--space-5);
 }
 
@@ -230,9 +233,9 @@
   position: relative;
   display: flex; align-items: flex-end; gap: var(--space-2);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
-  border: 1px solid var(--glass-border-strong);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-xl);
-  background: var(--glass-bg-strong);
+  background: var(--color-raised);
   box-shadow: var(--shadow-lg);
   transition: border-color var(--motion-base) var(--motion-ease), box-shadow var(--motion-slow) var(--ease-out-expo);
 }
@@ -250,8 +253,8 @@
   position: relative;
   display: flex; align-items: center; gap: var(--space-3); width: 100%;
   padding: 0.85rem var(--space-4); text-align: left;
-  border: 1px solid var(--glass-border-strong); border-radius: var(--radius-lg);
-  background: var(--glass-tint);
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg);
+  background: var(--surface-tint);
   color: var(--color-text);
   transition: transform var(--motion-slow) var(--ease-spring), border-color var(--motion-base) var(--motion-ease),
     background-color var(--motion-base) var(--motion-ease), box-shadow var(--motion-slow) var(--ease-out-expo);
@@ -261,7 +264,7 @@
 .quiz-opt:disabled { cursor: default; }
 .quiz-opt__key {
   display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 8px;
-  border: 1px solid var(--glass-border-strong); background: var(--glass-tint);
+  border: 1px solid var(--color-border-strong); background: var(--surface-tint);
   font-family: var(--font-mono); font-size: 0.75rem; color: var(--color-muted);
   transition: all var(--motion-base) var(--motion-ease);
 }
@@ -295,7 +298,7 @@
 .score-ring__label { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
 .score-ring__pct { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 600; color: var(--color-text); line-height: 1; }
 
-.review-item { border: 1px solid var(--glass-border); border-radius: var(--radius-lg); background: var(--glass-tint); padding: var(--space-4) var(--space-5); }
+.review-item { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--surface-tint); padding: var(--space-4) var(--space-5); }
 .review-item[data-result="correct"] { box-shadow: inset 3px 0 0 var(--color-success-text); }
 .review-item[data-result="wrong"] { box-shadow: inset 3px 0 0 var(--color-danger-text); }
 
@@ -306,9 +309,9 @@
   position: absolute; inset: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: var(--space-7) var(--space-6);
-  border: 1px solid var(--glass-border-strong);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-xl);
-  background: var(--glass-bg-strong);
+  background: var(--color-raised);
   box-shadow: var(--shadow-lg);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -330,18 +333,18 @@
   border-left: 2px solid transparent;
   transition: background-color var(--motion-base) var(--motion-ease), border-color var(--motion-base) var(--motion-ease), color var(--motion-base) var(--motion-ease);
 }
-.notes-outline__item:hover { background: var(--glass-tint); border-left-color: var(--color-accent-text); color: var(--color-text); }
+.notes-outline__item:hover { background: var(--surface-tint); border-left-color: var(--color-accent-text); color: var(--color-text); }
 
 /* ── History drawer ──────────────────────────────────────────────────────────────────────────────────────────── */
 .history-drawer {
   display: flex; flex-direction: column; height: 100%; width: 18rem; flex: none;
-  border-right: 1px solid var(--glass-border);
+  border-right: 1px solid var(--color-border);
   background: color-mix(in srgb, var(--color-surface-sunken) 45%, transparent);
   animation: history-in var(--motion-slow) var(--ease-out-expo);
 }
 @keyframes history-in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
 .history-item { transition: background-color var(--motion-base) var(--motion-ease); }
-.history-item:hover { background: var(--glass-tint); }
+.history-item:hover { background: var(--surface-tint); }
 
 /* phones: tighter gutters, no keyboard hints */
 @media (max-width: 767px) {
@@ -349,7 +352,12 @@
   .ws-composer-bar { padding: var(--space-2) var(--space-3) var(--space-3); }
   .ws-composer-bar > p { display: none; }
   .ws-bar { margin: 0 var(--space-4); }
-  .study-intro h3 { font-size: 1.3rem; }
+  /* the intro is a small header on a phone, so the setup form starts above the fold (Stage 6) */
+  .study-intro { gap: var(--space-3); margin-bottom: var(--space-4); }
+  .study-intro h3 { font-size: 1.2rem; }
+  .study-intro p { font-size: 0.875rem; }
+  .study-intro .desk-object { width: 3rem; height: 3rem; }
+  .study-card { padding: var(--space-4); }
   .fc-face { padding: var(--space-6) var(--space-4); }
 }
 
@@ -357,8 +365,8 @@
 .upgrade-card {
   display: flex; gap: var(--space-4); align-items: flex-start;
   padding: var(--space-6); border-radius: var(--radius-xl);
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border-strong); box-shadow: var(--shadow-sm);
+  background: var(--color-elevated);
+  border: 1px solid var(--color-border-strong); box-shadow: var(--shadow-sm);
 }
 .upgrade-card__icon {
   display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none; border-radius: var(--radius-lg);
@@ -394,11 +402,11 @@
 .note-format {
   display: flex; align-items: flex-start; gap: var(--space-3); min-height: 3.5rem; cursor: pointer;
   padding: var(--space-3); border-radius: var(--radius-lg);
-  border: 1px solid var(--glass-border); background: var(--glass-tint);
+  border: 1px solid var(--color-border); background: var(--surface-tint);
   transition: border-color var(--motion-base) var(--motion-ease), background-color var(--motion-base) var(--motion-ease);
 }
-.note-format:hover { border-color: var(--glass-border-strong); }
-.note-format:has(input:checked) { border-color: var(--color-accent-text); background: color-mix(in srgb, var(--color-accent) 12%, var(--glass-bg)); }
+.note-format:hover { border-color: var(--color-border-strong); }
+.note-format:has(input:checked) { border-color: var(--color-accent-text); background: color-mix(in srgb, var(--color-accent) 12%, var(--color-elevated)); }
 .note-format:has(input:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
 .note-format__icon { flex: none; margin-top: 0.1rem; color: var(--color-accent-text); }
 .note-format__text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
@@ -439,7 +447,7 @@
 
 /* ── While the AI writes (components/study/Writing.tsx) ───────────────────────────────────────────────────────── */
 .study-writing { display: grid; gap: var(--space-4); margin-bottom: var(--space-8); padding: var(--space-5); border-radius: var(--radius-xl);
-  border: 1px solid var(--glass-border); background: var(--glass-tint); }
+  border: 1px solid var(--color-border); background: var(--surface-tint); }
 .study-writing__head { display: flex; align-items: center; gap: var(--space-3); }
 .study-writing__head h3 { margin: 0; font-size: 1rem; font-weight: 650; color: var(--color-text); overflow-wrap: anywhere; }
 .study-writing__head p { margin: 0.15rem 0 0; font-size: 0.85rem; color: var(--color-text-secondary); }

@@ -72,7 +72,7 @@ export default function RunScreen({ sessionId, onBattle, onBack }: { sessionId: 
     return (
       <div className="arena">
         {run && run.status !== "active" && <RunOver run={run} />}
-        <section className="run-start glass" aria-labelledby="run-start-title">
+        <section className="run-start panel" aria-labelledby="run-start-title">
           <div className="run-start__icon" aria-hidden="true"><MapIcon size={28} /></div>
           <h2 id="run-start-title" className="arena__title">{run ? "Another expedition?" : "Expedition"}</h2>
           <p className="arena__sub max-w-[52ch]">
@@ -117,7 +117,7 @@ export default function RunScreen({ sessionId, onBattle, onBack }: { sessionId: 
     <div className="arena run">
       <RunStatusBar run={run} onAbandon={() => setConfirmAbandon(true)} onBack={onBack} />
       {run.battle_id && (
-        <div className="run-choice glass flex flex-wrap items-center justify-between gap-3">
+        <div className="run-choice panel flex flex-wrap items-center justify-between gap-3">
           <span>A fight is waiting for you on this path.</span>
           <Button variant="primary" onClick={() => onBattle(run.battle_id!)}>Return to the fight</Button>
         </div>
@@ -143,7 +143,7 @@ export default function RunScreen({ sessionId, onBattle, onBack }: { sessionId: 
 /** Hearts, gold, relics, act and score: the run's state at a glance. */
 export function RunStatusBar({ run, onAbandon, onBack }: { run: Run; onAbandon?: () => void; onBack?: () => void }) {
   return (
-    <header className="run-bar glass" aria-label="Expedition status">
+    <header className="run-bar panel" aria-label="Expedition status">
       <div className="run-bar__act">
         <span className="arena-stat__label">Act {run.act} of {run.acts_total}</span>
         <h2 className="run-bar__title">{run.act_title}</h2>
@@ -189,7 +189,7 @@ function RunMap({ run, busy, onTravel }: { run: Run; busy: string | null; onTrav
   const reachable = new Set(run.reachable);
 
   return (
-    <section className="run-map glass" aria-label={`Map of act ${run.act}`}>
+    <section className="run-map panel" aria-label={`Map of act ${run.act}`}>
       <svg className="run-map__edges" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {nodes.flatMap((n) => n.edges.map((to) => {
           const a = pos[n.id], b = pos[to];
@@ -226,7 +226,7 @@ function RunMap({ run, busy, onTravel }: { run: Run; busy: string | null; onTrav
 function PendingChoice({ run, busy, onChoose }: { run: Run; busy: string | null; onChoose: (action: string, target?: string) => void }) {
   const p = run.pending!;
   return (
-    <motion.section className="run-choice glass" aria-labelledby="run-choice-title" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
+    <motion.section className="run-choice panel" aria-labelledby="run-choice-title" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
       {p.kind === "rest" && (
         <>
           <h3 id="run-choice-title" className="run-choice__title"><BedDouble size={18} aria-hidden="true" />A quiet campfire</h3>
@@ -279,7 +279,7 @@ function PendingChoice({ run, busy, onChoose }: { run: Run; busy: string | null;
 function RunOver({ run }: { run: Run }) {
   const won = run.status === "won";
   return (
-    <section className="run-over glass" data-outcome={run.status} aria-label="Expedition result">
+    <section className="run-over panel" data-outcome={run.status} aria-label="Expedition result">
       <h2 className="arena-result__headline pixel-font">{won ? "Expedition complete!" : run.status === "abandoned" ? "Expedition abandoned" : "The expedition ends"}</h2>
       <dl className="arena-result__stats">
         <div><dt>Score</dt><dd className="pixel-font">{run.score}</dd></div>

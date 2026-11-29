@@ -113,10 +113,10 @@ export default function SecurityPanel() {
   const [verifying, setVerifying] = useState(false);
   if (!user) return null;
   return (
-    <div className="max-w-5xl mx-auto px-6 py-6 space-y-6">
+    <div className="acct-page">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-fg">Security</h1>
-        <p className="text-sm text-fg-muted">Your email and two-step sign-in</p>
+        <h1 className="acct-title">Security</h1>
+        <p className="acct-lead">Your email and two-step sign-in</p>
       </div>
       <Card title="Email" className="settings-section">
         <p className="text-sm text-fg flex flex-wrap items-center gap-2">

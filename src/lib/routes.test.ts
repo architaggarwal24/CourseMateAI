@@ -147,3 +147,9 @@ describe("routes", () => {
     expect(hits).toEqual([]);
   });
 });
+
+describe("prototype keys are not tabs (security run 7)", () => {
+  it.each(["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf"])("?tab=%s", (raw) => {
+    expect(legacyHeroUrl(new URLSearchParams(`tab=${raw}`))).toBe("/quests");
+  });
+});

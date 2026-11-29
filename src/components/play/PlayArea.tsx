@@ -11,7 +11,7 @@ import { useForge } from "@/hooks/useForge";
 import { useHUDStore } from "@/hooks/useHUD";
 import { useHeroStore } from "@/hooks/useHero";
 import { sfx } from "@/lib/sound/chip";
-import { DEFAULT_CHAMPION_TAB, LEGACY_HERO_TABS, ROUTES, isChampionTab, isHeroTab, type ChampionTab as ChampionTabId, type HeroTab, type PlayPage } from "@/lib/routes";
+import { DEFAULT_CHAMPION_TAB, legacyHeroTab, ROUTES, isChampionTab, isHeroTab, type ChampionTab as ChampionTabId, type HeroTab, type PlayPage } from "@/lib/routes";
 import ChampionTab from "./ChampionTab";
 import ForgeTab from "./ForgeTab";
 import HeroHeader from "./HeroHeader";
@@ -50,7 +50,7 @@ export default function PlayArea({ page }: { page: PlayPage | "champion" | "adve
   const router = useRouter();
   const params = useSearchParams();
   const tabParam = params.get("tab");
-  const legacy = tabParam ? LEGACY_HERO_TABS[tabParam] : undefined;
+  const legacy = legacyHeroTab(tabParam);
   // /champion?tab=arena (a Champion link to what is now a page of its own): go there instead
   const moved: HeroTab | undefined = page === "champion" && isHeroTab(tabParam) && !isChampionTab(tabParam) ? tabParam : undefined;
   const tab: ChampionTabId = isChampionTab(tabParam) ? tabParam : (legacy && isChampionTab(legacy) ? legacy : DEFAULT_CHAMPION_TAB);
@@ -84,10 +84,15 @@ export default function PlayArea({ page }: { page: PlayPage | "champion" | "adve
     if (p && t && p.scrollHeight > p.clientHeight && p.scrollTop > t.offsetTop) p.scrollTop = t.offsetTop;
   }, [tab]);
 
+  // Every play page names itself with one level-1 heading (Stage 8): the screens' own titles are art or h2s.
+  // Hero profile has a visible h1 of its own.
+  const title = page === "champion" ? `Champion: ${TABS.find((t) => t.id === tab)?.label ?? "Champion"}`
+    : page === "quests" ? "Quests" : page === "arena" ? "Arena" : page === "bestiary" ? "Bestiary" : null;
   const items = TABS.map((t) => ({ href: ROUTES.heroTab(t.id), label: t.label, current: tab === t.id }));
 
   return (
     <div ref={pageRef} className="ws ws--play ws--page text-fg" data-play-page={page}>
+      {title && <h1 className="sr-only">{title}</h1>}
       <HeroHeader />
       {page === "champion" && (
         <div ref={pin} className="ws-page__pin hero-tabs-pin">

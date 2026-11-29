@@ -10,13 +10,13 @@
 }
 .portal__ring {
   display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%;
-  border: 2px solid var(--portal-color, #8b5cf6); color: var(--portal-color, #8b5cf6);
+  border: 2px solid var(--portal-color, var(--paint-violet)); color: var(--portal-color, var(--paint-violet));
   animation: portal-spin 3s steps(8, end) infinite;
 }
 @keyframes portal-spin { to { transform: rotate(360deg); } }
-.portal:hover .portal__ring, .portal:focus-visible .portal__ring { background: var(--portal-color, #8b5cf6); color: var(--color-surface); }
-.side__portal { margin: var(--space-2) var(--space-3); border: 1px dashed color-mix(in srgb, var(--portal-color, #8b5cf6) 60%, var(--color-border)); }
-.side__portal:hover { background: var(--glass-tint); }
+.portal:hover .portal__ring, .portal:focus-visible .portal__ring { background: var(--portal-color, var(--paint-violet)); color: var(--color-surface); }
+.side__portal { margin: var(--space-2) var(--space-3); border: 1px dashed color-mix(in srgb, var(--portal-color, var(--paint-violet)) 60%, var(--color-border)); }
+.side__portal:hover { background: var(--surface-tint); }
 :is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__portal { justify-content: center; width: 2.75rem; margin: var(--space-2) auto; padding: 0; border-style: solid; }
 @media (prefers-reduced-motion: reduce) { .portal__ring { animation: none; } }
 [data-motion="reduce"] .portal__ring { animation: none; }
@@ -116,13 +116,13 @@ html[data-sidebar="collapsed"] .hside [data-tip]:focus-visible::after { border-r
 @media (min-width: 768px) { [data-world="hero"] .hero-header { display: none; } }
 
 /* ── the Hero tab bar (phones) ───────────────────────────────────────────────────────────────────────────────── */
-.bottom[data-world="hero"] { --portal-color: #a78bfa; background: #0b0e26; border-top: 3px solid #03040d; box-shadow: inset 0 2px 0 0 var(--color-border-strong); }
+.bottom[data-world="hero"] { --portal-color: #a78bfa; background: var(--paint-night); border-top: 3px solid var(--paint-ink); box-shadow: inset 0 2px 0 0 var(--color-border-strong); }
 /* the labels in the pixel body font at a size you can read (the 8px pixel caps were too small on a phone) */
 .bottom[data-world="hero"] .bottom__link { font-family: var(--font-sans); font-size: 0.72rem; letter-spacing: 0; }
 .bottom[data-world="hero"] .bottom__link[aria-current="page"] { color: var(--color-reward); }
 .bottom[data-world="hero"] .bottom__link[aria-current="page"] svg { color: var(--color-reward); }
 .bottom[data-world="hero"] .bottom__link[aria-current="page"]::before { border-radius: 0; height: 3px; background: var(--color-reward); }
-.bottom__link--portal svg { color: var(--portal-color, #8b5cf6); }
+.bottom__link--portal svg { color: var(--portal-color, var(--paint-violet)); }
 
 /* ── Stage 2: the crossing ───────────────────────────────────────────────────────────────────────────────────── */
 .portal-wrap { position: relative; display: block; }
@@ -168,7 +168,7 @@ html[data-sidebar="collapsed"] .hside [data-tip]:focus-visible::after { border-r
 .arena-paused { text-align: center; }
 
 /* the Hero world's toasts are dialogue boxes: the Scribe speaks, typed out */
-[data-theme="play"] .ui-toast { border: 3px solid #03040d; border-radius: 0; box-shadow: inset 0 0 0 2px var(--color-border-strong), 4px 4px 0 0 #03040d; background: #0b0e26; }
+[data-theme="play"] .ui-toast { border: 3px solid var(--paint-ink); border-radius: 0; box-shadow: inset 0 0 0 2px var(--color-border-strong), 4px 4px 0 0 var(--paint-ink); background: var(--paint-night); }
 .ui-toast__speaker { display: block; margin-bottom: 2px; font-family: var(--font-label); font-size: 0.6rem; letter-spacing: 0.06em; color: var(--color-reward); }
 .typewriter__caret { display: inline-block; width: 0.5em; height: 0.9em; margin-left: 2px; vertical-align: -0.1em; background: currentColor; animation: hside-blink 0.6s steps(2, end) infinite; }
 .typewriter[data-done] .typewriter__caret { animation: hside-blink 1s steps(2, end) infinite; opacity: 0.6; }
@@ -180,13 +180,13 @@ html[data-sidebar="collapsed"] .hside [data-tip]:focus-visible::after { border-r
 .lore-tip__text { animation: lore-in 0.4s steps(4, end) both; }
 @keyframes lore-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .lore-tip__text { animation: none; } }
-.app-loading[data-world="hero"] .app-loading__orb { border-radius: 0; background: #a78bfa; animation: app-orb 1.2s steps(4, end) infinite; }
+.app-loading[data-world="hero"] .app-loading__orb { border-radius: 0; background: var(--paint-violet-light); animation: app-orb 1.2s steps(4, end) infinite; }
 
 /* the level-up fanfare: the whole screen, then the window */
-.fx-fanfare { position: fixed; inset: 0; z-index: 450; display: grid; place-content: center; justify-items: center; gap: var(--space-3); background: #06071a; color: #fff3c4; overflow: hidden; }
+.fx-fanfare { position: fixed; inset: 0; z-index: 450; display: grid; place-content: center; justify-items: center; gap: var(--space-3); background: var(--paint-night-deep); color: var(--paint-cream); overflow: hidden; }
 .fx-fanfare__confetti { position: absolute; inset: 0; pointer-events: none; }
-.fx-fanfare__title { margin: 0; font-size: clamp(2rem, 9vw, 5rem); color: #f5b942; text-shadow: 6px 6px 0 #000; animation: fanfare-slam 0.5s steps(5, end) both; }
-.fx-fanfare__num { margin: 0; font-size: clamp(3rem, 14vw, 8rem); color: #fff; text-shadow: 8px 8px 0 #000; animation: fanfare-slam 0.5s steps(5, end) 0.35s both; }
+.fx-fanfare__title { margin: 0; font-size: clamp(2rem, 9vw, 5rem); color: var(--paint-gold); text-shadow: 6px 6px 0 var(--paint-black); animation: fanfare-slam 0.5s steps(5, end) both; }
+.fx-fanfare__num { margin: 0; font-size: clamp(3rem, 14vw, 8rem); color: var(--paint-white); text-shadow: 8px 8px 0 var(--paint-black); animation: fanfare-slam 0.5s steps(5, end) 0.35s both; }
 @keyframes fanfare-slam { from { transform: scale(3); opacity: 0; } }
 
 /* the living panel: the pet wanders the stage; the champion dozes when you're away */
@@ -225,16 +225,16 @@ html[data-sidebar="collapsed"] .hside [data-tip]:focus-visible::after { border-r
 .hside > :not(.hscene) { position: relative; z-index: 1; }
 .hscene { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; contain: strict; }
 .hscene > span { position: absolute; display: block; }
-.hscene__sky { inset: 0; background: #0b0e26; }
-.hscene[data-time="dawn"] .hscene__sky { background: #1c1534; }
-.hscene[data-time="day"] .hscene__sky { background: #142252; }
-.hscene[data-time="dusk"] .hscene__sky { background: #24133a; }
+.hscene__sky { inset: 0; background: var(--paint-night); }
+.hscene[data-time="dawn"] .hscene__sky { background: var(--paint-sky-dawn); }
+.hscene[data-time="day"] .hscene__sky { background: var(--paint-sky-day); }
+.hscene[data-time="dusk"] .hscene__sky { background: var(--paint-sky-dusk); }
 .hscene__stars { inset: 0 0 35% 0; opacity: 0.7;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='48' shape-rendering='crispEdges'%3E%3Crect x='5' y='7' width='1' height='1' fill='%23fff'/%3E%3Crect x='29' y='3' width='1' height='1' fill='%23fff'/%3E%3Crect x='47' y='17' width='2' height='2' fill='%23fde68a'/%3E%3Crect x='13' y='31' width='1' height='1' fill='%23fff'/%3E%3Crect x='39' y='38' width='1' height='1' fill='%23c4b5fd'/%3E%3Crect x='58' y='29' width='1' height='1' fill='%23fff'/%3E%3C/svg%3E");
   animation: hscene-twinkle 3s steps(2, end) infinite; }
-.hscene__orb { right: 1.25rem; bottom: 6.5rem; width: 1rem; height: 1rem; background: #fde68a; box-shadow: 3px 3px 0 0 #03040d; }
-.hscene[data-time="night"] .hscene__orb { background: #e5e7eb; width: 0.8rem; height: 0.8rem; }
-.hscene[data-time="dawn"] .hscene__orb, .hscene[data-time="dusk"] .hscene__orb { background: #fb923c; bottom: 4.6rem; }
+.hscene__orb { right: 1.25rem; bottom: 6.5rem; width: 1rem; height: 1rem; background: var(--paint-sun); box-shadow: 3px 3px 0 0 var(--paint-ink); }
+.hscene[data-time="night"] .hscene__orb { background: var(--paint-moon); width: 0.8rem; height: 0.8rem; }
+.hscene[data-time="dawn"] .hscene__orb, .hscene[data-time="dusk"] .hscene__orb { background: var(--paint-ember); bottom: 4.6rem; }
 .hscene__clouds { left: -40%; right: -40%; bottom: 7.5rem; height: 1.5rem; opacity: 0.85;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='16' shape-rendering='crispEdges'%3E%3Crect x='6' y='6' width='22' height='6' fill='%23394068'/%3E%3Crect x='11' y='2' width='11' height='4' fill='%23394068'/%3E%3Crect x='56' y='8' width='26' height='6' fill='%232e3458'/%3E%3Crect x='62' y='4' width='12' height='4' fill='%232e3458'/%3E%3C/svg%3E");
   background-repeat: repeat-x; animation: hscene-drift 40s steps(80, end) infinite; }
@@ -243,8 +243,8 @@ html[data-sidebar="collapsed"] .hside [data-tip]:focus-visible::after { border-r
   opacity: 0.6; animation: hscene-rain 0.6s steps(6, end) infinite; will-change: transform; }
 .hscene__arena { left: 0; right: 0; bottom: 3.6rem; height: 3rem; opacity: 0.55;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='24' shape-rendering='crispEdges'%3E%3Cpath d='M8 24V9h112v15z' fill='%23060818'/%3E%3Cpath d='M16 9V5h96v4z' fill='%23060818'/%3E%3Cg fill='%23171c42'%3E%3Crect x='14' y='13' width='6' height='11'/%3E%3Crect x='28' y='13' width='6' height='11'/%3E%3Crect x='42' y='13' width='6' height='11'/%3E%3Crect x='56' y='13' width='6' height='11'/%3E%3Crect x='70' y='13' width='6' height='11'/%3E%3Crect x='84' y='13' width='6' height='11'/%3E%3Crect x='98' y='13' width='6' height='11'/%3E%3Crect x='112' y='13' width='4' height='11'/%3E%3C/g%3E%3C/svg%3E") center bottom / 100% 100% no-repeat; }
-.hscene__torch { bottom: 3.6rem; width: 4px; height: 10px; background: #78350f; }
-.hscene__torch::before { content: ""; position: absolute; left: -2px; top: -6px; width: 8px; height: 7px; background: #f59e0b; box-shadow: 0 -3px 0 -1px #fde68a; animation: hscene-flicker 0.5s steps(2, end) infinite; }
+.hscene__torch { bottom: 3.6rem; width: 4px; height: 10px; background: var(--paint-wood); }
+.hscene__torch::before { content: ""; position: absolute; left: -2px; top: -6px; width: 8px; height: 7px; background: var(--paint-flame); box-shadow: 0 -3px 0 -1px var(--paint-sun); animation: hscene-flicker 0.5s steps(2, end) infinite; }
 .hscene__torch--l { left: 0.6rem; }
 .hscene__torch--r { right: 0.6rem; }
 @keyframes hscene-twinkle { 50% { opacity: 0.35; } }
@@ -257,39 +257,39 @@ html[data-sidebar="collapsed"] :is(.hscene__arena, .hscene__torch, .hscene__orb)
 
 /* the pause menu's switches */
 .pause__row-hint { display: block; font-size: 0.72rem; color: var(--color-text-secondary); }
-.pause__switch { flex: none; min-width: 3.5rem; padding: 4px 8px; border: 2px solid #03040d; background: var(--color-surface-sunken); color: var(--color-text-secondary);
-  font-family: var(--font-label); font-size: 0.6rem; box-shadow: 2px 2px 0 0 #03040d; cursor: pointer; }
-.pause__switch[data-on] { background: var(--color-reward); color: #03040d; }
+.pause__switch { flex: none; min-width: 3.5rem; padding: 4px 8px; border: 2px solid var(--paint-ink); background: var(--color-surface-sunken); color: var(--color-text-secondary);
+  font-family: var(--font-label); font-size: 0.6rem; box-shadow: 2px 2px 0 0 var(--paint-ink); cursor: pointer; }
+.pause__switch[data-on] { background: var(--color-reward); color: var(--paint-ink); }
 .pause__switch:focus-visible { outline: 2px solid var(--color-reward); outline-offset: 2px; }
 
 /* ── Stage 5: the bridges ────────────────────────────────────────────────────────────────────────────────────── */
 .insight { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px var(--space-2); }
 .insight__label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.7rem; color: var(--color-text-secondary); }
-.insight[data-full] .insight__label { color: var(--color-reward, #b45309); }
+.insight[data-full] .insight__label { color: var(--color-reward); }
 .insight__hint { grid-column: 1 / -1; font-size: 0.75rem; color: var(--color-text-secondary); }
 .hside__insight { margin-top: 2px; }
 .side__hero-chip { display: grid; gap: 4px; margin: var(--space-2) var(--space-3) 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-elevated); }
 .side__hero-line { display: flex; justify-content: space-between; margin: 0; font-size: 0.78rem; font-weight: 600; color: var(--color-text); }
-.side__hero-streak { display: inline-flex; align-items: center; gap: 3px; color: var(--color-reward-text, #b45309); }
+.side__hero-streak { display: inline-flex; align-items: center; gap: 3px; color: var(--color-reward-text); }
 :is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__hero-chip { display: none; }
-.arena-insight { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border: 1px solid #8b5cf6; color: #c4b5fd; font-size: 0.7rem; }
+.arena-insight { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border: 1px solid var(--paint-violet); color: var(--paint-violet-soft); font-size: 0.7rem; }
 
 /* the bridge cards in the Hero world: reviews due, the weekly invasion */
-.bridge-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border: 2px solid var(--color-border-strong); background: var(--color-elevated); box-shadow: 4px 4px 0 0 #03040d; }
-.bridge-card--review { border-color: #8b5cf6; }
-.bridge-card--invasion[data-state="ready"] { border-color: var(--color-danger, #ef4444); }
-.bridge-card--invasion[data-state="repelled"] { border-color: var(--color-success, #22c55e); }
-.bridge-card__icon { color: #c4b5fd; }
-.bridge-card__face { display: block; width: 3rem; height: 3rem; border: 2px solid #03040d; background: var(--color-surface-sunken); }
+.bridge-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border: 2px solid var(--color-border-strong); background: var(--color-elevated); box-shadow: 4px 4px 0 0 var(--paint-ink); }
+.bridge-card--review { border-color: var(--paint-violet); }
+.bridge-card--invasion[data-state="ready"] { border-color: var(--color-danger); }
+.bridge-card--invasion[data-state="repelled"] { border-color: var(--color-success); }
+.bridge-card__icon { color: var(--paint-violet-soft); }
+.bridge-card__face { display: block; width: 3rem; height: 3rem; border: 2px solid var(--paint-ink); background: var(--color-surface-sunken); }
 .bridge-card__sprite { width: 100%; height: 100%; image-rendering: pixelated; }
 .bridge-card__title { margin: 0; font-size: 0.75rem; color: var(--color-reward); }
 .bridge-card__line { margin: 2px 0 0; font-size: 0.85rem; color: var(--color-text-secondary); }
-.bridge-card__go { display: inline-flex; align-items: center; gap: 6px; min-height: 2.75rem; padding: 6px 12px; border: 2px solid #03040d; background: var(--color-reward); color: #03040d; font-family: var(--font-label); font-size: 0.6rem; text-decoration: none; box-shadow: 3px 3px 0 0 #03040d; white-space: nowrap; }
+.bridge-card__go { display: inline-flex; align-items: center; gap: 6px; min-height: 2.75rem; padding: 6px 12px; border: 2px solid var(--paint-ink); background: var(--color-reward); color: var(--paint-ink); font-family: var(--font-label); font-size: 0.6rem; text-decoration: none; box-shadow: 3px 3px 0 0 var(--paint-ink); white-space: nowrap; }
 .bridge-card__go:focus-visible { outline: 2px solid var(--color-reward); outline-offset: 2px; }
 @media (max-width: 560px) { .bridge-card { grid-template-columns: auto 1fr; } .bridge-card__go { grid-column: 1 / -1; justify-self: start; } }
 /* Today's hint of it (Study side) */
-.bridge-teaser { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); padding: var(--space-2) var(--space-3); border: 1px dashed #8b5cf6; border-radius: var(--radius-md); font-size: 0.875rem; color: var(--color-text); }
-.bridge-teaser svg { color: #8b5cf6; }
+.bridge-teaser { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); padding: var(--space-2) var(--space-3); border: 1px dashed var(--paint-violet); border-radius: var(--radius-md); font-size: 0.875rem; color: var(--color-text); }
+.bridge-teaser svg { color: var(--paint-violet); }
 .bridge-teaser a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 var(--space-2); font-weight: 600; color: var(--color-accent-text); }
 
 /* ── Stage 6: Study's focus mode ─────────────────────────────────────────────────────────────────────────────── */
@@ -318,19 +318,19 @@ html[data-sidebar="collapsed"] :is(.hscene__arena, .hscene__torch, .hscene__orb)
 
 /* ── Stage 7: seasons and the Adventurer card ────────────────────────────────────────────────────────────────── */
 .season-banner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3) var(--space-4); margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4);
-  border: 3px solid var(--season, var(--color-reward)); background: var(--color-elevated); box-shadow: 4px 4px 0 0 #03040d; }
-.season-banner__face { display: block; width: 4rem; height: 4rem; border: 2px solid #03040d; background: var(--color-surface-sunken); }
+  border: 3px solid var(--season, var(--color-reward)); background: var(--color-elevated); box-shadow: 4px 4px 0 0 var(--paint-ink); }
+.season-banner__face { display: block; width: 4rem; height: 4rem; border: 2px solid var(--paint-ink); background: var(--color-surface-sunken); }
 .season-banner__sprite { width: 100%; height: 100%; image-rendering: pixelated; }
 .season-banner__kicker { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 0.55rem; color: var(--season, var(--color-reward)); }
 .season-banner__title { margin: 2px 0; font-size: 0.95rem; color: var(--color-text); }
 .season-banner__line { margin: 0; font-size: 0.85rem; color: var(--color-text-secondary); }
 .season-banner__state { margin-top: 4px; color: var(--color-text); }
 @media (max-width: 640px) { .season-banner { grid-template-columns: auto 1fr; } .season-banner > button { grid-column: 1 / -1; justify-self: start; } }
-.season-teaser { border-color: var(--season, #8b5cf6); }
+.season-teaser { border-color: var(--season, var(--paint-violet)); }
 
 .adv-card-wrap { margin-top: var(--space-6); }
 .adv-card { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr); gap: var(--space-4); max-width: 40rem; padding: var(--space-4);
-  border: 4px solid var(--hero-accent); background: #0b0e26; box-shadow: 6px 6px 0 0 #03040d; }
+  border: 4px solid var(--hero-accent); background: var(--paint-night); box-shadow: 6px 6px 0 0 var(--paint-ink); }
 .adv-card__hero { display: grid; justify-items: center; align-content: end; gap: var(--space-2); }
 .adv-card__sprite { width: auto; max-width: 100%; height: 13rem; object-fit: contain; image-rendering: pixelated; }
 .adv-card__champ { font-size: 0.75rem; color: var(--hero-accent); }
@@ -345,8 +345,8 @@ html[data-sidebar="collapsed"] :is(.hscene__arena, .hscene__torch, .hscene__orb)
 
 /* ── scrollbars in the Hero world (pages and the side menu): a square thumb in an inset track ────────────────── */
 :is([data-theme="play"], .hside) ::-webkit-scrollbar { width: 12px; height: 12px; }
-:is([data-theme="play"], .hside) ::-webkit-scrollbar-track { background: var(--color-surface-sunken); box-shadow: inset 2px 0 0 0 var(--px-ink, #03040d); }
-:is([data-theme="play"], .hside) ::-webkit-scrollbar-thumb { background: var(--color-border-strong); border: 2px solid var(--px-ink, #03040d); box-shadow: inset -2px -2px 0 0 rgb(0 0 0 / 0.35); }
+:is([data-theme="play"], .hside) ::-webkit-scrollbar-track { background: var(--color-surface-sunken); box-shadow: inset 2px 0 0 0 var(--px-ink, var(--paint-ink)); }
+:is([data-theme="play"], .hside) ::-webkit-scrollbar-thumb { background: var(--color-border-strong); border: 2px solid var(--px-ink, var(--paint-ink)); box-shadow: inset -2px -2px 0 0 rgb(0 0 0 / 0.35); }
 :is([data-theme="play"], .hside) ::-webkit-scrollbar-thumb:hover { background: var(--color-accent); }
 :is([data-theme="play"], .hside) ::-webkit-scrollbar-corner { background: var(--color-surface-sunken); }
 :is([data-theme="play"], .hside) ::-webkit-scrollbar-button { display: none; }

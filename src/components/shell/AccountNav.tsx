@@ -31,8 +31,8 @@ export default function AccountNav() {
       <div className="ws-top__tabs"><SubNav label="Account" items={user?.is_admin ? [...ITEMS, ADMIN_ITEM] : ITEMS} className="!px-[3px]" /></div>
       {user && (
         <div className="ws-top__end">
-          <Button variant="ghost" size="sm" onClick={() => logout()}>
-            <LogOut size={14} aria-hidden="true" />Sign out
+          <Button variant="ghost" size="sm" className="acct-signout" aria-label="Sign out" onClick={() => logout()}>
+            <LogOut size={14} aria-hidden="true" /><span className="acct-signout__label">Sign out</span>
           </Button>
         </div>
       )}

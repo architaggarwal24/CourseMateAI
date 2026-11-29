@@ -78,10 +78,10 @@ export default function PlanUsage() {
   };
 
   if (failed && !usage) {
-    return <div className="pu"><Card pad="lg"><p className="m-0">Your plan didn&apos;t load.</p><Button className="mt-3" onClick={() => void load()}>Try again</Button></Card></div>;
+    return <div className="pu acct-page"><Card pad="lg"><p className="m-0">Your plan didn&apos;t load.</p><Button className="mt-3" onClick={() => void load()}>Try again</Button></Card></div>;
   }
   if (!usage || !plans) {
-    return <div className="pu" aria-busy="true"><Skeleton className="h-[160px] w-full rounded-[var(--radius-xl)]" aria-label="Loading your plan" /></div>;
+    return <div className="pu acct-page" aria-busy="true"><Skeleton className="h-[160px] w-full rounded-[var(--radius-xl)]" aria-label="Loading your plan" /></div>;
   }
 
   const meters: { key: string; used: number; allowed: number; note?: string }[] = [
@@ -95,11 +95,11 @@ export default function PlanUsage() {
   ];
 
   return (
-    <div className="pu">
+    <div className="pu acct-page">
       <header className="pu-head">
         <div>
-          <h1 className="pu-title">Plan &amp; usage</h1>
-          <p className="pu-sub">What your plan includes and how much of it you&apos;ve used.</p>
+          <h1 className="acct-title">Plan &amp; usage</h1>
+          <p className="acct-lead">What your plan includes and how much of it you&apos;ve used.</p>
         </div>
       </header>
 

@@ -11,11 +11,12 @@
 :root[data-mode="light"][data-accent="ember"], :root[data-mode="light"][data-accent="ember"] [data-theme="study"] { --color-accent: #c2410c; --color-accent-text: #c2410c; }
 
 /* the swatches in Settings */
-.accent-switch__dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #3550c8; }
-[data-accent-swatch="teal"] .accent-switch__dot { background: #0f766e; }
-[data-accent-swatch="plum"] .accent-switch__dot { background: #7e22ce; }
-[data-accent-swatch="forest"] .accent-switch__dot { background: #15803d; }
-[data-accent-swatch="ember"] .accent-switch__dot { background: #c2410c; }
+.accent-switch__dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--swatch); }
+[data-accent-swatch] { --swatch: #3550c8; }
+[data-accent-swatch="teal"] { --swatch: #0f766e; }
+[data-accent-swatch="plum"] { --swatch: #7e22ce; }
+[data-accent-swatch="forest"] { --swatch: #15803d; }
+[data-accent-swatch="ember"] { --swatch: #c2410c; }
 
 /* Study's calm motif: a faint notebook dot grid behind the Study screens, and a small open book on Today */
 .app-shell[data-world="study"] .app-main {

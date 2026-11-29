@@ -39,7 +39,7 @@ export default function ProfilePage() {
   ];
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-6 space-y-6">
+    <div className="acct-page">
       <h1 className="sr-only">Profile</h1>
       <ProfileHero name={user.full_name || user.username || user.email} handle={user.username || undefined} />
 

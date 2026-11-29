@@ -23,7 +23,7 @@
 .qscroll[data-state="ready"] { border-color: var(--color-reward); }
 .qscroll[data-state="open"] { opacity: 0.8; }
 
-.qscroll__seal { position: relative; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; color: #fff; }
+.qscroll__seal { position: relative; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; color: var(--paint-white); }
 .qscroll__half {
   position: absolute; top: 0; width: 50%; height: 100%; background: var(--seal);
   transition: transform 450ms cubic-bezier(.3,.7,.4,1), opacity 450ms ease;

@@ -139,7 +139,7 @@ export default function PdfViewer({ citation, onClose }: { citation: Citation; o
     <aside className="pdf-panel" data-side="" aria-labelledby="pdf-panel-title">
       <header className="pdf-panel__head">
         <div className="min-w-0">
-          <h3 id="pdf-panel-title" ref={heading} tabIndex={-1} style={{ outline: "none" }} className="pdf-panel__title" title={title}>{title}</h3>
+          <h3 id="pdf-panel-title" ref={heading} tabIndex={-1} className="pdf-panel__title outline-none" title={title}>{title}</h3>
           <p className="pdf-panel__sub">Source [{citation.n}]{citation.page ? ` · cited on ${spelled(title, citation.page)}` : ""}</p>
         </div>
         <Button size="sm" icon variant="ghost" onClick={onClose} aria-label="Close the PDF (Esc)" title="Close (Esc)"><X size={16} /></Button>

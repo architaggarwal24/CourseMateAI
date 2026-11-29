@@ -61,8 +61,8 @@
 
 /* the Hero tile is the portal into the Hero world (the two worlds, Stage 2) */
 .today-portal__row { display: flex; align-items: center; gap: var(--space-3); }
-.today-portal__go { margin-top: var(--space-2); border: 1px dashed color-mix(in srgb, var(--portal-color, #8b5cf6) 60%, var(--color-border)); }
-.today-portal__go:hover { background: var(--glass-tint); }
+.today-portal__go { margin-top: var(--space-2); border: 1px dashed color-mix(in srgb, var(--portal-color, var(--paint-violet)) 60%, var(--color-border)); }
+.today-portal__go:hover { background: var(--surface-tint); }
 
 /* ── Phones (the mobile pass) ─────────────────────────────────────────────────────────────────────────────────── */
 .today__focus { flex: none; min-height: 2.75rem; }

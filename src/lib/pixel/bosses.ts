@@ -747,4 +747,5 @@ export const BOSSES: Record<string, BossDef> = {
 };
 
 export const DEFAULT_BOSS = "hydra";
-export const bossById = (id: string | null | undefined): BossDef => (id && BOSSES[id]) || BOSSES[DEFAULT_BOSS];
+/** A creature by id; own keys only, so ?hunt=constructor falls back to the default instead of Object. */
+export const bossById = (id: string | null | undefined): BossDef => (id && Object.hasOwn(BOSSES, id) ? BOSSES[id] : undefined) || BOSSES[DEFAULT_BOSS];

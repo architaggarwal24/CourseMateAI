@@ -24,7 +24,7 @@
 }
 
 /* ── panels ──────────────────────────────────────────────────────────────────────────────────────────────────── */
-[data-theme="play"] :is(.ui-card, .glass, .champ-kit, .champ-signature, .qscroll, .px-hero-card, .arena-mode, .hero-item, .hero-cat,
+[data-theme="play"] :is(.ui-card, .panel, .champ-kit, .champ-signature, .qscroll, .px-hero-card, .arena-mode, .hero-item, .hero-cat,
   .buff, .champ-stage, .champ-mastery__item, .arena-board, .ui-empty) {
   border: 2px solid var(--px-rim);
   border-radius: 0;
@@ -106,6 +106,12 @@
   box-shadow: var(--px-bevel);
 }
 [data-theme="play"] .hero-tabs .ui-tab__bar { display: none; }
+/* phones (Stage 8): the six commands sit in two rows of three, all in view, instead of a strip that hides half of them */
+@media (max-width: 639.98px) {
+  [data-theme="play"] .hero-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+  [data-theme="play"] .hero-tabs .ui-tab { justify-content: center; min-width: 0; padding: 0 0.3rem 0 0.9rem; font-size: 0.5rem; white-space: nowrap; }
+  [data-theme="play"] .hero-tabs .ui-tab[aria-current="page"]::before { left: 0.3rem; }
+}
 /* the cursor in front of the chosen command */
 [data-theme="play"] .hero-tabs .ui-tab[aria-current="page"]::before {
   content: "";

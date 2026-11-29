@@ -151,7 +151,7 @@ html.reduce-animations .ipv, html.reduce-animations .px-loader__blocks i { anima
 .forge-pips i[data-on] { background: var(--color-reward); }
 .forge-bar { display: block; height: 0.6rem; border: 2px solid var(--px-ink, var(--color-border)); background: var(--color-border); overflow: hidden; }
 .forge-bar > span { display: block; height: 100%; background-color: var(--color-reward); background-image: var(--px-ticks, none); }
-.forge-bar--max > span { background-color: var(--color-accent-alt-text, var(--color-reward)); }
+.forge-bar--max > span { width: 100%; background-color: var(--color-accent-alt-text, var(--color-reward)); }
 
 .forge-detail { display: grid; gap: var(--space-3); margin-top: var(--space-4); padding-top: var(--space-4); border-top: 2px solid var(--color-border); animation: px-in 180ms steps(3, end) both; }
 .forge-detail__stage { display: grid; place-items: center; height: 10rem; border: 2px solid var(--color-border-strong); background: var(--color-surface-sunken); }

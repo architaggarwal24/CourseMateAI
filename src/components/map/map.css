@@ -7,7 +7,7 @@
 .cmap-legend li { display: inline-flex; align-items: center; gap: var(--space-2); }
 .cmap-legend svg { flex: none; }
 
-.cmap-panel { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-xl); background: var(--glass-bg); border: 1px solid var(--glass-border); }
+.cmap-panel { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-xl); background: var(--color-elevated); border: 1px solid var(--color-border); }
 .cmap-panel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
 .cmap-panel h3 { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--color-text); }
 .cmap-panel p { margin: 0; font-size: 0.875rem; color: var(--color-text-secondary); line-height: 1.5; }
@@ -21,9 +21,9 @@
 .cmap-list ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
 .cmap-item {
   display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-3) var(--space-4); text-align: left;
-  border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid var(--glass-border); color: var(--color-text); cursor: pointer;
+  border-radius: var(--radius-lg); background: var(--color-elevated); border: 1px solid var(--color-border); color: var(--color-text); cursor: pointer;
 }
-.cmap-item:hover { background: var(--glass-tint); }
+.cmap-item:hover { background: var(--surface-tint); }
 .cmap-item[aria-pressed="true"] { border-color: var(--color-accent-text); }
 .cmap-item__name { min-width: 0; flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmap-item__meta { flex: none; font-size: 0.75rem; color: var(--color-muted); }
@@ -36,14 +36,14 @@
 /* ── Mind map (MindMap.tsx): the subject in the middle, a colour per main idea, flat pills ─────────────────────── */
 .mm {
   --mm-0: #7c8cff; --mm-1: #34c3a0; --mm-2: #f2a33a; --mm-3: #e8698c; --mm-4: #5cb8f0; --mm-5: #b48cf2; --mm-6: #a3c94f; --mm-7: #e88a5c;
-  position: relative; border-radius: var(--radius-xl); border: 1px solid var(--glass-border); background: var(--color-surface-sunken);
+  position: relative; border-radius: var(--radius-xl); border: 1px solid var(--color-border); background: var(--color-surface-sunken);
 }
 :root[data-mode="light"] .mm {
   --mm-0: #3f4fd6; --mm-1: #0f8a6c; --mm-2: #b86a00; --mm-3: #c23a63; --mm-4: #1f7fb8; --mm-5: #7a4fc9; --mm-6: #5f8a1a; --mm-7: #b8562a;
 }
 .mm__tools {
   position: absolute; top: var(--space-2); right: var(--space-2); z-index: 1; display: flex; align-items: center; gap: 2px;
-  padding: 2px; border-radius: var(--radius-lg); background: var(--color-elevated); border: 1px solid var(--glass-border);
+  padding: 2px; border-radius: var(--radius-lg); background: var(--color-elevated); border: 1px solid var(--color-border);
 }
 .mm__zoom { min-width: 3.2em; text-align: center; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
 .mm__box { display: flex; overflow: auto; min-height: 22rem; max-height: min(72vh, 760px); cursor: grab; touch-action: pan-x pan-y; border-radius: inherit; }
