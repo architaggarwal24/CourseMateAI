@@ -110,3 +110,6 @@
 /* the Add tile: a quiet line under the button about dropping and pasting (no line on phones, which can't drag) */
 .today-tile__hint { margin: var(--space-2) 0 0; font-size: 0.8rem; color: var(--color-text-secondary); }
 @media (hover: none) { .today-tile__hint { display: none; } }
+
+/* a tile's closing action sits at its foot when the tile is taller than its content (Your courses beside Hero) */
+.today-tile__foot { margin-top: auto; padding-top: var(--space-2); }

@@ -213,8 +213,8 @@ describe("course overview", () => {
   });
 });
 
-describe("DeleteDocument from a course", () => {
-  it("a PDF that is also in another course only leaves this one; otherwise it moves to the Trash", async () => {
+describe("deleting a PDF (UX details #5: no confirm, Undo in the toast)", () => {
+  it("a PDF that is also in another course only leaves this one; otherwise it moves to the Trash at once", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = new URL(urlOf(input)).pathname.replace("/api/v1", "");
@@ -226,19 +226,24 @@ describe("DeleteDocument from a course", () => {
     const other = course({ id: "c2", name: "Physics", documents: [{ id: "d2", filename: "chemistry.pdf", status: "ready", chunks: 3 }] as Course["documents"] });
     useCourses.setState({ courses: [course(), other], loaded: true });
     const done = vi.fn();
-    const { default: DeleteDocument } = await import("./DeleteDocument");
-    render(<DeleteDocument doc={{ id: "d2", filename: "chemistry.pdf" }} course={course()} onClose={vi.fn()} onDeleted={done} />);
-    expect(screen.getByRole("alertdialog", { name: "Remove from Life sciences?" }).textContent).toContain("It stays in Physics");
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
-    await waitFor(() => expect(done).toHaveBeenCalledWith("d2", false));
+    const { useDeleteDocument, UNDO_MS } = await import("./DeleteDocument");
+    let del!: ReturnType<typeof useDeleteDocument>;
+    function Harness() { del = useDeleteDocument(done); return null; }
+    render(<Harness />);
+
+    await del({ id: "d2", filename: "chemistry.pdf" }, course());
+    expect(done).toHaveBeenCalledWith("d2", false);
     expect(calls).toEqual(['PUT /courses/c1 ["d1"]']);
-    cleanup();
+    expect(toasts.success).toHaveBeenLastCalledWith(expect.stringMatching(/Removed chemistry.pdf from Life sciences. It stays in Physics/),
+      expect.objectContaining({ duration: UNDO_MS, action: expect.anything() }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();                       // nothing to confirm
 
     useCourses.setState({ courses: [course()], loaded: true });
-    render(<DeleteDocument doc={{ id: "d2", filename: "chemistry.pdf" }} course={course()} onClose={vi.fn()} onDeleted={done} />);
-    expect(screen.getByRole("alertdialog", { name: "Delete this PDF?" }).textContent).toMatch(/leaves Life sciences and, since it's in no other course, moves to the Trash[\s\S]*restore it from Account → Trash for 30 days/);
-    fireEvent.click(screen.getByRole("button", { name: "Move to Trash" }));
-    await waitFor(() => expect(done).toHaveBeenCalledWith("d2", true));
+    await del({ id: "d2", filename: "chemistry.pdf" }, course());
+    expect(done).toHaveBeenLastCalledWith("d2", true);
     expect(calls.at(-1)).toBe("DELETE /documents/d2");
+    expect(toasts.success).toHaveBeenLastCalledWith("chemistry.pdf moved to the Trash", expect.objectContaining({ duration: UNDO_MS }));
+    expect(UNDO_MS).toBeGreaterThanOrEqual(5000);
+    expect(UNDO_MS).toBeLessThanOrEqual(10000);
   });
 });

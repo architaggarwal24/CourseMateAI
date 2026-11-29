@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useReducedMotionConfig } from "motion/react";
 import { usePortal } from "@/hooks/usePortal";
 import type { World } from "@/lib/worlds";
+import { useLiteMode } from "@/hooks/useLiteMode";
 
 /** The crossing's timing (ms): the screen breaks into blocks, the page changes, the blocks fall away. */
 export const COVER_MS = 340, REVEAL_MS = 380, FADE_MS = 140;
@@ -42,7 +43,9 @@ export default function PortalTransition({ world }: { world: World }) {
   const href = usePortal((s) => s.href);
   const seq = usePortal((s) => s.seq);
   const router = useRouter();
-  const reduce = !!useReducedMotionConfig();
+  // reduced motion and lite mode (a weak device) cross with a plain fade instead of the block wipe
+  const lite = useLiteMode();
+  const reduce = !!useReducedMotionConfig() || lite;
   const [colors, setColors] = useState<string[]>([]);
   const [announce, setAnnounce] = useState("");
   const cells = useMemo(() => Array.from({ length: COLS * ROWS }, () => ({ d: Math.random(), shade: Math.random() })), [seq]);

@@ -19,7 +19,7 @@ describe("accessibility rules in the source", () => {
   it("a skip link is the first thing in the page, and every page has a #main-content target", () => {
     const layout = read("app/layout.tsx");
     expect(layout.indexOf('href="#main-content"')).toBeGreaterThan(-1);
-    expect(layout.indexOf('href="#main-content"')).toBeLessThan(layout.indexOf("<Providers>"));
+    expect(layout.indexOf('href="#main-content"')).toBeLessThan(layout.indexOf("<ErrorBoundary>"));
     for (const file of ["components/shell/AppShell.tsx", "app/login/page.tsx"]) {
       expect(read(file), file).toMatch(/<main id="main-content" tabIndex=\{-1\}/);
     }

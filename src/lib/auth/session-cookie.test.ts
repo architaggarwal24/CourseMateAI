@@ -16,4 +16,14 @@ describe("the session cookie and where to go after signing in", () => {
       expect(safeNext(bad, "/today")).toBe("/today");
     }
   });
+
+  // Audit run 13: dot segments that resolve to "//host" (a router could read that as another site), or back to "/"
+  // or the login page, fall back too; ordinary paths come back as the browser would resolve them.
+  it("resolves dot segments, and refuses any that lead off the site or back to the login page", () => {
+    for (const bad of ["/..//evil.test", "/%2e%2e//evil.test", "/a/../..//evil.test", "/./login", "/study/..", "/x/../login?next=/y"]) {
+      expect(safeNext(bad, "/today"), bad).toBe("/today");
+    }
+    expect(safeNext("/study/../today#top", "/x")).toBe("/today#top");
+    expect(safeNext("/study?tab=chat&doc=a%2Fb", "/today")).toBe("/study?tab=chat&doc=a%2Fb");
+  });
 });

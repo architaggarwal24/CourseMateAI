@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Providers } from "@/components/shell/Providers";
 import { NOINDEX } from "@/lib/site";
 
 // The login / sign-up page (a client page, so its metadata lives here): not indexed, not in the sitemap. People
@@ -6,5 +7,5 @@ import { NOINDEX } from "@/lib/site";
 export const metadata: Metadata = { title: "Log in", robots: NOINDEX };
 
 export default function LoginLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <Providers>{children}</Providers>;
 }

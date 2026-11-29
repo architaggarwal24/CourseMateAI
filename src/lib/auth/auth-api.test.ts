@@ -75,6 +75,9 @@ describe("Google and GitHub sign-in", () => {
       "There's already a CourseMateAI account with this email. Log in the way you signed up (your email and password, or Google).");
     expect(providerErrorMessage("github", "email_not_found")).toMatch(/^GitHub didn't share an email address/);
     expect(providerErrorMessage("github", "access_denied")).toBe("GitHub sign-in was cancelled.");
+    // only the providers themselves, never an inherited key (audit run 12)
+    expect(providerErrorMessage("constructor", "access_denied")).toBeNull();
+    expect(providerErrorMessage("__proto__", "x")).toBeNull();
     expect(providerErrorMessage("github", "invalid_code")).toBe("GitHub sign-in didn't finish. Please try again.");
     expect(providerErrorMessage("microsoft", "invalid_code")).toBeNull();                                   // not offered
     expect(providerErrorMessage(null, "google")).toBe("Google sign-in didn't finish. Please try again.");   // the old link

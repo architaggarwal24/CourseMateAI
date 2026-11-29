@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BookMarked, FileX, GraduationCap, Layers, ListChecks, MessageSquare, Network, NotebookPen, Repeat, type IconType } from "@/components/ui/icons";
@@ -14,6 +14,7 @@ import { courseById, useCourses } from "@/hooks/useCourses";
 import { useRevalidate } from "@/hooks/useRevalidate";
 import type { Course } from "@/lib/study/courses";
 import LibraryMenu from "@/components/course/LibraryMenu";
+import { useDeleteDocument } from "@/components/course/DeleteDocument";
 import "@/components/course/course.css";
 import { activeSession } from "@/lib/study/memory";
 import { DEFAULT_STUDY_TAB, ROUTES, isStudyTab, type StudyTab } from "@/lib/routes";
@@ -31,7 +32,6 @@ const ExamView = dynamic(() => import("@/components/exam/ExamView"), { ssr: fals
 const ConceptMapView = dynamic(() => import("@/components/map/ConceptMapView"), { ssr: false });
 const CourseOverview = dynamic(() => import("@/components/course/CourseOverview"), { ssr: false });
 const CourseEditor = dynamic(() => import("@/components/course/CourseEditor"), { ssr: false });
-const DeleteDocument = dynamic(() => import("@/components/course/DeleteDocument"), { ssr: false });
 const CourseOnboarding = dynamic(() => import("@/components/course/CourseOnboarding"), { ssr: false });
 
 const LABELS: Record<StudyTab, string> = {
@@ -65,8 +65,6 @@ export default function StudyWorkspace() {
   const { courses, loaded: coursesLoaded, load: loadCourses } = useCourses();
   const update = useCourses((s) => s.update);
   const [editor, setEditor] = useState<{ course: Course | null } | null>(null);
-  // the PDF being deleted: from the header (for good), or from the switcher's bin (out of `course`)
-  const [deleting, setDeleting] = useState<{ id: string; filename: string; course: Course | null } | null>(null);
 
   // The courses load alongside the documents (not after them): a course link (?doc=<course>) waited for both in turn.
   const { user } = useAuth();
@@ -128,6 +126,22 @@ export default function StudyWorkspace() {
   }, [loaded, documentId, tab, !!doc, refreshDocument]);
   useRevalidate(recheckDocument, canRecheck);
 
+  // Deleting a PDF (from the header for good, or from the switcher's bin out of one course) happens at once with Undo
+  // in the toast (UX details, #5). Afterwards: the open PDF goes back to its course's page (or the next PDF).
+  const deletedFrom = useRef<Course | null>(null);
+  const afterDelete = useCallback((id: string) => {
+    const from = deletedFrom.current;
+    loadCourses(true).catch(() => {});                       // its course list changed
+    if (id !== documentId) return;                           // another PDF of the course: stay where you are
+    if (from) router.replace(ROUTES.studyTab("overview", undefined, from.id));
+    else router.replace(ROUTES.studyTab(tab === "overview" ? DEFAULT_STUDY_TAB : tab, undefined, list.find((d) => d.id !== id)?.id));
+  }, [loadCourses, documentId, router, tab, list]);
+  const deleteDocument = useDeleteDocument(afterDelete);
+  const startDelete = (doc: { id: string; filename: string }, from: Course | null) => {
+    deletedFrom.current = from ?? parentCourse;
+    void deleteDocument(doc, from);
+  };
+
   const due = useReview((s) => dueBadge(s.stats));
   const items = (course ? COURSE_TABS : DOCUMENT_TABS).map((t) => ({
     href: ROUTES.studyTab(t, undefined, documentId),
@@ -151,7 +165,7 @@ export default function StudyWorkspace() {
     <div className="ws">
       <DocumentHeader doc={doc} gone={gone} loaded={loaded} upload={upload} course={course}
         onEditCourse={() => setEditor({ course })}
-        onDelete={doc && !course ? () => setDeleting({ id: doc.id, filename: doc.filename, course: null }) : undefined}
+        onDelete={doc && !course ? () => startDelete({ id: doc.id, filename: doc.filename }, null) : undefined}
         inCourse={!course && parentCourse ? { name: parentCourse.name, href: ROUTES.studyTab("overview", undefined, parentCourse.id) } : undefined}
         noCourse={noCourses}
         switcher={loaded && upload.signedIn && !noCourses ? (name) => (
@@ -160,7 +174,7 @@ export default function StudyWorkspace() {
             onNewCourse={() => setEditor({ course: null })}
             onDelete={(id, courseId) => {
               const d = documents[id] ?? courses.flatMap((c) => c.documents).find((x) => x.id === id);
-              if (d) setDeleting({ id, filename: d.filename, course: courses.find((c) => c.id === courseId) ?? null });
+              if (d) startDelete({ id, filename: d.filename }, courses.find((c) => c.id === courseId) ?? null);
             }}>{name}</LibraryMenu>
         ) : undefined}
         tabs={noCourses || loose ? undefined : (
@@ -169,18 +183,6 @@ export default function StudyWorkspace() {
             <ToolSheet items={items} />
           </>
         )} />
-      {deleting && (
-        <DeleteDocument doc={deleting} course={deleting.course} onClose={() => setDeleting(null)}
-          onDeleted={(id) => {
-            const from = deleting.course ?? parentCourse;
-            setDeleting(null);
-            loadCourses(true).catch(() => {});                   // its course list changed
-            if (id !== documentId) return;                       // another PDF of the course: stay where you are
-            // the open PDF: back to its course's page (or the next PDF, for one that wasn't in a course)
-            if (from) router.replace(ROUTES.studyTab("overview", undefined, from.id));
-            else router.replace(ROUTES.studyTab(tab === "overview" ? DEFAULT_STUDY_TAB : tab, undefined, list.find((d) => d.id !== id)?.id));
-          }} />
-      )}
       {editor && (
         <CourseEditor open onClose={() => setEditor(null)} course={editor.course} documents={list}
           onSaved={(c) => { if (!editor.course) router.push(ROUTES.studyTab("overview", undefined, c.id)); }}

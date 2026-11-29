@@ -2,7 +2,7 @@
 
 import { AlertTriangle } from "@/components/ui/icons";
 import React from "react";
-import { Button } from "@/components/ui";
+import Button from "@/components/ui/Button";
 import { reportError } from "@/lib/monitoring";
 
 interface Props {

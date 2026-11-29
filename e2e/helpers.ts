@@ -53,8 +53,10 @@ export async function openPage(page: Page, c: PageCase) {
   }
   await page.locator(c.ready).first().waitFor({ state: "visible" });
   await page.waitForLoadState("networkidle");
-  // let enter animations finish before measuring contrast
-  await page.waitForTimeout(600);
+  // let enter animations finish before measuring contrast or sizes: a fixed wait was too short on a slower machine
+  // (a Windows run measured the exam setup mid-entrance, every control at half size)
+  await page.waitForTimeout(300);
+  await settle(page);
   return mock;
 }
 

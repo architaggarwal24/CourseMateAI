@@ -61,11 +61,16 @@ export async function readJson<T = Record<string, unknown>>(req: Request): Promi
   throw new HttpError(422, "validation_error", "Some of the information you entered is invalid.");
 }
 
-/** A change (POST/PUT/PATCH/DELETE) must come from this site: a browser sends Origin, and it must match. */
+/**
+ * A change (POST/PUT/PATCH/DELETE) must come from this site: a browser sends Origin, and it must match. A browser also
+ * marks a request from another site with `Sec-Fetch-Site: cross-site`, which is refused even if Origin is missing, so
+ * one-click actions do not depend on the browser's SameSite cookie defaults. Server-to-server calls send neither.
+ */
 export function assertSameOrigin(req: Request): void {
   if (req.method === "GET" || req.method === "HEAD") return;
   const origin = req.headers.get("origin");
-  if (origin && origin !== new URL(req.url).origin) {
+  const crossSite = req.headers.get("sec-fetch-site") === "cross-site";
+  if (crossSite || (origin && origin !== new URL(req.url).origin)) {
     throw new HttpError(403, "bad_origin", "This request didn't come from CourseMateAI.");
   }
 }

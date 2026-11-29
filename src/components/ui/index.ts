@@ -1,5 +1,7 @@
 // The UI kit. Token-based (src/styles/tokens.css): the same components are Study-calm or Play-retro depending on the
-// <ThemeScope> they sit in. Import from "@/components/ui".
+// <ThemeScope> they sit in. Import from "@/components/ui". Public pages (landing, features, tools, legal, CBSE) import
+// each component from its own file instead, so they never pull in the modal, tabs and toast code and the animation
+// library behind them (src/test/public-bundle.test.ts).
 export { default as Button, type ButtonProps, type ButtonVariant } from "./Button";
 export { default as ButtonLink, type ButtonLinkProps } from "./ButtonLink";
 export { default as Input, type InputProps } from "./Input";

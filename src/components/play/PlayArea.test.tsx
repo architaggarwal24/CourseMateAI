@@ -1,6 +1,6 @@
 import { Suspense, lazy } from "react";
 import { MotionConfig } from "motion/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 const api = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), PUT: vi.fn(), claimQuest: vi.fn(), fetchHUD: vi.fn() }));
@@ -260,13 +260,18 @@ describe("<PlayArea />", () => {
       }
     });
 
+    // The app's Reduce animations switch (a class on <html>, which also sets MotionConfig to "always" in Providers);
+    // the sprites read it directly, so they freeze on public pages too, where there is no MotionConfig.
     it("reduced motion freezes every sprite on one frame", async () => {
+      document.documentElement.classList.add("reduce-animations");
+      onTestFinished(() => document.documentElement.classList.remove("reduce-animations"));
       render(<MotionConfig reducedMotion="always"><HeroArea /></MotionConfig>);
       await screen.findByRole("radiogroup", { name: "Choose your champion" });
       const sprites = [...document.querySelectorAll("canvas[data-playing]")];
       expect(sprites.length).toBeGreaterThan(6);
       for (const c of sprites) expect(c.getAttribute("data-playing")).toBe("false");
       cleanup();
+      document.documentElement.classList.remove("reduce-animations");
       render(<HeroArea />);
       await screen.findByRole("radiogroup", { name: "Choose your champion" });
       expect(document.querySelector("canvas[data-playing='true']")).not.toBeNull();

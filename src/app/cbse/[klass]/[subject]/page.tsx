@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ButtonLink } from "@/components/ui";
+import ButtonLink from "@/components/ui/ButtonLink";
 import { SITE_LINKS, SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import { chapterPath, isReviewed, setDescription, setIsLive, setPath, setTitle } from "@/lib/content/chapters";
 import { CHAPTER_SETS, findSet } from "@/lib/content/sets";

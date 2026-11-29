@@ -27,27 +27,30 @@ test("Learn and Practice group the tools: named for screen readers in the tool b
   }
 });
 
-test("delete a PDF: confirm, it moves to the Trash (Undo in the toast), back to its course", async ({ page }) => {
+test("delete a PDF: no confirm, it moves to the Trash at once, Undo in the toast brings it back", async ({ page }) => {
   await mockApi(page, { documents: [{ ...DOCUMENT }, { ...DOCUMENT_2 }] });
   await page.goto("/study?tab=chat&doc=doc-1");
   await expect(page.locator("header[aria-label='Active document']")).toContainText("Cell Biology.pdf");
-  await page.getByRole("button", { name: "Delete PDF" }).click();
-  const dialog = page.getByRole("alertdialog", { name: "Delete this PDF?" });
-  await expect(dialog).toContainText("restore it from Account → Trash for 30 days");
   const sent = page.waitForRequest((r) => r.method() === "DELETE" && r.url().endsWith("/documents/doc-1"));
-  await dialog.getByRole("button", { name: "Move to Trash" }).click();
-  await sent;
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete PDF" }).click();
+  await sent;                                                                    // at once: nothing to confirm
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  const toast = page.getByRole("status").filter({ hasText: "Cell Biology.pdf moved to the Trash" });
+  await expect(toast).toBeVisible();
   await expect(page).toHaveURL(/tab=overview&doc=course-1/);
   await expect(page.locator("header[aria-label='Active document']")).toContainText("Life sciences");
+  const restored = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/trash/doc-1/restore"));
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await restored;
+  await expect(page.getByText("Cell Biology.pdf is back")).toBeVisible();
 });
 
 test("the Trash: a deleted PDF waits there with its days left; Restore brings it back, Delete forever asks first", async ({ page }) => {
   await mockApi(page, { documents: [{ ...DOCUMENT }, { ...DOCUMENT_2 }] });
   await page.goto("/study?tab=chat&doc=doc-1");
+  const sent = page.waitForRequest((r) => r.method() === "DELETE" && r.url().endsWith("/documents/doc-1"));
   await page.getByRole("button", { name: "Delete PDF" }).click();
-  await page.getByRole("alertdialog", { name: "Delete this PDF?" }).getByRole("button", { name: "Move to Trash" }).click();
+  await sent;
   await page.goto("/account/trash");
   const list = page.getByRole("list", { name: "Deleted items" });
   await expect(list.getByRole("listitem")).toHaveCount(2);

@@ -4,7 +4,9 @@
 // summary right here (POST /api/v1/tools/run), then an invitation to do it with a whole PDF.
 import { useState } from "react";
 import { Check, RotateCcw, Sparkles, X } from "@/components/ui/icons";
-import { Button, ButtonLink, Textarea } from "@/components/ui";
+import Button from "@/components/ui/Button";
+import ButtonLink from "@/components/ui/ButtonLink";
+import Textarea from "@/components/ui/Textarea";
 import { SAMPLE_NOTES, type ToolKind } from "@/lib/landing/tools";
 import { ROUTES } from "@/lib/routes";
 

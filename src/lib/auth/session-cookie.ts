@@ -15,5 +15,11 @@ export function safeNext(raw: string | null | undefined, fallback: string): stri
   const v = (raw ?? "").trim();
   if (!v.startsWith("/") || v.startsWith("//") || v.includes("\\") || /[\u0000-\u001f]/.test(v)) return fallback;
   if (v === "/" || v.startsWith("/login")) return fallback;
-  return v.slice(0, 500);
+  // Dot segments: "/..//evil.test" passes the checks above but resolves to the path "//evil.test", which a router
+  // could read as another host. Resolve it the way a browser would and keep it only if it stays a plain path here
+  // (audit run 13). The result is the resolved path, so what is checked is what is used.
+  let url: URL;
+  try { url = new URL(v, "https://x.invalid"); } catch { return fallback; }
+  if (url.origin !== "https://x.invalid" || url.pathname.startsWith("//") || url.pathname === "/" || url.pathname.startsWith("/login")) return fallback;
+  return (url.pathname + url.search + url.hash).slice(0, 500);
 }

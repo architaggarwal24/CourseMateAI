@@ -1,6 +1,6 @@
 /** @vitest-environment node */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { missingTableHint, toResponse } from "./http";
+import { assertSameOrigin, HttpError, missingTableHint, toResponse } from "./http";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -14,5 +14,31 @@ describe("an empty database", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(toResponse(d1).status).toBe(500);
     expect(logged.mock.calls.flat().join(" ")).toMatch(/db:migrate/);
+  });
+});
+
+describe("a change must come from this site", () => {
+  const send = (headers: Record<string, string>, method = "DELETE") =>
+    () => assertSameOrigin(new Request("https://app.example/api/v1/documents/d1", { method, headers }));
+
+  it("accepts this site's own origin, and reads (GET) are never checked", () => {
+    expect(send({ origin: "https://app.example", "sec-fetch-site": "same-origin" })).not.toThrow();
+    expect(send({ "sec-fetch-site": "cross-site" }, "GET")).not.toThrow();
+  });
+
+  it("refuses another origin", () => {
+    expect(send({ origin: "https://evil.example" })).toThrow(HttpError);
+    expect(send({ origin: "null" })).toThrow(HttpError);
+  });
+
+  // Run 11 hardening: a browser marks a request from another site with Sec-Fetch-Site, even where it leaves Origin
+  // out, so the one-click delete and restore do not lean on SameSite cookie defaults.
+  it("refuses a request the browser marks as cross-site, even without an Origin header", () => {
+    expect(send({ "sec-fetch-site": "cross-site" })).toThrow(HttpError);
+    expect(send({ "sec-fetch-site": "cross-site", origin: "https://app.example" })).toThrow(HttpError);
+  });
+
+  it("still accepts a server-to-server call that sends neither header", () => {
+    expect(send({})).not.toThrow();
   });
 });

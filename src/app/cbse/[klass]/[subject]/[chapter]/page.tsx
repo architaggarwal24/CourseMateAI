@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ButtonLink } from "@/components/ui";
+import ButtonLink from "@/components/ui/ButtonLink";
 import { SITE_LINKS, SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import { Quiz } from "@/components/tools/FreeTool";
 import { chapterPath, chapterTitle, flashcardJsonLd, isReviewed, setPath } from "@/lib/content/chapters";

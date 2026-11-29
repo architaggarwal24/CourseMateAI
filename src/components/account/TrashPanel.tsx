@@ -2,14 +2,14 @@
 
 // Account -> Trash (data-loss safety): deleted PDFs and courses, each with its days left, Restore, and Delete forever
 // (which asks first). Restoring puts a PDF back in its courses and a course back with its PDFs.
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useOptimistic, useState } from "react";
 import { BookMarked, FileText, RotateCcw, Trash2 } from "@/components/ui/icons";
 import { Badge, Button, EmptyState, Modal, Skeleton, toast } from "@/components/ui";
 import { useCourses } from "@/hooks/useCourses";
 import { useSessionStore } from "@/hooks/useSessions";
 import { deleteForever, fetchTrash, restoreItem, type TrashItem } from "@/lib/study/trash";
 
-const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const when = (iso: string) => new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short" });
 
 function detail(i: TrashItem): string {
   if (i.kind === "course") return `Course · ${i.documents ?? 0} ${i.documents === 1 ? "PDF" : "PDFs"}`;
@@ -31,17 +31,21 @@ export default function TrashPanel() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  async function restore(i: TrashItem) {
-    setBusy(i.id);
-    try {
-      await restoreItem(i.id);
-      setItems((all) => all?.filter((x) => x.id !== i.id) ?? null);
-      // the library and the course list changed: read them again next time they're shown
-      useSessionStore.setState({ documentsLoaded: false });
-      void useCourses.getState().load(true).catch(() => {});
-      toast.success(`${i.name} is back`);
-    } catch (e) { toast.apiError(e); }
-    setBusy(null);
+  // Restore is optimistic (UX details, #2): the row leaves the list at once; if the server refuses, it comes back (the
+  // optimistic list falls back to `items`, which only changes on success) and the error says why.
+  const [shown, hide] = useOptimistic(items, (all: TrashItem[] | null, id: string) => all?.filter((x) => x.id !== id) ?? null);
+  function restore(i: TrashItem) {
+    startTransition(async () => {
+      hide(i.id);
+      try {
+        await restoreItem(i.id);
+        setItems((all) => all?.filter((x) => x.id !== i.id) ?? null);
+        // the library and the course list changed: read them again next time they're shown
+        useSessionStore.setState({ documentsLoaded: false });
+        void useCourses.getState().load(true).catch(() => {});
+        toast.success(`${i.name} is back`);
+      } catch (e) { toast.apiError(e); }
+    });
   }
 
   async function removeForGood(i: TrashItem) {
@@ -62,13 +66,13 @@ export default function TrashPanel() {
         <p className="acct-lead">Deleted PDFs and courses stay here for {days} days, then they&apos;re deleted for good.</p>
       </header>
 
-      {items === null ? (
+      {shown === null ? (
         <div className="trash__list" aria-busy="true"><Skeleton className="h-16" /><Skeleton className="h-16" /></div>
-      ) : items.length === 0 ? (
+      ) : shown.length === 0 ? (
         <EmptyState icon={<Trash2 size={22} />} title="Nothing in the Trash" description="When you delete a PDF or a course, it waits here so you can bring it back." />
       ) : (
         <ul className="trash__list" aria-label="Deleted items">
-          {items.map((i) => (
+          {shown.map((i) => (
             <li key={i.id} className="trash__item">
               <span className="trash__icon" aria-hidden="true">{i.kind === "course" ? <BookMarked size={18} /> : <FileText size={18} />}</span>
               <span className="trash__text">
@@ -77,7 +81,7 @@ export default function TrashPanel() {
               </span>
               <Badge tone={i.days_left <= 3 ? "danger" : "neutral"}>{i.days_left === 0 ? "Goes today" : `${i.days_left} ${i.days_left === 1 ? "day" : "days"} left`}</Badge>
               <span className="trash__actions">
-                <Button size="sm" onClick={() => restore(i)} loading={busy === i.id && !confirming} disabled={!!busy}>
+                <Button size="sm" onClick={() => restore(i)} disabled={!!busy}>
                   <RotateCcw size={14} aria-hidden="true" />Restore
                 </Button>
                 <Button size="sm" variant="ghost" icon onClick={() => setConfirming(i)} disabled={!!busy} aria-label={`Delete ${i.name} forever`} title="Delete forever">

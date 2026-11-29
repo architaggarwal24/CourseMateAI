@@ -36,8 +36,6 @@
 .ws-top__end { order: 3; margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
 .ws-doc { flex: 0 1 auto; }
 @media (max-width: 767px) { .ws-top { flex-wrap: nowrap; } .ws-doc { flex: 1 1 0; } }
-/* phones: the name gets the room the document's icon took (the tool button beside it says where you are) */
-@media (max-width: 767px) { .ws-doc__icon { display: none; } }
 
 .ws-toolstrip { display: flex; align-items: center; gap: var(--space-2); }
 .ws-toolstrip__grp { display: flex; align-items: center; }
@@ -110,6 +108,9 @@
   border: 1px solid color-mix(in srgb, var(--color-accent-text) 28%, transparent);
   box-shadow: none;
 }
+/* phones: the name gets the room the document's icon took (the tool button beside it says where you are). This must
+   come after the rule above: in front of it, the icon stayed and the Account tabs slid over it (the polish pass). */
+@media (max-width: 767px) { .ws-doc__icon { display: none; } }
 .ws-doc__name { display: block; max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; font-weight: 600; color: var(--color-text); }
 .ws-doc__meta { display: flex; align-items: center; gap: var(--space-2); font-size: 0.75rem; color: var(--color-muted); }
 .ws-doc__crumb { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 1.5rem; max-width: 12rem; padding-right: var(--space-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-secondary); text-decoration: none; }

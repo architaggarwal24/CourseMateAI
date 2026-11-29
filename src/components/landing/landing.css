@@ -23,7 +23,7 @@
   display: grid; gap: var(--space-7); align-items: center;
   max-width: 72rem; margin: 0 auto; padding: var(--space-7) var(--space-4) var(--space-8);
 }
-@media (min-width: 900px) { .landing-hero { grid-template-columns: 1.05fr 1fr; padding-top: var(--space-8); } }
+@media (min-width: 900px) { .landing-hero { grid-template-columns: 1fr 1fr; gap: var(--space-8); padding-top: var(--space-8); min-height: min(38rem, calc(100svh - 4rem)); } }
 .landing-eyebrow {
   display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: var(--space-4) !important;
   padding: 0.3rem 0.75rem; border-radius: var(--radius-full); font-size: 0.78rem; font-weight: 600;
@@ -33,7 +33,14 @@
   font-family: var(--font-display); font-size: clamp(2.4rem, 6.4vw, 4.1rem); font-weight: 750;
   line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance;
 }
-.landing-hero__mark { color: var(--color-accent-text); text-decoration: underline; text-decoration-thickness: 0.08em; text-underline-offset: 0.12em; }
+/* Study's signature: the key word gets a highlighter stroke, drawn left to right once the title is in */
+.landing-hero__mark { position: relative; z-index: 0; white-space: nowrap; }
+.landing-hero__mark::after {
+  content: ""; position: absolute; z-index: -1; left: -0.06em; right: -0.06em; top: 52%; bottom: 8%;
+  border-radius: 2px 4px 3px 5px; background: var(--highlighter); transform-origin: left center;
+  animation: landing-stroke 700ms var(--ease-out-expo) 650ms both;
+}
+@keyframes landing-stroke { from { transform: scaleX(0); } }
 .landing-hero__lede { margin-top: var(--space-4) !important; max-width: 34rem; font-size: 1.075rem; line-height: 1.65; color: var(--color-text-secondary); }
 .landing-hero__cta { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-5); }
 .landing-hero__trust { list-style: none; margin: var(--space-5) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5);
@@ -66,6 +73,8 @@
 .fx-rise--2 { --fx-delay: 160ms; }
 .fx-rise--3 { --fx-delay: 240ms; }
 .fx-rise--shot { --fx-delay: 200ms; --fx-y: 20px; }
+.fx-rise--4 { --fx-delay: 420ms; --fx-y: 14px; }
+.fx-rise--5 { --fx-delay: 560ms; --fx-y: 14px; }
 .landing-xp .landing-xp__demo { width: 68%; }   /* the hero mock-up's XP bar */
 
 /* sections */
@@ -86,16 +95,18 @@
 .landing-feature__icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; margin-bottom: var(--space-1); border-radius: var(--radius-md);
   color: var(--color-accent-text); border: 1px solid var(--color-border); background: var(--color-surface); }
 
-.landing-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); counter-reset: step; }
-@media (min-width: 768px) { .landing-steps { grid-template-columns: repeat(3, 1fr); } }
-.landing-step { position: relative; display: grid; gap: var(--space-2); padding: var(--space-5); padding-top: var(--space-6); border-radius: var(--radius-lg); border: 1px dashed var(--color-border-strong); }
-.landing-step p { color: var(--color-text-secondary); line-height: 1.6; font-size: 0.92rem; }
-.landing-step__n { position: absolute; top: calc(-1 * var(--space-4)); left: var(--space-5); display: grid; place-items: center; width: 2rem; height: 2rem;
-  border-radius: 50%; font-weight: 700; color: var(--color-on-accent); background: var(--color-accent); box-shadow: 0 0 0 4px var(--color-surface); }
-.landing-step__icon { color: var(--color-accent-text); display: inline-flex; }
-
-/* the game band (Play theme) */
-.landing-play { background: var(--color-surface); color: var(--color-text); border-block: 2px solid var(--px-rim, var(--color-border)); scroll-margin-top: 4rem; }
+/* the game band (Play theme). The story above ends in this world: its top edge is a pixel dither, the page
+   crossing from paper into the Hero area's night. */
+.landing-play { position: relative; background: var(--color-surface); color: var(--color-text); border-bottom: 2px solid var(--color-border); scroll-margin-top: 4rem; }
+.landing-play::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px;
+  height: 8px;
+  /* a row of 8px squares, every other one (an SVG mask; Ink keeps gradients out of its surfaces) */
+  background: var(--color-surface);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Crect width='8' height='8'/%3E%3C/svg%3E") 0 0 / 16px 8px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Crect width='8' height='8'/%3E%3C/svg%3E") 0 0 / 16px 8px repeat-x;
+  image-rendering: pixelated;
+}
 .landing-play__inner { display: grid; gap: var(--space-6); align-items: center; max-width: 72rem; margin: 0 auto; padding: var(--space-8) var(--space-4); }
 @media (min-width: 900px) { .landing-play__inner { grid-template-columns: 1fr 1fr; } }
 .landing-play__copy { display: grid; gap: var(--space-3); }
@@ -151,7 +162,11 @@
 @media (prefers-reduced-motion: reduce) { .landing-feature { transition: none; } }
 
 /* ── the feature pages (src/app/features) ────────────────────────────────────────────────────────────────────── */
-.feature-hero { padding-bottom: 0; }
+/* the hub pages' title block: room under the lede, and the cards follow without a rule cutting between them */
+.feature-hero { padding-bottom: var(--space-6); }
+.feature-hero + .landing-section:not(.feature-section) { border-top: 0; padding-top: 0; }
+.feature-hero > .feature-hub { margin-top: var(--space-6); }
+.feature-hero:has(> .feature-hub) { padding-bottom: var(--space-8); }
 .feature-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.4rem; margin: 0 0 var(--space-1); padding: 0; list-style: none; font-size: 0.85rem; color: var(--color-muted); }
 .feature-crumbs li + li::before { content: "/"; margin-right: 0.4rem; color: var(--color-border-strong); }
 .feature-crumbs a { color: var(--color-text-secondary); text-decoration: none; display: inline-flex; min-height: 44px; min-width: 44px; align-items: center; }
@@ -181,6 +196,173 @@
 /* only the title link stretches, so a second link in a card can never sit under its overlay */
 .feature-hub__card :is(h2, h3) > a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .feature-hub__card a:hover { color: var(--color-accent-text); text-decoration: underline; }
+/* an arrow says the whole card opens a page; it moves a little when the card is pointed at */
+.feature-hub__card :is(h2, h3)::after { content: "→"; margin-left: auto; padding-left: var(--space-2); color: var(--color-muted); font-family: var(--font-sans);
+  transition: transform var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease); }
+.feature-hub__card:hover :is(h2, h3)::after, .feature-hub__card:focus-within :is(h2, h3)::after { transform: translateX(3px); color: var(--color-accent-text); }
 .feature-hub__plan { margin-top: var(--space-2); font-size: 0.82rem; color: var(--color-muted); }
 .landing-more { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-accent-text); font-weight: 600; text-decoration: none; }
 .landing-more:hover { text-decoration: underline; }
+
+/* ── the desk (the landing hero's picture): a marked-up page, its answer, and a window into the Hero area ──── */
+.landing-desk { position: relative; min-width: 0; padding: var(--space-5) 0 var(--space-7); }
+.landing-desk__page {
+  position: relative; display: grid; gap: 0.55rem; width: min(100%, 26rem); margin-inline: 0 auto;
+  padding: var(--space-5) var(--space-5) var(--space-6); border-radius: var(--radius-md);
+  border: 1px solid var(--color-border); background: var(--color-elevated); box-shadow: var(--shadow-panel, 0 18px 40px rgb(0 0 0 / 0.16));
+  transform: rotate(-1.5deg); font-size: 0.9rem; line-height: 1.6;
+}
+.landing-desk__head, .sv-paper__head { display: flex; justify-content: space-between; font-size: 0.72rem; font-weight: 600; color: var(--color-muted); }
+.landing-desk__h, .sv-paper__h { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em; }
+.landing-desk__line, .sv-paper__line { color: var(--color-text-secondary); }
+.landing-desk__mark, .sv-mark {
+  color: var(--color-text); padding: 0 0.15em; margin: 0 -0.15em; border-radius: 2px 3px 2px 4px;
+  background: var(--highlighter); -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+/* the page's marks go on after the title's, one then the other */
+.landing-desk__mark { animation: landing-mark 500ms var(--motion-ease) 1000ms both; }
+.landing-desk__mark--2 { animation-delay: 1250ms; }
+@keyframes landing-mark { from { background-color: transparent; } }
+.sv-bar { display: block; height: 0.5rem; border-radius: 4px; background: var(--color-surface-sunken); }
+.sv-bar--short { width: 55%; }
+.sv-bar--mid { width: 78%; }
+.landing-desk__answer {
+  position: absolute; left: 0; bottom: 0; width: min(70%, 19rem); display: grid; gap: 0.3rem;
+  padding: 0.75rem 0.9rem; border-radius: var(--radius-md); border: 1px solid var(--color-border);
+  background: var(--color-surface); box-shadow: var(--shadow-panel, 0 12px 28px rgb(0 0 0 / 0.16)); font-size: 0.86rem; line-height: 1.5;
+}
+.landing-desk__label { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-accent-text); }
+.landing-desk__tile {
+  position: absolute; top: -0.75rem; right: -0.5rem; width: 8.5rem; display: grid; justify-items: center;
+  padding: 0.5rem 0.5rem 0.45rem; background: var(--color-surface); border: 3px solid var(--color-border-strong);
+  box-shadow: 4px 4px 0 var(--paint-black); transform: rotate(2deg);
+}
+.landing-desk__sprite { display: block; width: 6.5rem; height: 6.5rem; image-rendering: pixelated; }
+.landing-desk__lv { display: flex; justify-content: space-between; gap: 0.3rem; width: 100%; margin-top: 0.3rem !important; white-space: nowrap;
+  font-family: var(--font-label); font-size: 0.55rem; color: var(--color-reward); }
+@media (max-width: 639.98px) {
+  .landing-desk { padding-top: 0; }
+  .landing-desk__page { width: 94%; margin-top: 5.25rem; padding: var(--space-4); font-size: 0.84rem; }
+  .landing-desk__tile { width: 6.6rem; top: 0; right: 0; }
+  .landing-desk__lv { font-size: 0.45rem; }
+  .landing-desk__sprite { width: 5rem; height: 5rem; }
+  .landing-desk__answer { left: auto; right: 0; width: 78%; }
+}
+
+/* ── the scroll story (Story.tsx): steps scroll, the picture stays and changes with the step ──────────────── */
+.landing-story { scroll-margin-top: 4rem; }
+.story { position: relative; display: grid; gap: var(--space-5); }
+.story-steps { list-style: none; margin: 0; padding: 0; display: grid; }
+.story-step { display: grid; align-content: center; gap: var(--space-2); min-height: 62svh; padding: var(--space-5) 0; max-width: 28rem; }
+/* the step being read is in full ink; the others step back a shade (still readable: no fading below contrast) */
+.story-step__title { color: var(--color-text-secondary); transition: color var(--motion-base, 240ms) var(--motion-ease); }
+.story-step[aria-current="step"] .story-step__title { color: var(--color-text); }
+.story-step__label { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-accent-text); }
+.story-step__icon { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: var(--radius-sm); border: 1px solid var(--color-border); }
+.story-step__title { font-family: var(--font-display); font-size: clamp(1.4rem, 2.6vw, 1.9rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+.story-step__text { color: var(--color-text-secondary); line-height: 1.65; }
+
+.story-stage { position: sticky; z-index: 1; display: grid; grid-template-rows: auto 1fr; gap: var(--space-3);
+  top: calc(var(--safe-top) + 4.5rem); height: min(44svh, 21rem); padding-bottom: var(--space-3); background: var(--color-surface); }
+@media (min-width: 900px) {
+  .story { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: var(--space-8); }
+  .story-steps { grid-column: 1; grid-row: 1; }
+  .story-step { min-height: 72vh; }
+  .story-stage { grid-column: 2; grid-row: 1; align-self: start; top: calc(50vh - 13.5rem); height: 27rem; padding: 0; background: none; }
+}
+.story-rail { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.35rem; font-size: 0.68rem; font-weight: 600; color: var(--color-muted); }
+.story-rail li { display: grid; gap: 0.35rem; }
+.story-rail li::before { content: ""; height: 4px; border-radius: 2px; background: var(--color-surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--color-border-subtle); transition: background-color var(--motion-base, 240ms) var(--motion-ease); }
+.story-rail li.is-done { color: var(--color-text); }
+.story-rail li.is-done::before { background: var(--highlighter); box-shadow: none; }
+
+.story-window { position: relative; overflow: hidden; border-radius: var(--radius-lg); border: 1px solid var(--color-border);
+  background: var(--color-surface-sunken); contain: layout paint; }
+.sv { position: absolute; opacity: 0; transform: translateY(1.25rem) scale(0.97);
+  transition: opacity 360ms var(--ease-out-expo), transform 520ms var(--ease-out-expo); }
+
+/* 1 the page: in front at step 1, then behind the answer and the quiz, then gone */
+.sv-paper { inset: 8% 12% auto; display: grid; gap: 0.5rem; padding: var(--space-4) var(--space-5); border-radius: var(--radius-md);
+  border: 1px solid var(--color-border); background: var(--color-elevated); font-size: 0.86rem; line-height: 1.6; }
+.story[data-step="1"] .sv-paper { opacity: 1; transform: none; }
+.story[data-step="2"] .sv-paper { opacity: 0.5; transform: translateY(-8%) scale(0.92); }
+.story[data-step="3"] .sv-paper { opacity: 0.22; transform: translateY(-12%) scale(0.86); }
+
+/* 2 the answer: rises out of the marked line */
+.sv-chat { inset: auto 7% 9%; display: grid; gap: 0.6rem; font-size: 0.86rem; line-height: 1.5; }
+.sv-chat__you { justify-self: end; max-width: 85%; padding: 0.55rem 0.8rem; border-radius: var(--radius-md); background: var(--color-accent); color: var(--color-on-accent); }
+.sv-chat__ai { display: grid; gap: 0.4rem; padding: 0.7rem 0.85rem; border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-surface); }
+.sv-cite { display: inline-block; padding: 0 0.35rem; border-radius: var(--radius-sm); font-size: 0.7rem; font-weight: 600; white-space: nowrap;
+  color: var(--color-text); background: var(--highlighter); }
+.story[data-step="2"] .sv-chat { opacity: 1; transform: none; }
+.story[data-step="3"] .sv-chat { opacity: 0; transform: translateY(-1.5rem) scale(0.96); }
+
+/* 3 the quiz */
+.sv-quiz { inset: 10% 10% auto; display: grid; gap: 0.45rem; padding: var(--space-4); border-radius: var(--radius-md);
+  border: 1px solid var(--color-border); background: var(--color-surface); font-size: 0.86rem; }
+.sv-quiz__n { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-muted); }
+.sv-quiz__q { font-weight: 650; margin-bottom: 0.2rem !important; }
+.sv-opt { display: flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.65rem; border-radius: var(--radius-sm); border: 1px solid var(--color-border); }
+.sv-opt--ok { transition: background-color 300ms var(--motion-ease) 450ms, border-color 300ms var(--motion-ease) 450ms; }
+.sv-opt--ok svg { opacity: 0; transition: opacity 200ms var(--motion-ease) 550ms; color: var(--color-success-text); }
+.sv-quiz__why { font-size: 0.78rem; color: var(--color-muted); opacity: 0; transition: opacity 300ms var(--motion-ease) 650ms; }
+.story[data-step="3"] .sv-quiz { opacity: 1; transform: none; }
+.story[data-step="3"] .sv-opt--ok { background: var(--highlighter); border-color: transparent; color: var(--color-text); }
+.story[data-step="3"] .sv-opt--ok svg, .story[data-step="3"] .sv-quiz__why { opacity: 1; }
+
+/* 4 the flashcards: dealt into a fan */
+.sv-cards { inset: 0; display: grid; place-items: center; }
+.sv-card { position: absolute; display: grid; place-items: center; width: min(62%, 17rem); aspect-ratio: 8 / 5; padding: var(--space-3);
+  border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-elevated); font-weight: 650; text-align: center;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.12); transition: transform 560ms var(--ease-out-expo); }
+.sv-card em { font-style: normal; }
+.sv-card--1 { background: var(--color-surface); }
+.story[data-step="4"] .sv-cards { opacity: 1; transform: none; }
+.story[data-step="4"] .sv-card--3 { transform: translate(14%, -6%) rotate(8deg); }
+.story[data-step="4"] .sv-card--2 { transform: translate(-14%, -4%) rotate(-7deg); }
+.story[data-step="4"] .sv-card--1 { transform: translateY(4%); }
+.sv-cards__due { position: absolute; bottom: 8%; font-size: 0.8rem; color: var(--color-text-secondary); }
+.sv-cards__due strong { color: var(--color-text); }
+
+/* 5 through the portal: a pixel circle opens on the Hero area's night (the Play theme's colours) */
+.sv-portal { inset: 0; opacity: 1; transform: none; background: var(--color-surface); color: var(--color-text);
+  clip-path: circle(0% at 50% 60%); transition: clip-path 640ms steps(8, end); }
+.story[data-step="5"] .sv-portal { clip-path: circle(75% at 50% 60%); }
+html.lite .sv-portal { transition: none; }
+/* the stars: one 2px pixel and its copies */
+.sv-portal__sky { position: absolute; top: 0; left: 0; width: 2px; height: 2px; opacity: 0.8; background: var(--paint-white);
+  box-shadow: 9vw 4.5rem var(--paint-white), 21vw 2rem var(--paint-white), 31vw 5.5rem var(--color-reward), 40vw 2.5rem var(--paint-white),
+    47vw 7rem var(--paint-white), 14vw 8.5rem var(--paint-white), 36vw 9rem var(--paint-white); }
+@media (max-width: 899.98px) { .sv-portal__sky { box-shadow: 14vw 3.5rem var(--paint-white), 34vw 1.6rem var(--paint-white), 52vw 4.5rem var(--color-reward),
+    66vw 2rem var(--paint-white), 80vw 5.5rem var(--paint-white), 24vw 6.5rem var(--paint-white); } }
+.sv-portal__ground { position: absolute; left: 0; right: 0; bottom: 0; height: 22%; background: var(--color-elevated); border-top: 3px solid var(--color-border-strong); }
+.sv-portal__q { position: absolute; top: 7%; left: 5%; max-width: 58%; padding: 0.45rem 0.6rem; font-family: var(--font-label); font-size: 0.55rem; line-height: 1.6;
+  background: var(--color-elevated); border: 2px solid var(--color-border-strong); box-shadow: 3px 3px 0 var(--paint-black); }
+.sv-portal__hp { position: absolute; top: 7%; right: 5%; width: 32%; display: grid; gap: 0.3rem; font-family: var(--font-label); font-size: 0.5rem; }
+.sv-portal__hp i { display: block; height: 0.5rem; border: 2px solid var(--color-border-strong); background: var(--paint-black); }
+.sv-portal__hp b { display: block; height: 100%; width: 100%; background: var(--color-danger); transition: width 500ms steps(5, end) 700ms; }
+.story[data-step="5"] .sv-portal__hp b { width: 62%; }
+.sv-portal__hero, .sv-portal__boss { position: absolute; z-index: 1; bottom: 14%; }
+.sv-portal__hero { left: 10%; width: 30%; height: 52%; }
+.sv-portal__boss { right: 6%; width: 38%; height: 62%; }
+.sv-sprite { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; image-rendering: pixelated; }
+.sv-portal__dmg { position: absolute; z-index: 2; right: 6%; top: 24%; font-family: var(--font-label); font-size: 0.8rem; color: var(--color-reward);
+  text-shadow: 2px 2px 0 var(--paint-black); opacity: 0; }
+.sv-portal__dmg[data-beat="1"], .sv-portal__dmg[data-beat="2"] { opacity: 1; animation: sv-pop 500ms steps(4, end); }
+@keyframes sv-pop { from { transform: translateY(0.6rem); } }
+.story:not([data-step="5"]) .sv-portal__dmg { display: none; }
+
+/* phones: the picture sits on top while the steps scroll under it */
+@media (max-width: 899.98px) {
+  .story-stage { order: -1; margin-inline: calc(-1 * var(--space-4)); padding: var(--space-2) var(--space-4) var(--space-3); }
+  /* the step becomes current as its text comes up from the bottom of the screen (Story.tsx, the phone reading line) */
+  .story-step { min-height: 42svh; align-content: start; padding: var(--space-4) 0; }
+  .story-steps { padding-bottom: 30svh; }
+  .sv-paper { inset: 6% 6% auto; padding: var(--space-3) var(--space-4); font-size: 0.8rem; }
+  .sv-quiz { inset: 6% 6% auto; padding: var(--space-3); font-size: 0.8rem; gap: 0.35rem; }
+  .sv-opt { padding: 0.3rem 0.55rem; }
+  .sv-chat { inset: auto 5% 6%; font-size: 0.8rem; }
+  .sv-portal__q { max-width: 46%; font-size: 0.45rem; }
+  .sv-portal__hp { width: 38%; font-size: 0.42rem; }
+}

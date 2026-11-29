@@ -52,6 +52,17 @@ describe("the command menu", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("a row with its own shortcut shows it (Ctrl+B here, ⌘B on a Mac), and choosing it runs the action", () => {
+    vi.stubGlobal("navigator", { ...navigator, platform: "Win32", userAgent: "Windows NT 10.0" });
+    document.documentElement.dataset.sidebar = "expanded";
+    render(<CommandPalette />);
+    open();
+    const row = screen.getByText("Collapse or expand the side panel").closest("[cmdk-item]") as HTMLElement;
+    expect(row.querySelector("kbd")?.textContent).toBe("Ctrl+B");
+    fireEvent.click(row);
+    expect(document.documentElement.dataset.sidebar).toBe("collapsed");
+  });
+
   it("lists Admin for admins", () => {
     auth.user = { user_id: 1, is_admin: true };
     render(<CommandPalette />);

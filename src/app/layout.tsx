@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { ToastHost } from "@/components/ui/Toast";
-import { Providers } from "@/components/shell/Providers";
+import { PageEffects } from "@/components/shell/PageEffects";
 import { ErrorBoundary } from "@/components/shell/ErrorBoundary";
 import { geistMono } from "@/fonts/geist";
 import { fraunces, onest, wordmark } from "@/fonts/brand";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { SIDEBAR_SCRIPT } from "@/lib/sidebar";
+import { LITE_SCRIPT } from "@/lib/lite";
 import { SHARE_IMAGE, SITE_NAME, siteOrigin } from "@/lib/site";
 import "@/styles/tokens.css";
 import "@/styles/accents.css";
@@ -40,17 +40,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" data-mode="dark" className={`${onest.variable} ${fraunces.variable} ${wordmark.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + SIDEBAR_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + SIDEBAR_SCRIPT + LITE_SCRIPT }} />
       </head>
       <body className="antialiased" suppressHydrationWarning>
         <a href="#main-content" className="skip-link">Skip to main content</a>
-        <Providers>
-          <ToastHost />
-          {/* Top-level boundary — uses built-in fallback with its own refresh button */}
-          <ErrorBoundary>
-            {children}
-          </ErrorBoundary>
-        </Providers>
+        <PageEffects />
+        {/* Top-level boundary: uses its built-in fallback with its own refresh button. The signed-in app and the
+            login page add the providers (sign-in state, toasts, animation settings) in their own layouts. */}
+        <ErrorBoundary>
+          {children}
+        </ErrorBoundary>
       </body>
     </html>
   );

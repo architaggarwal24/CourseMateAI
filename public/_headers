@@ -17,3 +17,7 @@
   Cache-Control: public, max-age=86400
 /favicon.ico
   Cache-Control: public, max-age=86400
+
+# Pixel sprites (fixed names, rarely changed): a day, then the browser checks again (PDF fix 27).
+/sprites/*
+  Cache-Control: public, max-age=86400

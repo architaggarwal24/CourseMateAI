@@ -94,7 +94,8 @@ describe("Today", () => {
     expect(hero.textContent).toContain("Lv 7");
     expect(hero.textContent).toContain("1,240");
     const list = within(screen.getByRole("region", { name: "Your courses" })).getAllByRole("link");
-    expect(list.map((a) => a.textContent)).toEqual([expect.stringContaining("Biology2 PDFs"), expect.stringContaining("Chemistry0 PDFs")]);
+    expect(list.map((a) => a.textContent)).toEqual([expect.stringContaining("Biology2 PDFs"), expect.stringContaining("Chemistry0 PDFs"), "All courses"]);
+    expect(list[2].getAttribute("href")).toBe("/study");
     expect(list[0].getAttribute("href")).toBe("/study?tab=overview&doc=c1");
     expect(screen.getByRole("button", { name: "Add files to Biology" })).toBeTruthy();
   });

@@ -1,6 +1,6 @@
 // /features: what CourseMateAI does, one card per feature page (public, indexed: src/lib/site.ts PUBLIC_PAGES).
 import Link from "next/link";
-import { ButtonLink } from "@/components/ui";
+import ButtonLink from "@/components/ui/ButtonLink";
 import { SITE_LINKS, SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import { FEATURE_PAGES, FEATURES_HUB, featurePath } from "@/lib/landing/features";
 import { absoluteUrl, jsonLdScript, pageMetadata } from "@/lib/site";

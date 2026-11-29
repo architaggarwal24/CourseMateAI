@@ -9,6 +9,9 @@
 .qboard__empty { margin: var(--space-3) 0 0; font-size: 0.85rem; color: var(--color-muted); }
 .qboard__list { display: grid; gap: var(--space-3); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
 @media (min-width: 640px) { .qboard__list { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); } }
+/* two across with an odd one out: the last scroll takes the whole row instead of leaving a hole beside it */
+.qboard__section { container-type: inline-size; }
+@container (min-width: 35rem) and (max-width: 53.99rem) { .qboard__list > li:last-child:nth-child(odd):not(:only-child) { grid-column: 1 / -1; } }
 
 .qscroll {
   --seal: #9f1d1d;

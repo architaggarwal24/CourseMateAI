@@ -22,7 +22,7 @@ describe("locale", () => {
     const hits: string[] = [];
     for (const p of files(SRC)) {
       const text = readFileSync(p, "utf8");
-      for (const m of text.matchAll(/\.toLocale(?:Date|Time)?String\(\s*\)/g)) hits.push(`${relative(SRC, p)}: ${m[0]}`);
+      for (const m of text.matchAll(/\.toLocale(?:Date|Time)?String\(\s*(?:\)|undefined\b)/g)) hits.push(`${relative(SRC, p)}: ${m[0]}`);
     }
     expect(hits).toEqual([]);
   });

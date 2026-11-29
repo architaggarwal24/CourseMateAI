@@ -168,6 +168,9 @@ export function authOptions(d1: D1Database, settings: AuthSettings, { origin, ma
     trustedOrigins: [origin, settings.BETTER_AUTH_URL].filter((o): o is string => !!o),
     database: drizzleAdapter(db, { provider: "sqlite", schema, transaction: false }),
     advanced: {
+      // Better Auth skips its Origin and cross-site checks when it sees a test environment (NODE_ENV=test or TEST);
+      // say plainly that they stay on, so production never depends on that flag and the tests exercise them.
+      disableOriginCheck: false,
       cookiePrefix: "coursemate",
       database: { generateId: "serial" },
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] },

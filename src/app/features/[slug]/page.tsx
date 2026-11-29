@@ -2,7 +2,7 @@
 // list exist (dynamicParams = false): anything else is a 404.
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ButtonLink } from "@/components/ui";
+import ButtonLink from "@/components/ui/ButtonLink";
 import FeatureArt from "@/components/landing/FeatureArt";
 import { SITE_LINKS, SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import { FEATURE_PAGES, FEATURES_HUB, featureBySlug, featurePath } from "@/lib/landing/features";

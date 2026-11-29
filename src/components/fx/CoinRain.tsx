@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotionConfig } from "motion/react";
 import { useCelebrate } from "@/lib/fx/celebrate";
+import { useLiteMode } from "@/hooks/useLiteMode";
 
 /** A 9x9 pixel coin (two frames: face and edge, so it spins as it falls). */
 function drawCoin(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, edge: boolean) {
@@ -21,7 +22,9 @@ function drawCoin(ctx: CanvasRenderingContext2D, x: number, y: number, s: number
 export default function CoinRain() {
   const rain = useCelebrate((s) => s.rain);
   const ref = useRef<HTMLCanvasElement>(null);
-  const reduced = !!useReducedMotionConfig();
+  // nothing under reduced motion, and nothing in lite mode (a weak device: a full-screen canvas per frame is costly)
+  const lite = useLiteMode();
+  const reduced = !!useReducedMotionConfig() || lite;
   const [falling, setFalling] = useState<number | null>(null);
   useEffect(() => { if (rain && !reduced) setFalling(rain.id); }, [rain, reduced]);
   useEffect(() => {

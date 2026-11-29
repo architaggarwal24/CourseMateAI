@@ -164,6 +164,9 @@
 }
 
 /* Skip link: first thing a keyboard user reaches; hidden until focused. */
+/* Hidden until focused the way screen-reader text is (clipped to nothing), not parked above the page: parked off
+ * screen it was still measured by accessibility checkers against whatever lay behind it (a Windows axe run). */
+.skip-link:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; padding: 0 !important; }
 .skip-link {
   position: absolute;
   left: var(--space-3, 0.75rem);
@@ -349,3 +352,13 @@ html.reduce-animations .loading-dot {
   background-image: var(--light-soft);
   background-repeat: no-repeat;
 }
+
+/* Lite mode (src/lib/lite.ts): on a weak device, Save-Data or a slow connection, the decorative loops stop. Only
+ * ambient decoration is listed here: anything that says something (a spinner, a loading pulse, a timer running out,
+ * a boss's intent, a chest that's ready) keeps moving. The components themselves also skip sprite fidgets, coin rain,
+ * confetti and the portal's block wipe. */
+html.lite :is(.ui-empty__icon, .run-start__icon, .drop-overlay__icon, .login__preview, .arena-actor__body, .buy-done__rays,
+  .champ-ceremony__rays, .portal__ring, .hside__pet, .hside__zzz, .hscene__stars, .hscene__clouds, .hscene__rain, .desk-candle__flame,
+  .hero-header__streak svg),
+html.lite .hscene__torch::before { animation: none !important; }
+html.lite .hscene__rain { will-change: auto; }

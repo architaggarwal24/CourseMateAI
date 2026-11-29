@@ -13,6 +13,7 @@ import {
 } from "@/lib/study/concept-map";
 import MindMap from "./MindMap";
 import "./map.css";
+import { withViewTransition } from "@/components/fx/view-transition";
 
 export const POLL_MS = 1500;
 const SLOW_POLL_MS = 4000;
@@ -96,10 +97,10 @@ export default function ConceptMapView({ documentId }: { documentId?: string }) 
     <StudyToolbar title="Concept map" subtitle={subtitle}>
       {hasMap && (
         <>
-          <Button size="sm" pressed={view === "graph"} onClick={() => setView("graph")} aria-label="Show as a map" title="Map" className="min-w-11">
+          <Button size="sm" pressed={view === "graph"} onClick={() => withViewTransition(() => setView("graph"))} aria-label="Show as a map" title="Map" className="min-w-11">
             <Network size={15} aria-hidden="true" /><span className="max-sm:hidden">Map</span>
           </Button>
-          <Button size="sm" pressed={view === "list"} onClick={() => setView("list")} aria-label="Show as a list" title="List" className="min-w-11">
+          <Button size="sm" pressed={view === "list"} onClick={() => withViewTransition(() => setView("list"))} aria-label="Show as a list" title="List" className="min-w-11">
             <List size={15} aria-hidden="true" /><span className="max-sm:hidden">List</span>
           </Button>
         </>

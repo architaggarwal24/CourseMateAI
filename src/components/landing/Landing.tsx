@@ -1,17 +1,20 @@
-// The landing page (logged-out visitors at "/"): what CourseMateAI is, how it works, the game, the plans and the
-// common questions, then a way in. Server-rendered and static apart from the pixel duel (a small client island).
+// The landing page (logged-out visitors at "/"): what CourseMateAI is, then a scroll story of one PDF page becoming
+// an answer, a quiz, flashcards and finally a boss fight, the game, the rest of the tools, the plans and the common
+// questions, then a way in. Server-rendered; the story's step tracking and the pixel sprites are small client islands.
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
-  BookMarked, Brain, CheckCircle2, FileText, GraduationCap, Layers, Map as MapIcon, MessageSquare, ShieldCheck, Sparkles, Swords, Trophy,
+  BookMarked, CheckCircle2, FileText, GraduationCap, Layers, Map as MapIcon, MessageSquare, ShieldCheck, Sparkles, Swords, Trophy,
 } from "@/components/ui/icons";
 import ThemeScope from "@/components/ui/ThemeScope";
-import { ButtonLink } from "@/components/ui";
+import ButtonLink from "@/components/ui/ButtonLink";
 import { ROUTES } from "@/lib/routes";
 import { SiteFooter, SiteHeader } from "./SiteChrome";
+import Story from "./Story";
 import "./landing.css";
 
 const LandingDuel = dynamic(() => import("./LandingDuel"));
+const HeroTile = dynamic(() => import("./HeroTile"));
 
 export interface LandingPlan {
   tier: string; name: string; tagline: string; price_month: number;
@@ -28,12 +31,6 @@ const FEATURES = [
   { icon: <GraduationCap size={20} />, title: "Mock exams", text: "A timed exam across your course, with a report of what to revise." },
 ];
 
-const STEPS = [
-  { n: "1", icon: <BookMarked size={18} />, title: "Make a course", text: "One per subject: Biology, Torts, Thermodynamics." },
-  { n: "2", icon: <FileText size={18} />, title: "Add your PDFs", text: "Lecture slides, chapters, past papers. We read every page." },
-  { n: "3", icon: <Sparkles size={18} />, title: "Study, then play", text: "Chat, quiz and review. Every right answer powers up your hero." },
-];
-
 const FAQ = [
   { q: "Is it free?", a: "Yes. The Apprentice plan is free for good and has every core tool. Paid plans add more PDFs, more AI answers a day and exam tools." },
   { q: "Does the AI make things up?", a: "It answers from your PDFs and shows the page for each point. When your material doesn't cover something, it tells you instead of guessing." },
@@ -48,8 +45,8 @@ export default function Landing({ plans }: { plans: LandingPlan[] }) {
   return (
     <div className="landing">
       <SiteHeader links={[
-        { href: "/features", label: "Features" }, { href: "/tools", label: "Free tools" }, { href: "#how", label: "How it works" }, { href: "#play", label: "The game" },
-        { href: "#plans", label: "Plans" }, { href: "#faq", label: "FAQ" },
+        { href: "#how", label: "How it works" }, { href: "#play", label: "The game" }, { href: "/features", label: "Features" },
+        { href: "/tools", label: "Free tools" }, { href: "#plans", label: "Plans" }, { href: "#faq", label: "FAQ" },
       ]} />
 
       <main id="main-content" tabIndex={-1} className="outline-none">
@@ -69,69 +66,41 @@ export default function Landing({ plans }: { plans: LandingPlan[] }) {
             </div>
             <ul className="landing-hero__trust" aria-label="Why students like it">
               <li><ShieldCheck size={15} aria-hidden="true" />Answers show their page</li>
-              <li><Brain size={15} aria-hidden="true" />Spaced-repetition review</li>
+              <li><Layers size={15} aria-hidden="true" />Spaced-repetition review</li>
               <li><Trophy size={15} aria-hidden="true" />Streaks, quests and boss fights</li>
             </ul>
           </div>
 
-          {/* a still of the Study workspace: chat with citations, a quiz, the review count */}
-          <div className="landing-shot fx-rise fx-rise--shot" aria-hidden="true">
-            <div className="landing-shot__bar"><span /><span /><span /><em>Biology 101 · Chat</em></div>
-            <div className="landing-shot__body">
-              <p className="landing-msg landing-msg--you">Why do cells need mitochondria?</p>
-              <div className="landing-msg landing-msg--ai">
-                <p>They turn glucose into <strong>ATP</strong>, the energy a cell spends on almost everything it does <span className="landing-cite">p. 12</span>.</p>
-                <p>Think of them as the cell&apos;s power station: more active cells, like muscle, have more of them <span className="landing-cite">p. 14</span>.</p>
-                <p className="landing-msg__follow">Want me to quiz you on cellular respiration?</p>
-              </div>
-              <div className="landing-shot__row">
-                <div className="landing-card">
-                  <span className="landing-card__label"><Layers size={12} />Quiz · 3 of 5</span>
-                  <span className="landing-opt landing-opt--ok"><CheckCircle2 size={12} />Mitochondria</span>
-                  <span className="landing-opt">Golgi apparatus</span>
-                </div>
-                <div className="landing-card landing-card--xp">
-                  <span className="landing-card__label"><Trophy size={12} />Level 7</span>
-                  <span className="landing-xp"><span className="landing-xp__demo" /></span>
-                  <span className="landing-card__meta">+25 XP · 4-day streak</span>
-                </div>
-              </div>
+          {/* the desk: a marked-up page, the answer it gave, and a window into the Hero area (decorative) */}
+          <div className="landing-desk" aria-hidden="true">
+            <div className="landing-desk__page fx-rise fx-rise--shot">
+              <p className="landing-desk__head"><span>Biology · Chapter 4</span><span>p. 12</span></p>
+              <p className="landing-desk__h">Cellular respiration</p>
+              <p className="landing-desk__line"><mark className="landing-desk__mark">Mitochondria turn glucose into ATP,</mark> the energy a cell spends on almost everything it does.</p>
+              <span className="sv-bar" /><span className="sv-bar sv-bar--short" />
+              <p className="landing-desk__line">In the <mark className="landing-desk__mark landing-desk__mark--2">Krebs cycle</mark>, each turn releases two molecules of CO₂.</p>
+              <span className="sv-bar" /><span className="sv-bar sv-bar--mid" />
             </div>
+            <div className="landing-desk__answer fx-rise fx-rise--4">
+              <p className="landing-desk__label"><MessageSquare size={12} />Tutor</p>
+              <p>They make <strong>ATP</strong>, the energy a cell spends <span className="landing-cite">p. 12</span></p>
+            </div>
+            <ThemeScope theme="play">
+              <div className="landing-desk__tile fx-rise fx-rise--5">
+                <HeroTile />
+                <p className="landing-desk__lv"><span>Lv 7</span><span className="tabular-nums">+25 XP</span></p>
+              </div>
+            </ThemeScope>
           </div>
         </section>
 
-        <section id="features" className="landing-section" aria-labelledby="features-title">
-          <div className="landing-section__head">
-            <p className="landing-kicker">Study tools</p>
-            <h2 id="features-title" className="landing-h2">Everything you need before the exam</h2>
-            <p className="landing-section__lede">Built on your own material, so you revise what your teacher actually covered.</p>
-          </div>
-          <ul className="landing-features">
-            {FEATURES.map((f) => (
-              <li key={f.title} className="landing-feature">
-                <span className="landing-feature__icon" aria-hidden="true">{f.icon}</span>
-                <h3 className="landing-h3">{f.title}</h3>
-                <p>{f.text}</p>
-              </li>
-            ))}
-          </ul>
-          <p className="landing-center"><Link href="/features" className="landing-more">See what each feature does, and which plan has it →</Link></p>
-        </section>
-
-        <section id="how" className="landing-section" aria-labelledby="how-title">
+        <section id="how" className="landing-section landing-story" aria-labelledby="how-title">
           <div className="landing-section__head">
             <p className="landing-kicker">How it works</p>
-            <h2 id="how-title" className="landing-h2">Three steps to a study plan</h2>
+            <h2 id="how-title" className="landing-h2">Follow one page from your PDF</h2>
+            <p className="landing-section__lede">Scroll on: the same page becomes an answer, a quiz, a set of flashcards and a boss fight.</p>
           </div>
-          <ol className="landing-steps">
-            {STEPS.map((s) => (
-              <li key={s.n} className="landing-step">
-                <span className="landing-step__n" aria-hidden="true">{s.n}</span>
-                <h3 className="landing-h3"><span className="landing-step__icon" aria-hidden="true">{s.icon}</span>{s.title}</h3>
-                <p>{s.text}</p>
-              </li>
-            ))}
-          </ol>
+          <Story />
         </section>
 
         <ThemeScope theme="play">
@@ -151,6 +120,25 @@ export default function Landing({ plans }: { plans: LandingPlan[] }) {
           </div>
         </section>
         </ThemeScope>
+
+        <section id="features" className="landing-section" aria-labelledby="features-title">
+          <div className="landing-section__head">
+            <p className="landing-kicker">The whole kit</p>
+            <h2 id="features-title" className="landing-h2">Everything you need before the exam</h2>
+            <p className="landing-section__lede">Built on your own material, so you revise what your teacher actually covered.</p>
+          </div>
+          <ul className="landing-features">
+            {FEATURES.map((f) => (
+              <li key={f.title} className="landing-feature">
+                <span className="landing-feature__icon" aria-hidden="true">{f.icon}</span>
+                <h3 className="landing-h3">{f.title}</h3>
+                <p>{f.text}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="landing-center"><Link href="/features" className="landing-more">See what each feature does, and which plan has it →</Link></p>
+        </section>
+
 
         <section id="plans" className="landing-section" aria-labelledby="plans-title">
           <div className="landing-section__head">

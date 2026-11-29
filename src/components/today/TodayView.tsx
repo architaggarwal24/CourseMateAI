@@ -184,6 +184,12 @@ export default function TodayView() {
               ))}
             </ul>
           ) : <p className="today-tile__text">{coursesLoaded ? "Your courses show up here once you make one." : "Loading your courses…"}</p>}
+          {/* the way to all of them (and to a new one) sits at the foot of the tile, so the tile ends with an action */}
+          {coursesLoaded && (
+            <Link href={ROUTES.study} className="today-tile__link today-tile__foot">
+              {courses.length > 4 ? `All ${courses.length} courses` : courses.length ? "All courses" : "Make a course"}<ArrowRight size={16} />
+            </Link>
+          )}
         </Tile>
 
         <Tile id="today-add" title="Add" icon={<Upload size={18} />} className="today-tile--drop">

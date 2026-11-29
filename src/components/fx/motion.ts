@@ -43,7 +43,7 @@ export function stagger(i: number, after = 0) {
 /**
  * motion/react presets. Spread the parts into a motion element:
  *   <motion.li {...REVEAL} transition={{ ...REVEAL.transition, ...stagger(i) }} />
- * MotionConfig (components/shell/Providers.tsx) turns them off for reduced motion and the in-app switch.
+ * MotionConfig (components/shell/Providers.tsx, in the app and login layouts) turns them off for reduced motion and the in-app switch.
  */
 export const REVEAL = {
   initial: { opacity: 0, y: 8 },

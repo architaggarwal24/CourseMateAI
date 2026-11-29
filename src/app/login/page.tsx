@@ -99,17 +99,17 @@ export default function LoginPage() {
 
         <div className="login__pitch">
           <p className="login__eyebrow fx-rise">
-            <Zap size={13} aria-hidden="true" /> Your AI study companion
+            <Zap size={13} aria-hidden="true" /> Free to start · no card needed
           </p>
-          <TextReveal as="h2" className="login__headline" text="Study smarter. Level up while you do." />
+          <TextReveal as="h2" className="login__headline" text="Your PDFs, turned into a tutor." />
           <p className="login__lede fx-rise">
-            Upload a PDF. Chat with it, turn it into quizzes, flashcards and notes — then take what you learned into the arena.
+            Upload a PDF and ask it anything. Turn it into quizzes, flashcards and notes, then take what you learned into a boss fight.
           </p>
           <ul className="login__features">
             {[
-              { icon: <MessageSquare size={16} />, text: "Answers grounded in your document, with sources" },
-              { icon: <Brain size={16} />, text: "Quizzes and flashcards in one click" },
-              { icon: <Swords size={16} />, text: "Boss battles built from what you got wrong" },
+              { icon: <MessageSquare size={16} />, text: "Answers that show the page they came from" },
+              { icon: <Brain size={16} />, text: "Quizzes and flashcards from your own notes" },
+              { icon: <Swords size={16} />, text: "Boss fights built from what you got wrong" },
             ].map((f, i) => (
               <li key={f.text} className="fx-rise" style={{ "--fx-delay": `${700 + i * 100}ms`, "--fx-dur": "500ms", "--fx-x": "-10px", "--fx-y": "0px" } as CSSProperties}>
                 <span className="login__feature-icon" aria-hidden="true">{f.icon}</span>{f.text}

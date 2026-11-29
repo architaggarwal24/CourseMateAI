@@ -37,7 +37,7 @@ const STAT_LABEL: Record<string, string> = {
 function relativeDate(iso: string) {
   try {
     const d = new Date(iso);
-    return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   } catch { return iso; }
 }
 

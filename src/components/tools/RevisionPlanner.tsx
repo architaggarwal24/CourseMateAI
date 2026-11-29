@@ -4,7 +4,10 @@
 // browser (src/lib/landing/revision-plan.ts). Nothing typed here leaves the page.
 import { useState } from "react";
 import { CalendarClock, Printer } from "@/components/ui/icons";
-import { Button, ButtonLink, Input, Textarea } from "@/components/ui";
+import Button from "@/components/ui/Button";
+import ButtonLink from "@/components/ui/ButtonLink";
+import Input from "@/components/ui/Input";
+import Textarea from "@/components/ui/Textarea";
 import { makePlan, parseChapters, type Plan } from "@/lib/landing/revision-plan";
 import { ROUTES } from "@/lib/routes";
 

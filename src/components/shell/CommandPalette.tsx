@@ -6,17 +6,22 @@ import { Command } from "cmdk";
 import { Dialog } from "radix-ui";
 import {
   Backpack, BookOpen, Brain, CornerDownLeft, FileText, Gauge, GraduationCap, History, Home, Layers, LogOut, MessageSquare,
-  Crown, Hammer, Network, ScrollText, Repeat, Search, Settings, Shield, ShieldCheck, ShoppingBag, SunMoon, Swords, Trophy, User, UserCircle,
+  Crown, Hammer, Network, PanelLeft, ScrollText, Repeat, Search, Settings, Shield, ShieldCheck, ShoppingBag, SunMoon, Swords, Trophy, User, UserCircle,
 } from "@/components/ui/icons";
 import ThemeScope from "@/components/ui/ThemeScope";
 import { useAuth } from "@/contexts/AuthContext";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { ROUTES } from "@/lib/routes";
 import { toggleMode } from "@/lib/theme";
+import { shortcutLabel } from "@/lib/keys";
+import { toggleSidebar } from "@/lib/sidebar";
 import { PALETTE_EVENT, isPaletteKey } from "./CommandPaletteLoader";
 
-/** A page to go to (`href`), or an action to run (`run`). */
-interface Entry { id: string; label: string; hint?: string; href?: string; run?: "logout" | "theme"; icon: ReactNode; keywords?: string[]; adminOnly?: boolean }
+/** A page to go to (`href`), or an action to run (`run`); `shortcut`: its own keys, shown on the row (UX details, #4). */
+interface Entry {
+  id: string; label: string; hint?: string; href?: string; run?: "logout" | "theme" | "sidebar"; icon: ReactNode; keywords?: string[];
+  adminOnly?: boolean; shortcut?: string[];
+}
 
 const GROUPS: { heading: string; items: Entry[] }[] = [
   {
@@ -61,6 +66,7 @@ const GROUPS: { heading: string; items: Entry[] }[] = [
   {
     heading: "Actions",
     items: [
+      { id: "sidebar", label: "Collapse or expand the side panel", run: "sidebar", icon: <PanelLeft size={16} />, keywords: ["sidebar", "rail", "panel", "menu"], shortcut: ["mod", "B"] },
       { id: "theme", label: "Switch to light mode", run: "theme", icon: <SunMoon size={16} />, keywords: ["theme", "dark", "light", "mode", "appearance"] },
       { id: "logout", label: "Log out", run: "logout", icon: <LogOut size={16} />, keywords: ["log out", "logout", "exit"] },
     ],
@@ -102,6 +108,7 @@ export default function CommandPalette({ defaultOpen = false }: { defaultOpen?: 
     setOpen(false);
     if (it.run === "logout") void logout();                             // (the same as the account menu's Log out)
     if (it.run === "theme") toggleMode();
+    if (it.run === "sidebar") toggleSidebar();
   };
 
   return (
@@ -126,6 +133,7 @@ export default function CommandPalette({ defaultOpen = false }: { defaultOpen?: 
                         <span className="cmdk-item__icon" aria-hidden="true">{it.icon}</span>
                         <span className="cmdk-item__label">{labelOf(it)}</span>
                         {it.hint && <span className="cmdk-item__hint">{it.hint}</span>}
+                        {it.shortcut && <kbd className="kbd cmdk-item__keys" aria-label={`Shortcut ${shortcutLabel(it.shortcut)}`}>{shortcutLabel(it.shortcut)}</kbd>}
                         <CornerDownLeft size={14} className="cmdk-item__enter" aria-hidden="true" />
                       </Command.Item>
                     ))}

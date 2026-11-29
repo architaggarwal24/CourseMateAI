@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useReducedMotionConfig } from "motion/react";
 import type { PixelBuffer } from "@/lib/pixel/buffer";
 import { toCanvas } from "@/lib/pixel/canvas";
 import { BOSS_FIDGETS, BOSS_FPS, bossAnimFrames, bossById, type BossAnim } from "@/lib/pixel/bosses";
@@ -10,6 +9,8 @@ import { PET_FPS, PET_FRAME, PET_FRAMES, PET_OFFSET, petById, petFrame } from "@
 import { bossFrame, heroFrame, HERO_FRAME } from "@/lib/pixel/sprites";
 import { solve } from "@/lib/pixel/rig";
 import { nextFrameAt, tick } from "@/lib/pixel/ticker";
+import { useLiteMode } from "@/hooks/useLiteMode";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 /** Frames come from the sprite cache and never change, so their tight boxes are measured once each. */
 const boundsCache = new WeakMap<PixelBuffer, [number, number, number, number]>();
@@ -62,10 +63,12 @@ export default function PixelSprite({ hero, boss, pet, petStage = "young", anim 
   fidget?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const reduced = !!useReducedMotionConfig() || still;
+  const reduced = useReducedMotion() || still;
   const petId = pet && petById(pet) ? pet : null;
   // Stage 7: the fidget playing now (it takes the place of the idle until it ends)
-  const fidgets = !fidget || reduced || anim !== "idle" || portrait ? null : hero ? FIDGETS : boss ? BOSS_FIDGETS : null;
+  // lite mode (a weak device) skips the fidgets: the idle loop alone is enough
+  const lite = useLiteMode();
+  const fidgets = !fidget || reduced || lite || anim !== "idle" || portrait ? null : hero ? FIDGETS : boss ? BOSS_FIDGETS : null;
   const [playing, setPlaying] = useState<string | null>(null);
   const lastFidget = useRef<string | null>(null);
   useEffect(() => {

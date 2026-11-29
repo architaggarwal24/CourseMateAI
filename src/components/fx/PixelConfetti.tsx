@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useReducedMotionConfig } from "motion/react";
+import { useLiteMode } from "@/hooks/useLiteMode";
 
 export type Burst = "common" | "rare" | "epic" | "legendary";
 /** How much confetti each rarity throws, and in which colours (the last ones are coins). */
@@ -20,7 +21,9 @@ interface Piece { x: number; y: number; vx: number; vy: number; size: number; co
  */
 export default function PixelConfetti({ burst = "common", fire = 0, className }: { burst?: Burst; fire?: number; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const reduced = !!useReducedMotionConfig();
+  // nothing under reduced motion, and nothing in lite mode (a weak device: a full-screen canvas per frame is costly)
+  const lite = useLiteMode();
+  const reduced = !!useReducedMotionConfig() || lite;
   useEffect(() => {
     const c = ref.current;
     const ctx = c?.getContext?.("2d");

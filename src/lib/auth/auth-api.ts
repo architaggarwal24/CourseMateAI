@@ -186,7 +186,7 @@ export async function signInWithProvider(provider: SocialProvider, callbackURL =
 
 /** The login page's message for a sign-in that came back with ?sso=<provider>&error=<code> (or the old ?error=google). */
 export function providerErrorMessage(sso: string | null, error: string | null): string | null {
-  const provider = (sso && sso in PROVIDER_NAMES ? sso : error === "google" ? "google" : null) as SocialProvider | null;
+  const provider = (sso && Object.hasOwn(PROVIDER_NAMES, sso) ? sso : error === "google" ? "google" : null) as SocialProvider | null;
   if (!provider || !error) return null;
   const name = PROVIDER_NAMES[provider];
   switch (error) {

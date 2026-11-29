@@ -1,6 +1,6 @@
 // /tools: the free study tools (src/lib/landing/tools.ts), public and indexed.
 import Link from "next/link";
-import { ButtonLink } from "@/components/ui";
+import ButtonLink from "@/components/ui/ButtonLink";
 import { SITE_LINKS, SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import { TOOLS_HUB, TOOL_PAGES, toolPath } from "@/lib/landing/tools";
 import { ROUTES } from "@/lib/routes";

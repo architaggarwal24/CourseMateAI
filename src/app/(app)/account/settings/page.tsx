@@ -14,6 +14,7 @@ import { toast } from "@/components/ui/Toast";
 import { parseApiError, rawApi } from "@/lib/api";
 import { loadMetadata, deleteSession } from "@/lib/study/sessions";
 import InstallApp from "@/components/pwa/InstallApp";
+import LiteSwitch from "@/components/account/LiteSwitch";
 import ThemeSwitch from "@/components/account/ThemeSwitch";
 import AccentSwitch from "@/components/account/AccentSwitch";
 import SectionIndex from "@/components/account/SectionIndex";
@@ -347,6 +348,9 @@ export default function SettingsPage() {
         </Section>
 
         <Section title="App">
+          <FieldRow label="Lite mode">
+            <LiteSwitch />
+          </FieldRow>
           <InstallApp />
         </Section>
 
