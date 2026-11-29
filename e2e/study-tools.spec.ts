@@ -7,7 +7,11 @@ import { pickTool } from "./helpers";
 test("Learn and Practice group the tools: named for screen readers in the tool bar, as headings in the phone sheet", async ({ page }) => {
   await mockApi(page);
   await page.goto("/study?tab=chat&doc=doc-1");
-  const phone = await page.getByRole("button", { name: /:\s*change tool/ }).isVisible();
+  // wait for the tool bar or the phone's tool button to render before asking which one this is (Stage 11: isVisible()
+  // does not wait, so on a slow load a phone was taken for a laptop)
+  const sheetButton = page.getByRole("button", { name: /:\s*change tool/ });
+  await expect(sheetButton.or(page.getByRole("navigation", { name: "Study tools" })).first()).toBeVisible();
+  const phone = await sheetButton.isVisible();
   if (phone) await page.getByRole("button", { name: /:\s*change tool/ }).click();
   const nav = phone ? page.getByRole("dialog", { name: "Study tools" }) : page.getByRole("navigation", { name: "Study tools" });
   const learn = nav.getByRole("group", { name: "Learn" });

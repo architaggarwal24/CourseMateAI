@@ -122,14 +122,20 @@ export function deleteArenaState(sessionId: string) {
 // account's sessions are stored starts empty. Device settings (theme, accent, sound, sidebar) are not study data and
 // stay.
 const OWNER_KEY = `${STORAGE_PREFIX}owner`;
-const STUDY_KEY = /^cmai_(session_|arena_|active_|draft_|metadata$|owner$)/;
+// world_: the last page open in each world, with its ?doc= and ?session= ids (security run 10: they must not send the
+// next account to the previous one's document).
+const STUDY_KEY = /^cmai_(session_|arena_|active_|draft_|world_|metadata$|owner$)/;
 
-/** Remove every study key from this browser (logout, account deletion). */
+/** Remove every study key from this browser (logout, account deletion), and this tab's study state in sessionStorage
+ * (the arena's document, an invasion mark). */
 export function clearStudyStorage(): void {
   if (!isClient()) return;
   try {
     for (const k of Object.keys(localStorage)) if (STUDY_KEY.test(k)) localStorage.removeItem(k);
   } catch { /* storage blocked: nothing stored either */ }
+  try {
+    for (const k of Object.keys(sessionStorage)) if (k.startsWith(STORAGE_PREFIX)) sessionStorage.removeItem(k);
+  } catch { /* storage blocked */ }
 }
 
 /** The account now signed in on this browser: if the stored sessions belong to another account, they are removed. */

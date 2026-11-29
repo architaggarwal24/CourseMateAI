@@ -90,6 +90,14 @@ describe("/auth/me and friends", () => {
     expect((await me.GET(b.request("/api/v1/auth/me"))).status).toBe(401);
   });
 
+  it("logout leaves no session row behind (security run 10)", async () => {
+    const b = await person("r@example.com", "rowgone");
+    const n = async () => Number((await p.env.DB.prepare("SELECT count(*) AS n FROM session").first<{ n: number }>())!.n);
+    expect(await n()).toBeGreaterThan(0);
+    b.keep(await logout.POST(b.request("/api/v1/auth/logout", { method: "POST" })));
+    expect(await n()).toBe(0);
+  });
+
   it("check-username answers taken, free and malformed", async () => {
     await person("a@example.com", "taken_name");
     const ask = async (name: string) => json(await checkUsername.GET(new Browser().request(`/api/v1/auth/check-username?username=${encodeURIComponent(name)}`)));

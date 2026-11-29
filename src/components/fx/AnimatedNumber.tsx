@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
  * A number that counts to its new value (coins, XP, scores). The text node is updated directly, so a fast-ticking
  * count never re-renders React. Screen readers get the final value only (aria-live is the caller's choice).
  */
-export default function AnimatedNumber({ value, duration = 0.9, format = (n: number) => Math.round(n).toLocaleString(), className }: {
+export default function AnimatedNumber({ value, duration = 0.9, format = (n: number) => Math.round(n).toLocaleString("en-US"), className }: {
   value: number;
   duration?: number;
   format?: (n: number) => string;

@@ -196,7 +196,7 @@ export function GrantGame({ user, onSaved }: { user: AdminUser; onSaved: (u: Adm
     const to = num(raw);
     if (raw.trim() === "" || !Number.isInteger(to) || to === from) return undefined;
     const d = to - from;
-    return `${from.toLocaleString()} → ${to.toLocaleString()} (${d > 0 ? "+" : "−"}${Math.abs(d).toLocaleString()})`;
+    return `${from.toLocaleString("en-US")} → ${to.toLocaleString("en-US")} (${d > 0 ? "+" : "−"}${Math.abs(d).toLocaleString("en-US")})`;
   };
 
   async function save(e: React.FormEvent) {
@@ -213,10 +213,10 @@ export function GrantGame({ user, onSaved }: { user: AdminUser; onSaved: (u: Adm
         ? await adminApi.setGame(user.user_id, xp.trim() === "" ? null : x, coins.trim() === "" ? null : c, note)
         : await adminApi.grant(user.user_id, x, c, note);
       const g = fresh.granted!;
-      const part = (n: number, unit: string) => (n ? `${n > 0 ? "+" : ""}${n.toLocaleString()} ${unit}` : "");
+      const part = (n: number, unit: string) => (n ? `${n > 0 ? "+" : ""}${n.toLocaleString("en-US")} ${unit}` : "");
       const who = user.username || user.email;
       toast.success(mode === "set"
-        ? `${who} now has ${(fresh.game?.total_xp ?? x).toLocaleString()} XP and ${(fresh.game?.coins ?? c).toLocaleString()} coins`
+        ? `${who} now has ${(fresh.game?.total_xp ?? x).toLocaleString("en-US")} XP and ${(fresh.game?.coins ?? c).toLocaleString("en-US")} coins`
         : `${[part(g.xp, "XP"), part(g.coins, "coins")].filter(Boolean).join(", ")} for ${who}`);
       setNote("");
       if (mode === "set") { setXp(String(fresh.game?.total_xp ?? x)); setCoins(String(fresh.game?.coins ?? c)); } else { setXp(""); setCoins(""); }
@@ -238,7 +238,7 @@ export function GrantGame({ user, onSaved }: { user: AdminUser; onSaved: (u: Adm
         </div>
       </div>
       <p className="text-sm text-fg-2">
-        {user.game ? <>Level {user.game.level} · {user.game.total_xp.toLocaleString()} XP · {user.game.coins.toLocaleString()} coins. </> : null}
+        {user.game ? <>Level {user.game.level} · {user.game.total_xp.toLocaleString("en-US")} XP · {user.game.coins.toLocaleString("en-US")} coins. </> : null}
         {mode === "give" ? "Any amount; a minus takes away (never below zero)." : "Their new amounts. A lower XP lowers the level; what they unlocked stays."}
       </p>
       <form className="grid gap-3 sm:grid-cols-3" onSubmit={save} noValidate>
@@ -309,7 +309,7 @@ function Users({ isOwnerActor }: { isOwnerActor: boolean }) {
                     <Badge tone={u.tier === "apprentice" ? "neutral" : "accent"}>{planLine(u)}</Badge>
                     {u.is_owner && <Badge tone="reward"><Crown size={11} aria-hidden="true" /> Owner</Badge>}
                     {!u.is_owner && u.role === "admin" && <Badge tone="accent"><ShieldCheck size={11} aria-hidden="true" /> Admin</Badge>}
-                    {u.game && <Badge tone="neutral">Lv {u.game.level} · {u.game.coins.toLocaleString()} coins</Badge>}
+                    {u.game && <Badge tone="neutral">Lv {u.game.level} · {u.game.coins.toLocaleString("en-US")} coins</Badge>}
                     {u.banned && <Badge tone="danger">Banned</Badge>}
                     {!u.email_verified && <Badge tone="warning">Email not verified</Badge>}
                   </div>

@@ -73,6 +73,11 @@
   .section-index a[aria-current="true"] { border-left-color: var(--color-accent-text); }
 }
 .settings-section { scroll-margin-top: var(--space-5); }
+/* phones: the same gutters as the other account pages (.acct-page) */
+@media (max-width: 639.98px) {
+  .settings-head { padding: var(--space-4) var(--space-4) var(--space-3); }
+  .settings-grid { padding: 0 var(--space-4); }
+}
 
 /* The profile's account list: one row per thing you can change, each a link to where it lives. */
 .profile-links { margin: 0; padding: var(--space-1) 0; list-style: none; }

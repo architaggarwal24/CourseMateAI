@@ -64,6 +64,8 @@ export async function openPage(page: Page, c: PageCase) {
  */
 export async function pickTool(page: Page, name: string) {
   const sheetButton = page.getByRole("button", { name: /:\s*change tool/ });
+  // one of the two is on screen once Study has rendered; isVisible() alone does not wait for that (Stage 11)
+  await sheetButton.or(page.getByRole("navigation", { name: "Study tools" })).first().waitFor();
   if (await sheetButton.isVisible()) {
     await sheetButton.click();
     const sheet = page.getByRole("dialog", { name: "Study tools" });

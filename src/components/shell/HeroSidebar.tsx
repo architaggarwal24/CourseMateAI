@@ -157,10 +157,10 @@ function HeroStatus({ collapsed }: { collapsed: boolean }) {
         <p className="hside__level pixel-font" data-testid="hero-panel-level">LV {level}</p>
         <div className="hside__xp">
           <div className="hside__bar" role="progressbar" aria-label="XP to next level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><span style={{ width: `${pct}%` }} /></div>
-          <span className="hside__xp-num">{xpInto.toLocaleString()} / {xpToNext.toLocaleString()} XP</span>
+          <span className="hside__xp-num">{xpInto.toLocaleString("en-US")} / {xpToNext.toLocaleString("en-US")} XP</span>
         </div>
         <p className="hside__chips">
-          <span className="hside__chip"><Coins size={13} aria-hidden="true" /><span className="pixel-font" data-testid="hero-panel-coins">{coins.toLocaleString()}</span><span className="sr-only"> coins</span></span>
+          <span className="hside__chip"><Coins size={13} aria-hidden="true" /><span className="pixel-font" data-testid="hero-panel-coins">{coins.toLocaleString("en-US")}</span><span className="sr-only"> coins</span></span>
           <span className="hside__chip" data-idle={streakDays === 0 || undefined}><Flame size={13} aria-hidden="true" /><span className="pixel-font">{streakDays}</span><span className="sr-only"> day streak</span></span>
         </p>
         <InsightMeter compact className="hside__insight" />

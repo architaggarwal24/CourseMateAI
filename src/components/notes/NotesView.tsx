@@ -258,7 +258,7 @@ export default function NotesView({ documentId, restoreSessionId }: { documentId
           /* ── NOTES ── */
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
             <div className="ws-bar">
-              <span>{wordCount.toLocaleString()} words</span>
+              <span>{wordCount.toLocaleString("en-US")} words</span>
               <span>~{readingTime} min read</span>
               <span>{sections} {sections === 1 ? "section" : "sections"}</span>
               <span className="flex-1" />

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PixelBuffer } from "./buffer";
 import { hex, ramp, unpack } from "./color";
-import { BOSSES, BOSS_ANIMS, bossById } from "./bosses";
+import { BOSSES, BOSS_ANIMS, bossById, bossName } from "./bosses";
 import { HEROES, heroAnims, heroById, geared } from "./heroes";
 import { bossFrame, heroFrame } from "./sprites";
 import { STAGES, stageBackdrop, STAGE_W, STAGE_H } from "./stages";
@@ -72,5 +72,12 @@ describe("bestiary", () => {
 describe("bossById own keys (security run 7)", () => {
   it.each(["constructor", "__proto__", "toString"])("?hunt=%s falls back to the default creature", (id) => {
     expect(bossById(id)).toBe(BOSSES.hydra);
+  });
+});
+
+describe("bossName own keys (security run 10)", () => {
+  it("names a creature, and nothing for anything else", () => {
+    expect(bossName("kraken")).toBe("Kraken");
+    for (const id of ["constructor", "__proto__", "toString", "", null, undefined]) expect(bossName(id)).toBeUndefined();
   });
 });

@@ -116,7 +116,7 @@ function Detail({ it, name, coins, commons, rares }: { it: ForgeItem; name: stri
             {costs.map((c) => (
               <li key={c.key} data-met={c.have >= c.need || undefined}>
                 {c.icon}<span className="flex-1">{c.label}</span>
-                <span className="pixel-font">{c.key === "xp" ? `${c.have}/${c.need}` : `${c.have.toLocaleString()}/${c.need}`}</span>
+                <span className="pixel-font">{c.key === "xp" ? `${c.have}/${c.need}` : `${c.have.toLocaleString("en-US")}/${c.need}`}</span>
                 {c.have >= c.need && <Check size={13} aria-label="enough" />}
               </li>
             ))}
@@ -168,7 +168,7 @@ export default function ForgeTab() {
     <div className="hero-split hero-split--fixed forge" data-testid="forge">
       <aside className="hero-split__side" aria-label="Forge">
         <div className="forge-wallet" aria-label="Your materials">
-          <span className="forge-mat"><Coins size={14} aria-hidden="true" /><strong className="pixel-font">{coins.toLocaleString()}</strong> coins</span>
+          <span className="forge-mat"><Coins size={14} aria-hidden="true" /><strong className="pixel-font">{coins.toLocaleString("en-US")}</strong> coins</span>
           <span className="forge-mat"><Sparkles size={14} aria-hidden="true" /><strong className="pixel-font">{commons}</strong> common</span>
           <span className="forge-mat"><Gem size={14} aria-hidden="true" /><strong className="pixel-font">{rares}</strong> rare</span>
         </div>

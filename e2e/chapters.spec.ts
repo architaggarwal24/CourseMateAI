@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockApi } from "./fixtures/api";
+import { settle } from "./helpers";
 
 // Chapter pages (SEO stage 4): a draft can be opened to check it, but stays out of search until a person reviews it.
 test("a draft chapter page: summary, flashcards and a quiz that marks answers; noindex and no flashcard markup yet", async ({ page, request }) => {
@@ -12,6 +13,7 @@ test("a draft chapter page: summary, flashcards and a quiz that marks answers; n
   const q1 = page.getByRole("group", { name: "Question 1 options" });
   await q1.getByRole("button", { name: "A gas being given off when two solutions mix" }).click();
   await expect(page.getByText(/^Right\./)).toBeVisible();
+  await settle(page);   // axe reads colours mid-fade otherwise (slower or faster machines)
   const axe = await new AxeBuilder({ page }).include("main").analyze();
   expect(axe.violations).toEqual([]);
 

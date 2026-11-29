@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockApi } from "./fixtures/api";
+import { settle } from "./helpers";
 
 // The free tools (SEO stage 3): public pages that work right there, no account.
 test("the flashcard maker: paste notes, get cards that flip, then the invitation to sign up", async ({ page }) => {
@@ -15,6 +16,7 @@ test("the flashcard maker: paste notes, get cards that flip, then the invitation
   await expect(card).toContainText("absorbs light");
   await expect(page.getByText("4 free runs left today")).toBeVisible();
   await expect(page.getByRole("link", { name: "Start studying free" }).first()).toHaveAttribute("href", "/login?mode=register");
+  await settle(page);   // axe reads colours mid-fade otherwise (slower or faster machines)
   const axe = await new AxeBuilder({ page }).include("[data-testid='free-tool']").analyze();
   expect(axe.violations).toEqual([]);
   expect(unanswered).toEqual([]);

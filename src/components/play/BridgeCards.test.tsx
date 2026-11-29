@@ -56,6 +56,11 @@ describe("the bridges between the worlds (two worlds, Stage 5)", () => {
     expect(await screen.findByRole("region", { name: "Invasion! The Kraken comes" })).toBeTruthy();
     expect(screen.getByText(/ATP, Mitochondria, Nucleus/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Face the invasion/ }).getAttribute("href")).toBe("/arena?invasion=1&doc=course-1");
+    // the button leaves the mark that lets the arena start at once (security run 7; a bare link asks first)
+    sessionStorage.clear();
+    fireEvent.click(screen.getByRole("link", { name: /Face the invasion/ }));
+    expect(Number(sessionStorage.getItem("cmai_invasion_intent"))).toBeGreaterThan(0);
+    sessionStorage.clear();
     cleanup();
     serve(invasion({ ready: false, concepts: ["ATP"] }));
     render(<InvasionCard />);

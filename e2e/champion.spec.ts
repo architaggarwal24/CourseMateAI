@@ -162,6 +162,7 @@ test("your hero: pick it, build its look, and see its styles, loadout and skills
   await editor.getByRole("tab", { name: "Hair" }).click();
   await editor.getByRole("button", { name: "Ponytail" }).click();
   await editor.getByRole("button", { name: "Hair colour: Pink" }).click();
+  await settle(page);   // axe reads colours mid-fade otherwise (slower or faster machines)
   const results = await new AxeBuilder({ page }).include(".look-editor").analyze();
   expect(results.violations).toEqual([]);
   const look = page.waitForRequest((r) => r.url().endsWith("/hero/look") && r.method() === "PUT");
@@ -174,6 +175,7 @@ test("your hero: pick it, build its look, and see its styles, loadout and skills
   const tree = page.waitForRequest((r) => r.url().endsWith("/hero/tree") && r.method() === "PUT");
   await builder.getByRole("button", { name: "Save skills" }).click();
   expect((await tree).postDataJSON()).toEqual({ tree: { o1: 1 } });
+  await settle(page);   // axe reads colours mid-fade otherwise (slower or faster machines)
   const axe = await new AxeBuilder({ page }).include("[data-testid='hero-builder']").analyze();
   expect(axe.violations).toEqual([]);
   await settle(page);
@@ -206,6 +208,7 @@ test("the forge: gear XP, materials and an upgrade", async ({ page }) => {
   await forge.getByRole("button", { name: "Forge to II" }).click();
   expect((await up).postDataJSON()).toEqual({ item: "hat_headband_red" });
   await expect(forge.getByText("Tier II")).toBeVisible();
+  await settle(page);   // axe reads colours mid-fade otherwise (slower or faster machines)
   const axe = await new AxeBuilder({ page }).include("[data-testid='forge']").analyze();
   expect(axe.violations).toEqual([]);
   expect(unanswered).toEqual([]);

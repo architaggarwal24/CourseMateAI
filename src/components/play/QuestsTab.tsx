@@ -9,7 +9,7 @@ import ActiveBuffsSidebar from "@/components/play/ActiveBuffsSidebar";
 import { useHUDStore } from "@/hooks/useHUD";
 import { useHeroStore } from "@/hooks/useHero";
 import { heroById } from "@/lib/pixel/heroes";
-import { BOSSES } from "@/lib/pixel/bosses";
+import { bossName } from "@/lib/pixel/bosses";
 import { claimScroll, dailyScroll, fetchBoard, type Board, type Scroll } from "@/lib/quests/board";
 import { ROUTES } from "@/lib/routes";
 import QuestScroll from "./QuestScroll";
@@ -57,7 +57,7 @@ export default function QuestsTab() {
     setBusy(s.id);
     try {
       const r = await claimScroll(s.id);
-      const page = r.lost_page ? BOSSES[r.lost_page]?.name ?? r.lost_page : null;
+      const page = r.lost_page ? bossName(r.lost_page) ?? r.lost_page : null;
       toast.success(
         <span>
           Seal broken: +{r.reward.xp} XP, +{r.reward.coins} coins.
@@ -94,7 +94,7 @@ export default function QuestsTab() {
               {(board?.weekly ?? []).map((s) => <QuestScroll key={s.id} scroll={s} onClaim={claim} busy={busy === s.id} />)}
             </Section>
             <Section id="hunts" title="Hunts" note="Hunt a creature from the Bestiary. Each hunt finds one of its lost pages." empty="No hunts posted. Open a new Bestiary tier to find more prey.">
-              {(board?.hunts ?? []).map((s) => <QuestScroll key={s.id} scroll={s} onClaim={claim} busy={busy === s.id} creature={s.lost_page ? BOSSES[s.lost_page]?.name : undefined} />)}
+              {(board?.hunts ?? []).map((s) => <QuestScroll key={s.id} scroll={s} onClaim={claim} busy={busy === s.id} creature={bossName(s.lost_page)} />)}
             </Section>
             {story && champ && (
               <Section id="story" title={`${champ.name}'s story`} note={`Chapter ${Math.min(story.chapters_done + 1, story.chapters)} of ${story.chapters}. Each champion's story moves on while you fight as them.`}

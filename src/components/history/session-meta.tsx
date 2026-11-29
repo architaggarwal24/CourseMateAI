@@ -9,7 +9,8 @@ export const MODE_META: Record<string, { icon: (size: number) => ReactNode; labe
   flashcards: { icon: (s) => <Layers size={s} aria-hidden="true" />,        label: "Flashcards" },
 };
 
-export const modeMeta = (type: string) => MODE_META[type] ?? MODE_META.chat;
+/** Own keys only, so a stored type such as "constructor" falls back to Chat instead of breaking the list. */
+export const modeMeta = (type: string) => (Object.hasOwn(MODE_META, type) ? MODE_META[type] : MODE_META.chat);
 
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();

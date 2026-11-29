@@ -59,14 +59,35 @@ describe("Stage 10: named colours and no constant inline styles", () => {
   });
 });
 
-// Security run 9: both drag-and-drop overlays are full-screen layers at the top of the stack. They must never take the
-// pointer, or every click would be swallowed while a file is dragged over the page.
+// Security run 9, tightened in run 10: both drag-and-drop overlays are full-screen layers at the top of the stack. They
+// must never take the pointer, or every click would be swallowed while a file is dragged over the page. Every rule in
+// any stylesheet that names them may set pointer-events only to none, the root rules must set it, and the two
+// components put no inline style on them.
 describe("drop overlays never take the pointer", () => {
-  it.each([["components/pdf/file-uploader.css", "drop-anywhere"], ["components/shell/drop-overlay.css", "drop-overlay"]])("%s", (file, cls) => {
-    const css = readFileSync(join(SRC, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].includes(`.${cls}`));
-    const root = rules.find((m) => new RegExp(`(^|,)\\s*\\.${cls}\\s*$`).test(m[1].trim()));
-    expect(root?.[2], `.${cls} rule`).toMatch(/pointer-events:\s*none/);
-    for (const m of rules) expect(m[2], m[1].trim()).not.toMatch(/pointer-events:\s*(auto|all|visible)/);
+  const sheets = files(SRC, /\.css$/).map((p) => ({ file: slash(p), css: readFileSync(p, "utf8").replace(/\/\*[\s\S]*?\*\//g, "") }));
+  it.each(["drop-anywhere", "drop-overlay"])(".%s", (cls) => {
+    let root = false;
+    for (const { file, css } of sheets) {
+      for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (!new RegExp(`\\.${cls}(?![\\w-])|\\.${cls}__`).test(m[1])) continue;
+        for (const v of m[2].matchAll(/pointer-events:\s*([^;]+)/g)) expect(v[1].trim(), `${file}: ${m[1].trim()}`).toBe("none");
+        if (m[1].split(",").some((sel) => sel.trim() === `.${cls}`) && /pointer-events:\s*none/.test(m[2])) root = true;
+      }
+    }
+    expect(root, `.${cls} sets pointer-events: none`).toBe(true);
+  });
+  it.each(["components/pdf/FileUploader.tsx", "components/shell/DropOverlay.tsx"])("%s: no inline style on the overlay", (file) => {
+    const text = readFileSync(join(SRC, file), "utf8");
+    for (const m of text.matchAll(/className="(drop-anywhere|drop-overlay)[^"]*"[^>]*>/g)) expect(m[0]).not.toMatch(/style=/);
+  });
+});
+
+// Security run 8, pinned in run 10: a card's stretched link covers the card, so it must be the title link only. The
+// only ::after overlay on a card's link is a heading's direct child.
+describe("stretched card links", () => {
+  it("only the title link of a feature or tool card stretches", () => {
+    const css = readFileSync(join(SRC, "components/landing/landing.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const overlays = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /feature-hub__card[^{]*a::after/.test(m[1]));
+    expect(overlays.map((m) => m[1].trim())).toEqual([".feature-hub__card :is(h2, h3) > a::after"]);
   });
 });

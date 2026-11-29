@@ -40,6 +40,7 @@ test("desktop: one rail, and every tool in the tool bar (names on wide screens, 
   await tools.getByRole("link", { name: "Notes" }).focus();
   await page.screenshot({ path: `previews/stage-4-shell-1024-${info.project.name}.png` });
 
+  await settle(page);   // axe reads colours mid-fade otherwise (slower or faster machines)
   const axe = await new AxeBuilder({ page }).include("header[aria-label='Active document']").include("aside.side").analyze();
   expect(axe.violations).toEqual([]);
 });
@@ -58,6 +59,7 @@ test("phone: the open tool is one button, and the tools come up in a sheet", asy
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("link", { name: "Chat" })).toHaveAttribute("aria-current", "page");
   await page.screenshot({ path: `previews/stage-4-sheet-${info.project.name}.png` });
+  await settle(page);   // axe reads colours mid-fade otherwise (slower or faster machines)
   const axe = await new AxeBuilder({ page }).include("[role='dialog']").analyze();
   expect(axe.violations).toEqual([]);
   await sheet.getByRole("link", { name: "Quiz" }).click();

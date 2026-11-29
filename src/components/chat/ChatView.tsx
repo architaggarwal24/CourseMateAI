@@ -403,13 +403,14 @@ export default function ChatView({ documentId, restoreSessionId }: { documentId?
         {/* Messages */}
         <div className="relative flex-1 min-h-0">
           <div ref={scroll.ref} onScroll={scroll.onScroll} data-testid="chat-scroll"
-               className="h-full overflow-y-auto chat-scroll px-6 py-6">
+               className="h-full overflow-y-auto chat-scroll px-4 py-4 sm:px-6 sm:py-6">
             <div className="mx-auto w-full max-w-[72ch] space-y-6" role="log" aria-live="polite" aria-busy={loading || undefined} aria-label="Conversation">
               {messages.length === 0 && (
-                <div className="py-10 text-center">
-                  <DeskObject kind="chat" className="mx-auto mb-5" />
-                  <h3 className="block text-2xl font-bold tracking-tight text-fg mb-2">{uploadedFile ? `Ask about ${uploadedFile}` : "Your tutor reads your PDFs"}</h3>
-                  <p className="text-fg-muted mb-8">
+                // phones (Stage 11): a smaller header, so the suggested questions sit above the composer
+                <div className="py-2 sm:py-10 text-center">
+                  <DeskObject kind="chat" className="mx-auto mb-3 h-12 w-12 sm:mb-5 sm:h-[72px] sm:w-[72px]" />
+                  <h3 className="block text-xl sm:text-2xl font-bold tracking-tight text-fg mb-2">{uploadedFile ? `Ask about ${uploadedFile}` : "Your tutor reads your PDFs"}</h3>
+                  <p className="text-fg-muted mb-5 sm:mb-8">
                     {uploadedFile ? `${modeInfo.intro} Studying ${uploadedFile}.` : "Add a PDF to this course, then ask anything: answers come from your own material."}
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left" key={mode}>

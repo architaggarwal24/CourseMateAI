@@ -14,8 +14,14 @@ test("Stage 4: the Hero world has its pixel cursor and its scene; Options switch
     await expect(scene).toBeAttached();
     await expect(scene).toHaveAttribute("data-weather", /clear|cloudy|rain/);
   }
-  await page.keyboard.press("Escape");
-  await page.getByRole("dialog", { name: "Paused" }).getByRole("button", { name: "Options" }).click();
+  // Esc opens the pause menu once the page has hydrated; a press that lands before then does nothing, so try again
+  // until the menu is up (Stage 11: it timed out on a slower Windows machine)
+  const paused = page.getByRole("dialog", { name: "Paused" });
+  await expect(async () => {
+    if (!(await paused.isVisible())) await page.keyboard.press("Escape");
+    await expect(paused).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await paused.getByRole("button", { name: "Options" }).click();
   const options = page.getByRole("dialog", { name: "Options" });
   await options.getByRole("button", { name: "CRT scanlines" }).click();
   await expect(options.getByRole("button", { name: "CRT scanlines" })).toHaveAttribute("aria-pressed", "true");
@@ -57,8 +63,12 @@ test("Stage 6: Study's focus mode clears the frame and runs the clock; Study's a
   await bar.getByRole("button", { name: /Leave focus/ }).click();
   await expect(bar).toBeHidden();
   await page.goto("/account/settings");
-  await page.getByRole("radiogroup", { name: "Accent colour" }).getByRole("radio", { name: "Teal" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-accent", "teal");
+  // the settings page is server-rendered first: a click that lands before React takes over does nothing, so try again
+  // until it takes (Stage 11; it failed now and then under load)
+  await expect(async () => {
+    await page.getByRole("radiogroup", { name: "Accent colour" }).getByRole("radio", { name: "Teal" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-accent", "teal", { timeout: 1000 });
+  }).toPass();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-accent", "teal");
   expect(unanswered).toEqual([]);

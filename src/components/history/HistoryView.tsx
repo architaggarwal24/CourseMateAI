@@ -70,10 +70,11 @@ export default function HistoryView({ onNavigate }: HistoryViewProps) {
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
-      <div className="shrink-0 px-6 pt-5 pb-3">
-        <div className="mx-auto w-full max-w-[72ch] space-y-3">
+      {/* the account pages' frame (Stage 11): the same left edge, title and lead as Profile, Settings and Trash */}
+      <div className="shrink-0 px-4 pt-4 pb-3 sm:px-6 sm:pt-6">
+        <div className="mx-auto w-full max-w-[61rem] space-y-3">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-lg font-semibold text-fg">Session history</h2>
+            <h1 className="acct-title">Session history</h1>
             <span className="text-xs text-fg-muted">{visible.length} {visible.length === 1 ? "session" : "sessions"}</span>
           </div>
           <Input
@@ -89,8 +90,8 @@ export default function HistoryView({ onNavigate }: HistoryViewProps) {
         </div>
       </div>
 
-      <div className="shrink-0 px-6">
-        <div className="mx-auto w-full max-w-[72ch]">
+      <div className="shrink-0 px-4 sm:px-6">
+        <div className="mx-auto w-full max-w-[61rem]">
           <Tabs
             label="History filter"
             value={tab}
@@ -103,8 +104,8 @@ export default function HistoryView({ onNavigate }: HistoryViewProps) {
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4">
-        <div className="mx-auto w-full max-w-[72ch]">
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6">
+        <div className="mx-auto w-full max-w-[61rem]">
           {filtered.length === 0 ? (
             <EmptyState
               icon={<Clock size={32} />}
@@ -153,7 +154,7 @@ export default function HistoryView({ onNavigate }: HistoryViewProps) {
 
       {visible.length > 0 && (
         <div className="ws-bar !mb-0">
-          <div className="mx-auto flex w-full max-w-[72ch] items-center justify-between">
+          <div className="mx-auto flex w-full max-w-[61rem] items-center justify-between">
             <span className="text-xs text-fg-muted">{filtered.length} of {visible.length} sessions</span>
             <Button size="sm" variant="ghost" onClick={reload}><RotateCcw size={12} aria-hidden="true" />Refresh</Button>
           </div>

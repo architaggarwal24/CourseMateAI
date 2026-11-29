@@ -53,7 +53,7 @@ export default function HeroHeader() {
       <div className="hero-header__xp">
         <div className="hero-header__xp-label">
           <span>XP</span>
-          <span data-testid="hero-xp">{xpInto.toLocaleString()} / {xpToNext.toLocaleString()}</span>
+          <span data-testid="hero-xp">{xpInto.toLocaleString("en-US")} / {xpToNext.toLocaleString("en-US")}</span>
         </div>
         <div className="hero-header__bar" role="progressbar" aria-label="XP to next level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
           <span style={{ width: `${pct}%` }} />
@@ -63,7 +63,7 @@ export default function HeroHeader() {
       <div className="hero-header__stat hero-header__coins" role="status" aria-label={`${coins} coins`}>
         <motion.span key={coins} className="pixel-font inline-block" data-testid="hero-coins"
           initial={{ scale: 1.35, y: -2 }} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 500, damping: 14 }}>
-          {coins.toLocaleString()}
+          {coins.toLocaleString("en-US")}
         </motion.span>
         <Coins size={16} aria-hidden="true" />
       </div>
