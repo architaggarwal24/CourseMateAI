@@ -72,6 +72,19 @@ describe("the command menu", () => {
     auth.user = { user_id: 1, is_admin: false };
   });
 
+  // Audit run 15: two focus traps would fight, so the shortcut leaves another open dialog alone
+  it("Ctrl+K does not open over another dialog, and does once it is gone", () => {
+    const other = document.createElement("div");
+    other.setAttribute("role", "dialog"); other.setAttribute("aria-modal", "true");
+    document.body.appendChild(other);
+    render(<CommandPalette />);
+    open();
+    expect(screen.queryByPlaceholderText(/Where to/)).toBeNull();
+    other.remove();
+    open();
+    expect(screen.getByPlaceholderText(/Where to/)).toBeTruthy();
+  });
+
   it("switches between light and dark from anywhere", () => {
     document.documentElement.dataset.mode = "dark";
     render(<CommandPalette />);

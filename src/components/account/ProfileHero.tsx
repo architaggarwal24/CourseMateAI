@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { Coins, Flame, Sparkles, Trophy } from "@/components/ui/icons";
+import { Coins, Flame, Trophy, Star } from "@/components/ui/icons";
 import Meter from "@/components/ui/Meter";
 import ChampionAvatar from "@/components/champion/ChampionAvatar";
 import { AnimatedNumber } from "@/components/fx";
@@ -26,7 +26,7 @@ export default function ProfileHero({ name, handle }: { name: string; handle?: s
   }, []);
 
   const stats = [
-    { label: "Level", value: level, icon: <Sparkles size={16} />, tone: "accent" },
+    { label: "Level", value: level, icon: <Star size={16} />, tone: "accent" },
     { label: "Total XP", value: xp, icon: <Trophy size={16} />, tone: "reward" },
     { label: "Coins", value: coins, icon: <Coins size={16} />, tone: "reward" },
     { label: "Day streak", value: streak, icon: <Flame size={16} />, tone: "warning" },

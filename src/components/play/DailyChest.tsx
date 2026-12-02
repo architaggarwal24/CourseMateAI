@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Coins, Flame, Sparkles } from "@/components/ui/icons";
+import { Coins, Flame, Shirt } from "@/components/ui/icons";
 import ItemArt from "@/components/champion/ItemArt";
 import PixelConfetti from "@/components/fx/PixelConfetti";
 import { Badge, Button, toast } from "@/components/ui";
@@ -87,7 +87,7 @@ export default function DailyChest() {
             <ul className="chest__loot">
               <li><Badge tone="reward"><Coins size={12} aria-hidden="true" />+{reward.coins} coins</Badge></li>
               {reward.items.map((i) => (
-                <li key={i.id}><ItemArt itemId={i.id} size={28} /><span>{i.name}</span>{i.kind === "skin" && <Badge tone="epic"><Sparkles size={12} aria-hidden="true" />New skin</Badge>}</li>
+                <li key={i.id}><ItemArt itemId={i.id} size={28} /><span>{i.name}</span>{i.kind === "skin" && <Badge tone="epic"><Shirt size={12} aria-hidden="true" />New skin</Badge>}</li>
               ))}
             </ul>
           </div>

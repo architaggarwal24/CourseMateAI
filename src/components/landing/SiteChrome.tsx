@@ -2,8 +2,6 @@
 import Link from "next/link";
 import Logo from "@/components/brand/Logo";
 import ButtonLink from "@/components/ui/ButtonLink";
-import { FEATURE_PAGES, featurePath } from "@/lib/landing/features";
-import { TOOL_PAGES, toolPath } from "@/lib/landing/tools";
 import { ROUTES } from "@/lib/routes";
 
 /**
@@ -41,35 +39,31 @@ export function SiteHeader({ links }: { links: { href: string; label: string }[]
   );
 }
 
-/** Links shown in the header away from the landing page. */
-// The same order as on the landing page, so the header reads the same everywhere.
+/** Links shown in the header away from the landing page, in the landing page's own order. */
 export const SITE_LINKS = [
   { href: "/#how", label: "How it works" },
-  { href: "/#play", label: "The game" },
+  { href: "/#game", label: "The game" },
   { href: "/features", label: "Features" },
   { href: "/tools", label: "Free tools" },
   { href: "/#plans", label: "Plans" },
-  { href: "/#faq", label: "FAQ" },
 ];
 
+/**
+ * The footer: the wordmark set edge to edge, then one line of small links. No link columns: the feature and tool
+ * pages are listed on their hubs, which the line links to.
+ */
 export function SiteFooter() {
   return (
     <footer className="landing-foot">
-      <Logo size={22} />
-      <ul className="landing-foot__links" aria-label="Features">
-        <li><Link href="/features">All features</Link></li>
-        {FEATURE_PAGES.map((f) => <li key={f.slug}><Link href={featurePath(f.slug)}>{f.h1Short}</Link></li>)}
-      </ul>
-      <ul className="landing-foot__links" aria-label="Free tools">
+      <p className="landing-foot__mark" aria-hidden="true">CourseMateAI</p>
+      <ul className="landing-foot__line" aria-label="Site">
+        <li><Link href="/features">Features</Link></li>
         <li><Link href="/tools">Free tools</Link></li>
-        {TOOL_PAGES.map((t) => <li key={t.slug}><Link href={toolPath(t.slug)}>{t.name}</Link></li>)}
-      </ul>
-      <ul className="landing-foot__links" aria-label="Legal">
         <li><Link href="/legal/terms">Terms</Link></li>
         <li><Link href="/legal/privacy">Privacy</Link></li>
         <li><Link href="/legal/refunds">Refunds</Link></li>
+        <li>© {new Date().getFullYear()} CourseMateAI</li>
       </ul>
-      <p>© {new Date().getFullYear()} CourseMateAI</p>
     </footer>
   );
 }

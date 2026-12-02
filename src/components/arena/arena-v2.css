@@ -205,8 +205,8 @@
 .arena-loot { display: grid; gap: var(--space-2); width: 100%; text-align: left; padding: var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--color-border-strong); background: var(--surface-tint); }
 .arena-loot__title { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--color-highlight-text); }
 .arena-loot__list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.arena-loot__item { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); border-left: 2px solid var(--color-highlight-text); background: color-mix(in srgb, var(--color-surface-sunken) 50%, transparent); }
-.arena-loot__concept { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-highlight-text); }
+.arena-loot__item { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--color-surface-sunken) 50%, transparent); }
+.arena-loot__concept { font-size: 0.7rem; font-weight: 700; color: var(--color-highlight-text); }
 .arena-loot__q { font-size: 0.85rem; color: var(--color-text); }
 .arena-loot__a { font-size: 0.8rem; color: var(--color-success-text); }
 

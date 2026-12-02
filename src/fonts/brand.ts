@@ -1,8 +1,8 @@
 import localFont from "next/font/local";
 
-// The Ink fonts, self-hosted (SIL OFL; see LICENSE-Onest.txt, LICENSE-Fraunces.txt, LICENSE-BricolageGrotesque.txt)
-// so the build never needs the network. They define --font-onest / --font-fraunces / --font-wordmark on <html>
-// (see styles/tokens.css).
+// The Ink fonts, self-hosted (SIL OFL; see LICENSE-Onest.txt, LICENSE-BricolageGrotesque.txt) so the build never needs
+// the network. They define --font-onest / --font-wordmark on <html> (see styles/tokens.css). One family, Onest, sets
+// both text and headings (the product-page pass: one type family across the page); the logo keeps its wordmark.
 
 /** The interface and reading face. */
 export const onest = localFont({
@@ -13,19 +13,9 @@ export const onest = localFont({
   variable: "--font-onest",
 });
 
-/** Headings and big numbers (redesign Stage 1): an editorial serif with optical sizes (Latin, opsz + wght axes). */
-export const fraunces = localFont({
-  src: "./Fraunces-latin-opsz-variable.woff2",
-  weight: "100 900",
-  style: "normal",
-  display: "swap",
-  variable: "--font-fraunces",
-  fallback: ["Georgia", "Times New Roman", "serif"],
-});
-
 /**
  * The logo's wordmark keeps its own face: Bricolage Grotesque, cut down to the 11 letters of "CourseMateAI" (4 KB),
- * so the logo stays as it was while headings move to Fraunces.
+ * so the logo stays as it was.
  */
 export const wordmark = localFont({
   src: "./BricolageGrotesque-wordmark.woff2",

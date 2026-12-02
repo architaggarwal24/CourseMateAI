@@ -228,7 +228,7 @@
      "name": "Astral Conqueror",
      "description": "Starlit indigo with pale-gold plate and a glowing cyan trim. +30% XP, +20% coins.",
      "price": 8000,
-     "sprite": "✨",
+     "sprite": "⭐",
      "level_required": 28,
      "bonus": {
       "xp_pct": 0.3,
@@ -575,7 +575,7 @@
      "name": "Excalibur Steel",
      "description": "Re-forges your champion's weapon in white steel and gold. Glows violet (epic). +15% combo XP.",
      "price": 2500,
-     "sprite": "✨",
+     "sprite": "⚔️",
      "level_required": 18,
      "bonus": {
       "combo_xp_pct": 0.15

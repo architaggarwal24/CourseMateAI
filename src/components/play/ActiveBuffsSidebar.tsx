@@ -1,6 +1,6 @@
 "use client";
 
-import { Coins, FlaskConical, Hourglass, ShieldPlus, Sparkles, type IconType } from "@/components/ui/icons";
+import { Coins, FlaskConical, Hourglass, ShieldPlus, type IconType, Star } from "@/components/ui/icons";
 import { useEffect, useState } from "react";
 import { useHUDStore } from "@/hooks/useHUD";
 
@@ -8,7 +8,7 @@ import { useHUDStore } from "@/hooks/useHUD";
 // are shown exclusively in the arena HTML page and the shop/inventory pages.
 const TIMED_BUFF_LABELS: Record<string, { Icon: IconType; text: string; color: string }> = {
   xp_boost_1h:        { Icon: FlaskConical, text: "Sage's Elixir: +50% XP",    color: "text-ink-purple" },
-  xp_boost_2h:        { Icon: Sparkles,     text: "Grand Elixir: +100% XP",    color: "text-ink-purple" },
+  xp_boost_2h:        { Icon: Star,     text: "Grand Elixir: +100% XP",    color: "text-ink-purple" },
   coin_boost_1h:      { Icon: Coins,        text: "Midas Tonic: +50% coins",   color: "text-ink-gold"   },
   streak_freeze:      { Icon: ShieldPlus,   text: "Streak Shield on",          color: "text-ink-blue"   },
   reset_daily_quests: { Icon: Hourglass,    text: "Quests reset",              color: "text-fg-muted"    },

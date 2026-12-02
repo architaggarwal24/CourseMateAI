@@ -4,7 +4,7 @@ import DeskObject from "@/components/study/DeskObject";
 import { rewardText } from "@/lib/game/reward-text";
 import { announceAchievements } from "@/lib/fx/celebrate";
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
-import { ArrowDown, ArrowUp, Check, Copy, FileText, HelpCircle, History, Lightbulb, ListChecks, MessageSquare, Paperclip, Plus, Sparkles, Trash2 } from "@/components/ui/icons";
+import { ArrowDown, ArrowUp, Check, Copy, FileText, HelpCircle, History, Lightbulb, ListChecks, MessageSquare, Paperclip, Plus, Trash2, Feather, GraduationCap } from "@/components/ui/icons";
 import { motion } from "motion/react";
 import { POP, REVEAL, SPRING } from "@/components/fx/motion";
 import { useEnter } from "@/components/fx/useEnter";
@@ -101,7 +101,7 @@ const MODES: { id: TutorMode; label: string; hint: string; Icon: typeof Lightbul
   { id: "quiz", label: "Quiz me", hint: "One question at a time, then feedback", Icon: ListChecks,
     placeholder: "Type your answer, or say \"quiz me\"…", intro: "Your tutor asks one question at a time from your material and tells you how you did.",
     prompts: ["Quiz me", "Quiz me on the key definitions", "Ask me exam-style questions", "Give me a hard one"] },
-  { id: "simplify", label: "Simplify", hint: "Plain words and everyday analogies", Icon: Sparkles,
+  { id: "simplify", label: "Simplify", hint: "Plain words and everyday analogies", Icon: Feather,
     placeholder: "What should be explained more simply?", intro: "Plain words, short sentences and an everyday analogy, then the one-line exam version.",
     prompts: ["Explain the main topic like I'm 12", "What's the big picture here?", "Give me an everyday analogy for this", "Which words do I need to know?"] },
 ];
@@ -381,7 +381,7 @@ export default function ChatView({ documentId, restoreSessionId }: { documentId?
             <h2>Chat</h2>
             <p>
               {messages.length > 0
-                ? `${Math.floor(messages.length / 2)} exchanges · memory active`
+                ? `${Math.floor(messages.length / 2)} exchanges, memory active`
                 : uploadedFile ? `Ask anything about ${uploadedFile}` : "Ask questions about your document"}
             </p>
           </div>
@@ -448,7 +448,7 @@ export default function ChatView({ documentId, restoreSessionId }: { documentId?
                 if (waitingForFirstToken && idx === messages.length - 1) {
                   return (
                     <div key={idx} className="chat-ai" aria-busy="true">
-                      <span className="chat-ai__avatar" aria-hidden="true"><Sparkles size={15} /></span>
+                      <span className="chat-ai__avatar" aria-hidden="true"><GraduationCap size={15} /></span>
                       <div role="status" aria-label="Waiting for the answer" className="chat-typing w-fit">
                         <span className="loading-dot" /><span className="loading-dot" /><span className="loading-dot" />
                       </div>
@@ -462,7 +462,7 @@ export default function ChatView({ documentId, restoreSessionId }: { documentId?
                 return (
                   <motion.article key={idx} aria-label="Assistant" aria-busy={isStreaming || undefined} className="chat-ai"
                     {...enter(REVEAL)}>
-                    <span className="chat-ai__avatar" aria-hidden="true"><Sparkles size={15} /></span>
+                    <span className="chat-ai__avatar" aria-hidden="true"><GraduationCap size={15} /></span>
                     <div className="chat-ai__body">
                       {msg.outside && !isStreaming && <p className="chat-ai__outside">Not in your PDFs: a general explanation</p>}
                       <ChatMarkdown citations={isStreaming ? 0 : msg.citations?.length ?? 0}
@@ -559,7 +559,7 @@ export default function ChatView({ documentId, restoreSessionId }: { documentId?
               {!loading && <ArrowUp size={18} strokeWidth={2.5} />}
             </Button>
           </form>
-          <p className="mx-auto mt-2 w-full max-w-[72ch] text-center text-xs text-fg-muted"><kbd className="kbd">Enter</kbd> to send · <kbd className="kbd">Shift</kbd>+<kbd className="kbd">Enter</kbd> new line</p>
+          <p className="mx-auto mt-2 w-full max-w-[72ch] text-center text-xs text-fg-muted"><kbd className="kbd">Enter</kbd> to send, <kbd className="kbd">Shift</kbd>+<kbd className="kbd">Enter</kbd> new line</p>
         </div>
       </div>
 

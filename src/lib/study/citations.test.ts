@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { citationNumber, citedFirst, linkCitations } from "./citations";
 import { passageItems } from "./pdf";
 
-const cite = (n: number) => ({ n, doc_id: "d1", doc_name: "bio.pdf", page: n, label: `bio.pdf · p.${n}`, snippet: "", text: "" });
+const cite = (n: number) => ({ n, doc_id: "d1", doc_name: "bio.pdf", page: n, label: `bio.pdf, p.${n}`, snippet: "", text: "" });
 
 describe("citation markers", () => {
   it("links the answer's [n] markers it has passages for, never code or a real link", () => {

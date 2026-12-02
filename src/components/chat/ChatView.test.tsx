@@ -16,7 +16,7 @@ vi.mock("@/components/ui/Toast", async (orig) => ({
 
 import ChatView from "@/components/chat/ChatView";
 
-const FINAL = { mode: "chat", sources: ["bio.pdf · p.4", "bio.pdf · p.9"], blocked: false, needs_clarification: false, rewards: null };
+const FINAL = { mode: "chat", sources: ["bio.pdf, p.4", "bio.pdf, p.9"], blocked: false, needs_clarification: false, rewards: null };
 const sse = (b: ReturnType<typeof sseBody>) => new Response(b.stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
 
 /** Server stub: each call to /chat/stream gets the next prepared reply; /chat is the plain fallback. */
@@ -35,7 +35,7 @@ function server(opts: { streams?: Array<() => Response>; plain?: () => Response 
     }
     if (path.endsWith("/chat")) {
       log.bodies.push(await bodyOf(input, init));
-      return opts.plain ? opts.plain() : json(200, { mode: "chat", content: "Fallback answer.", sources: ["bio.pdf · p.1"], rewards: null });
+      return opts.plain ? opts.plain() : json(200, { mode: "chat", content: "Fallback answer.", sources: ["bio.pdf, p.1"], rewards: null });
     }
     throw new Error(`unexpected ${path}`);
   }));
@@ -75,7 +75,7 @@ describe("ChatView: streaming", () => {
     const answer = answers()[0];
     expect(answer.querySelector("strong")?.textContent).toBe("energy currency");
     expect(within(answer).getAllByRole("listitem").filter((li) => !li.closest("[aria-label=Sources]")).map((li) => li.textContent)).toEqual(["step one", "step two"]);
-    expect(within(screen.getByRole("list", { name: "Sources" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["bio.pdf · p.4", "bio.pdf · p.9"]);
+    expect(within(screen.getByRole("list", { name: "Sources" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["bio.pdf, p.4", "bio.pdf, p.9"]);
     expect(answer.getAttribute("aria-busy")).toBeNull();
     expect(log.paths).toEqual(["/api/v1/chat/stream"]);                                                // no second request
   });
@@ -215,7 +215,7 @@ describe("ChatView: leaving and failing", () => {
     ask("What is ATP?");
     await waitFor(() => expect(screen.getByText("Fallback answer.")).toBeTruthy());
     expect(log.paths).toEqual(["/api/v1/chat/stream", "/api/v1/chat"]);
-    expect(within(screen.getByRole("list", { name: "Sources" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["bio.pdf · p.1"]);
+    expect(within(screen.getByRole("list", { name: "Sources" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["bio.pdf, p.1"]);
   });
 
   it("drops the partial text when the stream dies midway and the full answer replaces it", async () => {

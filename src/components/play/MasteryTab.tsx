@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Crown, Lock, Sparkles, Swords, Zap } from "@/components/ui/icons";
+import { Check, Crown, Lock, Swords, Zap } from "@/components/ui/icons";
 import PixelSprite from "@/components/arena/pixel/PixelSprite";
 import { xpPct } from "@/components/arena/pixel/Roster";
 import { useMyHeroLook } from "@/components/champion/useChampionLook";
@@ -92,7 +92,7 @@ function ChampionDetail({ h, styleName }: { h: HeroDef; styleName?: string }) {
       ) : (
         <div className="mdetail__cols">
           <section aria-label="Challenges" className="mcol">
-            <p className="hero-label">Challenges · {done}/{challenges.length} done · 30% of mastery</p>
+            <p className="hero-label">Challenges: {done}/{challenges.length} done, 30% of mastery</p>
             <ul className="mchallenges" aria-label={`${h.name}'s mastery challenges`}>
               {challenges.map((c) => (
                 <li key={c.id} className="mchallenge" data-done={c.done || undefined}>
@@ -116,7 +116,7 @@ function ChampionDetail({ h, styleName }: { h: HeroDef; styleName?: string }) {
                 <span className="mroad__at pixel-font">100%</span>
                 <span className="mroad__what">
                   <strong><Swords size={13} aria-hidden="true" />{styleName ? `${styleName} style` : `${h.name}'s fighting style`}</strong>
-                  <strong><Sparkles size={13} aria-hidden="true" />{p.kit.ultimate.name}</strong><span>{p.kit.ultimate.text}</span>
+                  <strong><Zap size={13} aria-hidden="true" />{p.kit.ultimate.name}</strong><span>{p.kit.ultimate.text}</span>
                   <span className="mroad__note">Plus {h.name}&apos;s emotes and look</span>
                 </span>
               </li>
@@ -207,7 +207,7 @@ export default function MasteryTab() {
     ...(v ? [{
       id: HERO_FIGHTER_ID,
       label: <RosterLabel name="Your hero" sprite={<PixelSprite hero={heroFighter({ style: v.build.style ?? "apprentice", look: v.look })} portrait still className="mroster__sprite" />}
-        meta={`Lv ${v.level} · ${v.catalog.styles.filter((s) => s.owned).length}/${v.catalog.styles.length} styles`} pct={v.next_level_xp ? Math.round((100 * v.level_xp) / v.next_level_xp) : 100} />,
+        meta={`Lv ${v.level}, ${v.catalog.styles.filter((s) => s.owned).length}/${v.catalog.styles.length} styles`} pct={v.next_level_xp ? Math.round((100 * v.level_xp) / v.next_level_xp) : 100} />,
       content: <HeroDetail v={v} />,
     }] : []),
     ...HEROES.map((h) => {
@@ -216,7 +216,7 @@ export default function MasteryTab() {
       return {
         id: h.id,
         label: <RosterLabel name={h.name} sprite={<PixelSprite hero={h} portrait still className="mroster__sprite" />} locked={locked} mastered={p?.mastered}
-          meta={locked ? "Not joined yet" : p?.mastered ? "Mastered" : `${pctOf(p)}% · Lv ${p?.level ?? 1}`} pct={locked ? 0 : pctOf(p)} />,
+          meta={locked ? "Not joined yet" : p?.mastered ? "Mastered" : `${pctOf(p)}%, Lv ${p?.level ?? 1}`} pct={locked ? 0 : pctOf(p)} />,
         content: <ChampionDetail h={h} styleName={styleFor(h)} />,
       };
     }),

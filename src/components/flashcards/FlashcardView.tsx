@@ -7,7 +7,7 @@ import { announceAchievements } from "@/lib/fx/celebrate";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { SPRING } from "@/components/fx/motion";
-import { ChevronLeft, ChevronRight, RotateCcw, Shuffle, CheckCircle2, XCircle, Sparkles, Repeat } from "@/components/ui/icons";
+import { ChevronLeft, ChevronRight, RotateCcw, Shuffle, CheckCircle2, XCircle, Repeat } from "@/components/ui/icons";
 import HistoryPanel from "../history/HistoryPanel";
 import StudyToolbar from "../study/StudyToolbar";
 import Writing from "../study/Writing";
@@ -87,7 +87,7 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
     saveSessionData(
       historyId,
       "flashcards",
-      `${topic} · ${currentIndex + 1}/${cards.length}`,
+      `${topic}, ${currentIndex + 1}/${cards.length}`,
       { cards, results, currentIndex, topic } as SavedFlashcardSession,
       topic
     );
@@ -129,7 +129,7 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
       const data = await generateFlashcards(t, sessionId, n);
       if (!data?.cards?.length) throw new NothingMade("No flashcards generated. Make sure a PDF is uploaded.");
       const id = crypto.randomUUID();                       // a new deck is a new History entry
-      saveSessionData(id, "flashcards", `${t} · 1/${data.cards.length}`,
+      saveSessionData(id, "flashcards", `${t}, 1/${data.cards.length}`,
         { cards: data.cards, results: {}, currentIndex: 0, topic: t, rewards: data.rewards?.ok ? data.rewards : null } as SavedFlashcardSession, t);
       rememberSession("flashcards", scope, id);
       return id;
@@ -291,7 +291,7 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
                 <CountField id="card-count" label="Cards" value={numCards} min={5} max={30} onChange={setNumCards}
                   fewerLabel="Fewer cards" moreLabel="More cards" />
                 <Button type="submit" variant="primary" block loading={loading} disabled={!topic.trim()}>
-                  {loading ? "Generating cards…" : <><Sparkles size={16} aria-hidden="true" />Generate {numCards} cards</>}
+                  {loading ? "Generating cards…" : <>Generate {numCards} cards</>}
                 </Button>
               </form>
               {reviewDeck.length > 0 && !loading && (
@@ -384,7 +384,7 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
               <motion.div className="fc-card" animate={{ rotateY: flipped ? 180 : 0 }}
                           transition={SPRING.flip}>
                 <div aria-hidden={flipped} className="fc-face" data-result={cardResult}>
-                  <div className="fc-meta mb-4">Question · <kbd className="kbd">Space</kbd> to reveal</div>
+                  <div className="fc-meta mb-4">Question: <kbd className="kbd">Space</kbd> to reveal</div>
                   <p className="text-center text-2xl font-semibold leading-[1.5] tracking-tight text-fg">{card.front}</p>
                   <div className="mt-6 flex items-center gap-3 text-xs text-fg-muted">
                     <Badge tone={difficultyTone[card.difficulty] ?? "neutral"}>{card.difficulty}</Badge>
@@ -401,7 +401,7 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
                 <div aria-hidden={!flipped} className="fc-face fc-face--back">
                   <motion.span className="fc-stamp fc-stamp--yes" style={{ opacity: yesOpacity }} aria-hidden="true">Know it</motion.span>
                   <motion.span className="fc-stamp fc-stamp--no" style={{ opacity: noOpacity }} aria-hidden="true">Again</motion.span>
-                  <div className="fc-meta mb-4">Answer · drag → got it, ← missed</div>
+                  <div className="fc-meta mb-4">Answer: drag → got it, ← missed</div>
                   <p className="text-center text-lg leading-[1.65] text-fg whitespace-pre-line">{card.back}</p>
                 </div>
               </motion.div>
@@ -415,7 +415,7 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
 
             <div className="mt-4 flex items-center gap-4">
               <Button size="sm" icon onClick={prev} disabled={currentIndex === 0} aria-label="Previous card"><ChevronLeft size={20} /></Button>
-              <span className="text-xs text-fg-muted">Space flips · ← → change card</span>
+              <span className="text-xs text-fg-muted">Space flips, ← → change card</span>
               <Button size="sm" icon onClick={next} disabled={currentIndex === cards.length - 1} aria-label="Next card"><ChevronRight size={20} /></Button>
             </div>
             <AiLabel what="cards" />

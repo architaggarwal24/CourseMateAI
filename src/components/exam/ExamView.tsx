@@ -117,7 +117,7 @@ export default function ExamView({ documentId }: { documentId?: string }) {
   const toggleTopic = (t: string) =>
     topics.includes(t) ? setTopics((list) => list.filter((x) => x !== t)) : addTopic(t);
 
-  const subtitle = phase === "taking" && exam ? `${exam.doc_name} · ${DIFFICULTY_LABEL[exam.difficulty as ExamDifficulty] ?? exam.difficulty}`
+  const subtitle = phase === "taking" && exam ? `${exam.doc_name}, ${DIFFICULTY_LABEL[exam.difficulty as ExamDifficulty] ?? exam.difficulty}`
     : "A timed mock test from your document";
   const frame = (body: React.ReactNode, wide = false) => (
     <div className="ws-pane flex flex-col h-full overflow-hidden">
@@ -184,7 +184,7 @@ export default function ExamView({ documentId }: { documentId?: string }) {
           </div>
         </fieldset>
         <fieldset className="exam-field">
-          <legend>Topics <span className="exam-field__opt">optional · up to {options?.max_topics ?? 5}; none = the whole document</span></legend>
+          <legend>Topics <span className="exam-field__opt">optional, up to {options?.max_topics ?? 5}; none = the whole document</span></legend>
           {topics.length > 0 && (
             <ul className="exam-topics" aria-label="Chosen topics">
               {topics.map((t) => (
@@ -208,7 +208,7 @@ export default function ExamView({ documentId }: { documentId?: string }) {
         </fieldset>
 
         <div className="exam-summary">
-          <span>{length} questions · {DIFFICULTY_LABEL[difficulty]} · <b>{clock(length * perQ)}</b> on the clock ({perQ}s a question)</span>
+          <span>{length} questions, {DIFFICULTY_LABEL[difficulty]}, <b>{clock(length * perQ)}</b> on the clock ({perQ}s a question)</span>
           <Button variant="primary" onClick={() => void begin()}>Start exam</Button>
         </div>
       </div>
@@ -246,7 +246,7 @@ function ExamResults({ exam, documentId, onNew }: { exam: Exam; documentId?: str
       <div className="exam-results__head">
         <div>
           <h3 id="exam-results-title">Exam results</h3>
-          <p>{exam.doc_name} · {DIFFICULTY_LABEL[exam.difficulty as ExamDifficulty] ?? exam.difficulty}{r.auto_submitted ? " · handed in when the time ran out" : ""}</p>
+          <p>{exam.doc_name}, {DIFFICULTY_LABEL[exam.difficulty as ExamDifficulty] ?? exam.difficulty}{r.auto_submitted ? ", handed in when the time ran out" : ""}</p>
         </div>
         <div className="flex flex-wrap gap-2 exam-noprint">
           <Button size="sm" onClick={() => window.print()} title="Print the report, or choose Save as PDF in the print dialog">
@@ -304,7 +304,7 @@ function ExamResults({ exam, documentId, onNew }: { exam: Exam; documentId?: str
             <p className="exam-answers__line">Your answer: <b>{q.answer ?? "(no answer)"}</b></p>
             {!q.correct && <p className="exam-answers__line">Correct answer: <b>{q.correct_answer}</b></p>}
             {q.explanation && <p className="exam-answers__why">{q.explanation}</p>}
-            <p className="exam-answers__meta">{q.concept} · {q.difficulty}</p>
+            <p className="exam-answers__meta">{q.concept}, {q.difficulty}</p>
           </li>
         ))}
       </ol>

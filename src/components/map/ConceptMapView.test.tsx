@@ -97,7 +97,7 @@ describe("concept map", () => {
     fireEvent.keyDown(stars[0], { key: "Enter" });
     const panel = screen.getByRole("region", { name: "ATP" });
     expect(panel.textContent).toContain("ATP in one line.");
-    expect(panel.textContent).toContain("4 of 4 answers right · explained on p.2");
+    expect(panel.textContent).toContain("4 of 4 answers right, explained on p.2");
     expect(within(panel).getByRole("link", { name: "Quick quiz on it" }).getAttribute("href")).toBe("/study?tab=quiz&doc=d1&topic=ATP");
     expect(within(panel).getByRole("link", { name: "Flashcards" }).getAttribute("href")).toBe("/study?tab=flashcards&doc=d1&topic=ATP");
     expect(within(panel).getByRole("link", { name: "Summon its boss" }).getAttribute("href")).toBe("/arena?doc=d1&topic=ATP");

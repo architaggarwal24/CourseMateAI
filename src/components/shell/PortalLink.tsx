@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { Sparkles } from "@/components/ui/icons";
+import { BookOpen, Shield } from "@/components/ui/icons";
 import ChampionAvatar from "@/components/champion/ChampionAvatar";
 import { usePortal } from "@/hooks/usePortal";
 import { useHUDStore } from "@/hooks/useHUD";
@@ -49,7 +49,7 @@ export default function PortalLink({ to, className = "", compact = false, peek =
     <span className="portal-wrap">
       <Link href={href} className={`portal ${className}`} data-portal={to} data-tip={name} onClick={portalClick(to, href)}
         aria-describedby={peek ? `${id}-peek` : undefined}>
-        <span className="portal__ring" aria-hidden="true"><Sparkles size={compact ? 18 : 16} /></span>
+        <span className="portal__ring" aria-hidden="true">{to === "hero" ? <Shield size={compact ? 18 : 16} /> : <BookOpen size={compact ? 18 : 16} />}</span>
         <span className={rail ? "side__label portal__label" : "portal__label"}>{name}</span>
       </Link>
       {peek && <PortalPeek id={`${id}-peek`} to={to} />}

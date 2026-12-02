@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Repeat, Skull, Sparkles } from "@/components/ui/icons";
+import { Repeat, Skull } from "@/components/ui/icons";
 import PixelSprite from "@/components/arena/pixel/PixelSprite";
 import { portalClick } from "@/components/shell/PortalLink";
 import { dueBadge, useReview } from "@/hooks/useReview";
@@ -82,7 +82,7 @@ export function InvasionTeaser() {
   if (!info || !info.ready || info.repelled) return null;
   return (
     <p className="bridge-teaser" role="note">
-      <Sparkles size={16} aria-hidden="true" />
+      <Skull size={16} aria-hidden="true" />
       <span>Something stirs in the Hero world… a {info.name} comes for what you studied this week.</span>
       <Link href={ROUTES.heroQuests} onClick={portalClick("hero", ROUTES.heroQuests)}>See it</Link>
     </p>

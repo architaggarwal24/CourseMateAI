@@ -108,7 +108,7 @@ export default function AiModelsCard() {
           <ul className="flex flex-wrap gap-2 list-none p-0" aria-label="Providers">
             {data.providers.filter((p) => p.id !== "ollama").map((p) => (
               <li key={p.id}>
-                <Badge tone={p.configured ? "success" : "neutral"}>{p.id}{p.configured ? "" : ` · no ${p.key_env}`}</Badge>
+                <Badge tone={p.configured ? "success" : "neutral"}>{p.id}{p.configured ? "" : `, no ${p.key_env}`}</Badge>
               </li>
             ))}
           </ul>

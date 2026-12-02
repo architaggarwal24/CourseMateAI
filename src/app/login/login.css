@@ -16,13 +16,6 @@
 .login__brand { display: flex; align-items: center; gap: var(--space-3); }
 
 .login__pitch { margin-top: auto; max-width: 34rem; }
-.login__eyebrow {
-  display: inline-flex; align-items: center; gap: 0.4rem; margin: 0 0 var(--space-4);
-  padding: 0.3rem 0.75rem; border-radius: var(--radius-full);
-  border: 1px solid color-mix(in srgb, var(--color-accent-text) 30%, transparent);
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  color: var(--color-accent-text); font-size: 0.78rem; font-weight: 600;
-}
 .login__headline { margin: 0; font-size: clamp(2.4rem, 4vw, 3.6rem); font-weight: 750; line-height: 1.05; letter-spacing: -0.04em; }
 .login__lede { margin: var(--space-4) 0 var(--space-5); color: var(--color-text-secondary); font-size: 1.05rem; line-height: 1.6; max-width: 30rem; }
 .login__features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }

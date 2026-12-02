@@ -1,12 +1,10 @@
-import {
-  ChevronsRight, CircleHelp, Crosshair, Crown, Droplets, Flame, Gem, Hammer, HandGrab, HeartPulse, Mountain, Shield, Sparkles, Star, Sword, Zap,
-} from "@/components/ui/icons";
+import { ChevronsRight, CircleHelp, Crosshair, Crown, Droplets, Flame, Gem, Hammer, HandGrab, HeartPulse, Mountain, Shield, CloudFog, Star, Sword, Zap } from "@/components/ui/icons";
 import { DAMAGING_INTENTS, type Intent as IntentT, type IntentKind } from "@/lib/arena/types";
 import { EffectIcon } from "./EffectChips";
 
 const ICON: Record<IntentKind, typeof Sword> = {
   attack: Sword, heavy: Hammer, shield: Shield, drain: Droplets, heal: HeartPulse,
-  grab: HandGrab, riddle: CircleHelp, illusion: Sparkles, charge: ChevronsRight, aim: Crosshair, throw: Mountain,
+  grab: HandGrab, riddle: CircleHelp, illusion: CloudFog, charge: ChevronsRight, aim: Crosshair, throw: Mountain,
   hoard: Gem, stunned: Star, fury: Flame, finale: Crown,
 };
 const HINT: Record<IntentKind, string> = {

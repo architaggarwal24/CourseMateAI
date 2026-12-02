@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { PageEffects } from "@/components/shell/PageEffects";
 import { ErrorBoundary } from "@/components/shell/ErrorBoundary";
 import { geistMono } from "@/fonts/geist";
-import { fraunces, onest, wordmark } from "@/fonts/brand";
+import { onest, wordmark } from "@/fonts/brand";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { SIDEBAR_SCRIPT } from "@/lib/sidebar";
 import { LITE_SCRIPT } from "@/lib/lite";
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fbfaf7" },
+    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
     { media: "(prefers-color-scheme: dark)", color: "#0b0d12" },
   ],
   colorScheme: "dark light",
@@ -38,7 +38,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-mode="dark" className={`${onest.variable} ${fraunces.variable} ${wordmark.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    <html lang="en" data-mode="dark" className={`${onest.variable} ${wordmark.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + SIDEBAR_SCRIPT + LITE_SCRIPT }} />
       </head>

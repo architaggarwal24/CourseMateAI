@@ -34,10 +34,10 @@ export function TierMapPanel({ stops, onPick }: { stops: TierStop[]; onPick: (ti
               aria-label={`Tier ${s.roman}: ${s.open ? `${s.name}, ${s.beaten} of ${s.total} beaten` : "sealed"}${s.here ? ", you are here" : ""}. Turn to it.`}>
               <span className="desk-map__mark" aria-hidden="true">{s.open ? s.roman : "✠"}</span>
               <span className="desk-map__text" aria-hidden="true">
-                <span className="desk-map__name">Tier {s.roman} · {s.name}</span>
+                <span className="desk-map__name">Tier {s.roman}, {s.name}</span>
                 <span className="desk-map__count">
                   {s.open ? `${s.beaten} of ${s.total} beaten` : "Sealed in wax"}
-                  {s.here && <span className="desk-map__here"> · you are here</span>}
+                  {s.here && <span className="desk-map__here">, you are here</span>}
                 </span>
               </span>
             </button>
@@ -72,8 +72,8 @@ export function HuntRecordPanel({ totals: t, quarry, canHunt, onTurnTo }: {
         <span className="desk-ledger__seal-label" aria-hidden="true">seals</span>
       </p>
       <ul className="desk-ledger__bests">
-        <li><span>Fastest kill</span>{t.fastest ? <b>{mmss(t.fastest.seconds)} · {t.fastest.name}</b> : <b>-</b>}</li>
-        <li><span>Sharpest aim</span>{t.sharpest ? <b>{t.sharpest.accuracy}% · {t.sharpest.name}</b> : <b>-</b>}</li>
+        <li><span>Fastest kill</span>{t.fastest ? <b>{mmss(t.fastest.seconds)}, {t.fastest.name}</b> : <b>-</b>}</li>
+        <li><span>Sharpest aim</span>{t.sharpest ? <b>{t.sharpest.accuracy}%, {t.sharpest.name}</b> : <b>-</b>}</li>
         <li><span>Lost pages found</span><b>{t.lostPages}</b></li>
         {t.last && <li><span>Last hunted</span><b>{t.last.name}, {t.last.when}</b></li>}
       </ul>

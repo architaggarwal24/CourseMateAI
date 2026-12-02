@@ -5,14 +5,15 @@ import { mockApi } from "./fixtures/api";
 test("logged out: '/' is the landing page, and its buttons lead to sign-up and log-in", async ({ page }) => {
   await mockApi(page, { signedIn: false });
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Your PDFs, turned into a tutor/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("CourseMateAI");
   // the section links are in the top bar on wide screens (phones scroll the page instead)
-  if ((page.viewportSize()?.width ?? 0) >= 900) await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(["How it works", "The game", "Features", "Free tools", "Plans", "FAQ"]);
+  if ((page.viewportSize()?.width ?? 0) >= 900) await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(["How it works", "The game", "Features", "Free tools", "Plans"]);
   // "Features" is the features page itself (a crawlable link to it from every visit), the rest jump down this page
   if ((page.viewportSize()?.width ?? 0) >= 900) await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Features" })).toHaveAttribute("href", "/features");
-  await expect(page.getByRole("heading", { name: "Start free. Upgrade when the exams get serious." })).toBeAttached();
-  await expect(page.locator(".landing-plan")).toHaveCount(4);
-  await page.getByRole("link", { name: "Start studying free" }).first().click();
+  // the plans are a spec table whose numbers come from the server's catalogue
+  await expect(page.getByRole("rowheader", { name: "price" })).toBeAttached();
+  await expect(page.getByRole("row", { name: /^price/ })).toContainText("₹149");
+  await page.locator(".lp-dock").getByRole("link", { name: "Start free" }).click();
   await expect(page).toHaveURL(/\/login\?mode=register/);
   await expect(page.getByRole("heading", { name: "Your account", exact: true })).toBeVisible();
 });
@@ -41,40 +42,61 @@ test("log out lands on the landing page", async ({ page, context, baseURL }) => 
   await context.addCookies([{ name: "coursemate.session_token", value: "e2e", url: baseURL! }]);
   await page.getByRole("button", { name: /Sign out/ }).first().click();
   await expect(page).toHaveURL(baseURL!.replace(/\/$/, "") + "/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/turned into a tutor/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("CourseMateAI");
 });
 
-/** Scroll a story step to the reading line: the middle of a wide screen, the lower part of a phone's (Story.tsx). */
-const readStep = (page: import("@playwright/test").Page, n: number) =>
-  page.locator(`[data-story-step="${n}"]`).evaluate((el) => {
+/** Scroll a dissection chapter to the reading line its observer watches: the middle of a wide screen, two thirds
+ * down a phone's, below the pinned product (Dissection.tsx). */
+const readChapter = (page: import("@playwright/test").Page, n: number) =>
+  page.locator(`[data-chapter="${n}"]`).evaluate((el) => {
     const r = el.getBoundingClientRect();
-    const phone = window.innerWidth < 900;
-    window.scrollBy(0, phone ? r.top - window.innerHeight * 0.75 : r.top + r.height / 2 - window.innerHeight * 0.55);
+    const line = window.innerWidth < 900 ? 0.68 : 0.5;
+    window.scrollBy(0, r.top + r.height / 2 - window.innerHeight * line);
   });
 
-// The scroll story: one PDF page becomes an answer, a quiz, flashcards and a boss fight. The picture follows the step
-// being read, and the last step opens the portal onto the Hero area's pixel world.
-test("the story follows the scroll, ends in a boss fight, and the steps are real text", async ({ page }) => {
+// The dissection: the product stays pinned while three chapters pass; the chapter being read outlines its part.
+test("the dissection follows the scroll, one outlined part at a time, and the chapters are text", async ({ page }) => {
   await mockApi(page, { signedIn: false });
   await page.goto("/");
-  const story = page.locator(".story");
-  await expect(story).toHaveAttribute("data-step", "1");
-  await expect(page.getByRole("heading", { name: "Ask it anything" })).toBeAttached();
-  for (const n of [2, 3, 4, 5]) {
-    await readStep(page, n);
-    await expect(story).toHaveAttribute("data-step", String(n));
+  const dissect = page.locator(".lp-dissect");
+  await expect(page.getByRole("heading", { name: "The answer shows its page" })).toBeAttached();
+  for (const n of [1, 2, 0]) {
+    await readChapter(page, n);
+    await expect(dissect).toHaveAttribute("data-active", String(n));
+    await expect(page.locator(`[data-chapter="${n}"]`)).toHaveAttribute("aria-current", "step");
+    await expect(page.locator(".lp-dissect__part[data-on]")).toHaveCount(1);
   }
-  await expect(page.locator(`[data-story-step="5"]`)).toHaveAttribute("aria-current", "step");
-  // the fighters load once the story nears the end, and draw on a canvas
-  await expect(page.locator(".sv-portal canvas")).toHaveCount(2);
 });
 
-test("reduced motion: the story still changes step, with nothing moving", async ({ page }) => {
+test("the dock: a swatch puts that champion on the phone, and the hero has one button", async ({ page }) => {
+  await mockApi(page, { signedIn: false });
+  await page.goto("/");
+  const swatches = page.getByRole("radiogroup", { name: "Champion on the phone" }).getByRole("radio");
+  await expect(swatches).toHaveCount(4);
+  await expect(swatches.first()).toHaveAttribute("aria-checked", "true");
+  await swatches.nth(2).click();
+  await expect(swatches.nth(2)).toHaveAttribute("aria-checked", "true");
+  await expect(swatches.first()).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator(".lp-hero").getByRole("link")).toHaveCount(1);
+});
+
+test("the review stays hidden until a real one is set, and the plan choice sets the closing price", async ({ page }) => {
+  await mockApi(page, { signedIn: false });
+  await page.goto("/");
+  await expect(page.locator(".lp-review")).toHaveCount(0);
+  const strip = page.locator(".lp-strip");
+  await expect(strip.locator(".lp-strip__price")).toHaveText("Free");
+  await strip.getByRole("radio", { name: "Sage" }).click();
+  await expect(strip.locator(".lp-strip__price")).toHaveText(/₹299/);
+  await expect(strip.getByRole("link")).toHaveText("Start free, then choose Sage");
+});
+
+test("reduced motion: the product holds still and nothing sweeps across it", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockApi(page, { signedIn: false });
   await page.goto("/");
-  await readStep(page, 3);
-  await expect(page.locator(".story")).toHaveAttribute("data-step", "3");
-  const moving = await page.locator(".sv-quiz").evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration));
-  expect(moving).toBeLessThan(0.01);
+  const phone = page.locator(".lp-hero .lp-phone");
+  await expect(phone).toBeVisible();
+  expect(await phone.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  expect(await phone.evaluate((el) => getComputedStyle(el, "::after").content)).toBe("none");
 });

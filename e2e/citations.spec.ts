@@ -11,8 +11,8 @@ import { settle } from "./helpers";
 const PDF = readFileSync(join(__dirname, "fixtures", "cell-biology.pdf"));
 const PASSAGE = "Mitochondria produce most of the cell's ATP through oxidative phosphorylation. Glycolysis happens in the cytoplasm";
 const CITES = [
-  { n: 1, doc_id: "doc-1", doc_name: "Cell Biology.pdf", page: 2, label: "Cell Biology.pdf · p.2", snippet: PASSAGE.slice(0, 80), text: PASSAGE },
-  { n: 2, doc_id: "doc-1", doc_name: "Cell Biology.pdf", page: 3, label: "Cell Biology.pdf · p.3", snippet: "Osmosis moves water…",
+  { n: 1, doc_id: "doc-1", doc_name: "Cell Biology.pdf", page: 2, label: "Cell Biology.pdf, p.2", snippet: PASSAGE.slice(0, 80), text: PASSAGE },
+  { n: 2, doc_id: "doc-1", doc_name: "Cell Biology.pdf", page: 3, label: "Cell Biology.pdf, p.3", snippet: "Osmosis moves water…",
     text: "Osmosis moves water across a membrane from low to high solute concentration." },
 ];
 

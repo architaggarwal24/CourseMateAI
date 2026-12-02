@@ -83,7 +83,6 @@ import {
   ShieldCheckIcon as HShieldCheck,
   ShoppingBagIcon as HShoppingBag,
   SignalSlashIcon as HSignalSlash,
-  SparklesIcon as HSparkles,
   StarIcon as HStar,
   SunIcon as HSun,
   TicketIcon as HTicket,
@@ -248,7 +247,6 @@ export const Settings = hero(HCog6Tooth, "Settings");
 export const ShieldCheck = hero(HShieldCheck, "ShieldCheck");
 export const ShoppingBag = hero(HShoppingBag, "ShoppingBag");
 export const Shuffle = hero(HArrowsRightLeft, "Shuffle");
-export const Sparkles = hero(HSparkles, "Sparkles");
 export const Star = hero(HStar, "Star");
 export const Store = hero(HBuildingStorefront, "Store");
 export const Sun = hero(HSun, "Sun");

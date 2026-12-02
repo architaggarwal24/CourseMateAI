@@ -5,7 +5,7 @@ import { rewardText } from "@/lib/game/reward-text";
 import AiLabel from "@/components/study/AiLabel";
 import { useState, useRef, useEffect, useCallback, useMemo, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { Download, RefreshCw, Sparkles, FileText, Zap, Brain, TableCells, List, KeyRound, ScrollText, Printer, Copy } from "@/components/ui/icons";
+import { Download, RefreshCw, FileText, Zap, Brain, TableCells, List, KeyRound, ScrollText, Printer, Copy } from "@/components/ui/icons";
 import HistoryPanel from "../history/HistoryPanel";
 import StudyToolbar from "../study/StudyToolbar";
 import Writing from "../study/Writing";
@@ -24,7 +24,7 @@ const PdfViewer = dynamic(() => import("../pdf/PdfViewer"), { ssr: false });
 
 /** The note formats (server: study/prompts.ts NOTE_FORMATS). */
 export const NOTE_FORMATS: { id: string; label: string; hint: string; icon: ReactNode }[] = [
-  { id: "summary",    label: "Summary",     hint: "The main ideas, short and clear",            icon: <Sparkles size={18} /> },
+  { id: "summary",    label: "Summary",     hint: "The main ideas, short and clear",            icon: <FileText size={18} /> },
   { id: "detailed",   label: "Exam-ready",  hint: "Everything in depth, with examples",         icon: <Brain size={18} /> },
   { id: "cornell",    label: "Cornell",     hint: "Cue questions beside notes, then a summary", icon: <TableCells size={18} /> },
   { id: "outline",    label: "Outline",     hint: "A nested outline of the topic",              icon: <List size={18} /> },
@@ -35,7 +35,7 @@ const formatLabel = (id: string) => NOTE_FORMATS.find((f) => f.id === id)?.label
 
 const TOPIC_SUGGESTIONS = [
   { label: "Key Concepts",  icon: <Brain size={16} />,    topic: "key concepts and main ideas" },
-  { label: "Summary",       icon: <Sparkles size={16} />, topic: "complete summary" },
+  { label: "Summary",       icon: <FileText size={16} />, topic: "complete summary" },
   { label: "Definitions",   icon: <FileText size={16} />, topic: "important definitions and terminology" },
   { label: "Examples",      icon: <Zap size={16} />,      topic: "examples and case studies" },
 ];
@@ -104,7 +104,7 @@ export default function NotesView({ documentId, restoreSessionId }: { documentId
       const data = await generateNotes(finalTopic, fmt, sessionId);
       if (typeof data?.content !== "string" || !data.content) throw new NothingMade("Notes generation failed. Make sure a PDF is uploaded.");
       const cites = Array.isArray(data.citations) ? data.citations : [];
-      saveSessionData(id, "notes", `${finalTopic} · ${formatLabel(fmt)}`,
+      saveSessionData(id, "notes", `${finalTopic}, ${formatLabel(fmt)}`,
         { notes: data.content, topic: finalTopic, format: fmt, citations: cites } as SavedNotes, finalTopic);
       rememberSession("notes", scope, id);                 // these notes reopen here next time
       if (data.rewards?.ok) {
@@ -197,7 +197,7 @@ export default function NotesView({ documentId, restoreSessionId }: { documentId
       <div className="ws-pane flex flex-col flex-1 min-w-0 overflow-hidden">
         <StudyToolbar
           title="Notes"
-          subtitle={notes ? `${topic} · ${formatLabel(format)}` : "Study notes from your document"}
+          subtitle={notes ? `${topic}, ${formatLabel(format)}` : "Study notes from your document"}
           historyLabel="Notes history" historyOpen={showHistory} onToggleHistory={() => setShowHistory((v) => !v)}
           onNew={notes ? handleNew : undefined} newLabel="New notes"
         />
@@ -237,7 +237,7 @@ export default function NotesView({ documentId, restoreSessionId }: { documentId
                   </div>
                 </fieldset>
                 <Button type="submit" variant="primary" block loading={loading} disabled={!topic.trim()}>
-                  {loading ? "Generating notes…" : <><Sparkles size={16} aria-hidden="true" />Generate notes</>}
+                  {loading ? "Generating notes…" : <>Generate notes</>}
                 </Button>
               </form>
               <div hidden={loading}>

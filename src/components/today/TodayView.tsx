@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BookMarked, BookOpen, CheckCircle, Coins, Flame, Hourglass, Plus, Repeat, ScrollText, Swords, Upload } from "@/components/ui/icons";
+import { BookMarked, BookOpen, CheckCircle, Coins, Flame, Hourglass, Plus, Repeat, ScrollText, Swords, Upload } from "@/components/ui/icons";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReview } from "@/hooks/useReview";
 import { useHUDStore } from "@/hooks/useHUD";
@@ -106,13 +106,13 @@ export default function TodayView() {
           {review.locked ? (
             <>
               <p className="today-tile__text">Spaced review brings back what you got wrong, just before you forget it.</p>
-              <Link href={ROUTES.accountUsage} className="ui-btn ui-btn--secondary today-tile__cta">See plans<ArrowRight size={16} /></Link>
+              <Link href={ROUTES.accountUsage} className="ui-btn ui-btn--secondary today-tile__cta">See plans</Link>
             </>
           ) : review.due > 0 ? (
             <>
               <p className="today-big"><span className="num">{review.due}</span> {review.due === 1 ? "card" : "cards"} due</p>
               <Meter label="Today's review" value={review.pct} tone="inverse" size="lg" className="today-bar" />
-              <p className="today-tile__meta num">{review.done} of {review.total} done today · about {review.minutes} min left</p>
+              <p className="today-tile__meta num">{review.done} of {review.total} done today, about {review.minutes} min left</p>
               <Link href={ROUTES.studyTab("review")} className="ui-btn today-tile__cta today-tile__cta--on-accent">Start review</Link>
             </>
           ) : (
@@ -126,9 +126,9 @@ export default function TodayView() {
         <Tile id="today-continue" title="Continue" icon={<BookOpen size={18} />} className="today-tile--wide">
           {continueHref ? (
             <>
-              <p className="today-tile__lead">{session ? `${session.label} · ${session.title ?? "your document"}` : latest?.name}</p>
+              <p className="today-tile__lead">{session ? `${session.label}, ${session.title ?? "your document"}` : latest?.name}</p>
               <p className="today-tile__text">{session ? session.preview || "Pick up where you stopped." : "Ask it anything, or make a quiz from it."}</p>
-              <Link href={continueHref} className="ui-btn ui-btn--primary today-tile__cta">Continue<ArrowRight size={16} /></Link>
+              <Link href={continueHref} className="ui-btn ui-btn--primary today-tile__cta">Continue</Link>
             </>
           ) : (
             <>
@@ -152,7 +152,7 @@ export default function TodayView() {
           <Tile id="today-quests" title="Daily quests" icon={<ScrollText size={18} />} className="today-tile--stat">
             <p className="today-big"><span className="num">{questsDone}</span> of {questList.length} done</p>
             <Meter label="Daily quests" value={questsDone} max={questList.length} size="md" className="today-bar" />
-            <Link href={ROUTES.heroQuests} className="today-tile__link">See quests<ArrowRight size={16} /></Link>
+            <Link href={ROUTES.heroQuests} className="today-tile__link">See quests</Link>
           </Tile>
         </div>
 
@@ -178,7 +178,7 @@ export default function TodayView() {
                   <Link href={ROUTES.studyTab("overview", undefined, c.id)} className="today-list__item">
                     <BookMarked size={16} /><span className="today-list__name">{c.name}</span>
                     <span className="today-tile__meta num">{c.documents.length} PDF{c.documents.length === 1 ? "" : "s"}</span>
-                    <ArrowRight size={16} className="today-list__go" />
+                    
                   </Link>
                 </li>
               ))}
@@ -187,7 +187,7 @@ export default function TodayView() {
           {/* the way to all of them (and to a new one) sits at the foot of the tile, so the tile ends with an action */}
           {coursesLoaded && (
             <Link href={ROUTES.study} className="today-tile__link today-tile__foot">
-              {courses.length > 4 ? `All ${courses.length} courses` : courses.length ? "All courses" : "Make a course"}<ArrowRight size={16} />
+              {courses.length > 4 ? `All ${courses.length} courses` : courses.length ? "All courses" : "Make a course"}
             </Link>
           )}
         </Tile>

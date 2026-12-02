@@ -167,7 +167,7 @@
 .tome-concepts span { color: var(--ink-faint); font-variant-numeric: oldstyle-nums; }
 .tome-elder { margin: 1rem 0 0; padding: 0.55rem 0.7rem; border: 1px dashed rgb(80 45 15 / 0.5); color: var(--ink-soft); }
 .tome-elder[data-met] { border-style: solid; border-color: var(--ink-red); color: var(--ink); }
-.tome-lost { margin: 0.8rem 0 0; padding: 0.55rem 0.7rem; border-left: 3px solid var(--ink-red); background: rgb(90 55 20 / 0.09); font-style: italic; color: var(--ink); }
+.tome-lost { margin: 0.8rem 0 0; padding: 0.55rem 0.7rem; border: 1px solid rgb(90 55 20 / 0.25); background: rgb(90 55 20 / 0.09); font-style: italic; color: var(--ink); }
 
 /* a champion's note, scrawled in the margin in another hand and another ink */
 .tome-margin { margin: 1.1rem 0 0 auto; max-width: 17rem; font-style: italic; color: #2c2462; transform: rotate(-1.6deg); text-shadow: 0 0 0.6px rgb(30 25 90 / 0.5); }

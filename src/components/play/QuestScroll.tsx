@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, CalendarClock, Coins, ScrollText, Sparkles, Sun, Sword } from "@/components/ui/icons";
+import { BookOpen, CalendarClock, Coins, ScrollText, Sun, Sword, Star } from "@/components/ui/icons";
 import { Badge, Button, ButtonLink } from "@/components/ui";
 import { useReducedMotionConfig } from "motion/react";
 import { callHref, callLabel, type Scroll, type ScrollKind } from "@/lib/quests/board";
@@ -44,7 +44,7 @@ export default function QuestScroll({ scroll, onClaim, busy, creature }: {
         <Icon size={16} className="qscroll__sigil" />
       </span>
       <div className="qscroll__body">
-        <p className="qscroll__kind">{KIND_LABEL[scroll.kind]}{state === "open" ? " · seal broken" : state === "ready" ? " · done" : ""}</p>
+        <p className="qscroll__kind">{KIND_LABEL[scroll.kind]}{state === "open" ? ", seal broken" : state === "ready" ? ", done" : ""}</p>
         <h3 id={titleId} className="qscroll__title">{scroll.title}</h3>
         {scroll.text && <p className="qscroll__text">{scroll.text}</p>}
         <div className="qscroll__progress">
@@ -54,7 +54,7 @@ export default function QuestScroll({ scroll, onClaim, busy, creature }: {
           <span className="qscroll__count pixel-font">{Math.min(scroll.progress, scroll.target)}/{scroll.target}</span>
         </div>
         <p className="qscroll__reward" aria-label={`Reward: ${scroll.reward.xp} XP and ${scroll.reward.coins} coins${scroll.lost_page ? ", and a lost Bestiary page" : ""}`}>
-          <Badge tone="accent"><Sparkles size={12} aria-hidden="true" />{scroll.reward.xp} XP</Badge>
+          <Badge tone="accent"><Star size={12} aria-hidden="true" />{scroll.reward.xp} XP</Badge>
           <Badge tone="reward"><Coins size={12} aria-hidden="true" />{scroll.reward.coins}</Badge>
           {scroll.lost_page && <Badge tone="epic"><ScrollText size={12} aria-hidden="true" />Lost page{creature ? `: ${creature}` : ""}</Badge>}
         </p>

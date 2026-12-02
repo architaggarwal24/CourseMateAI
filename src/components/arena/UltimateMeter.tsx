@@ -1,4 +1,4 @@
-import { Sparkles } from "@/components/ui/icons";
+import { Zap } from "@/components/ui/icons";
 import { Button } from "@/components/ui";
 import type { KitHud } from "@/lib/arena/types";
 
@@ -23,13 +23,13 @@ export default function UltimateMeter({ kit, onCast, disabled, busy, compact = f
       {!compact && (
         <Button size="sm" variant={kit.ready ? "reward" : "secondary"} disabled={!kit.ready || disabled || kit.active} loading={busy}
                 aria-keyshortcuts="U" onClick={onCast} title={kit.ultimate.text}>
-          <Sparkles size={15} aria-hidden="true" /><span className="fight-tray__label">{kit.ultimate.name}</span>
+          <Zap size={15} aria-hidden="true" /><span className="fight-tray__label">{kit.ultimate.name}</span>
           <span className="arena-item-count pixel-font">{kit.active ? "on" : kit.ready ? "U" : `${pct}%`}</span>
         </Button>
       )}
       {!compact && <span className="sr-only">{kit.ultimate.text}</span>}
       {!compact && signature && kit.signature && (
-        <span className="arena-ult__sig" title={kit.signature.text}>Signature weapon · {kit.signature.name}<span className="sr-only">: {kit.signature.text}</span></span>
+        <span className="arena-ult__sig" title={kit.signature.text}>Signature weapon: {kit.signature.name}<span className="sr-only">: {kit.signature.text}</span></span>
       )}
     </div>
   );

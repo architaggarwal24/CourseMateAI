@@ -75,7 +75,7 @@ export const FEATURE_PAGES: FeaturePage[] = [
     plan: `Chat and notes are on every plan, including the free one. The concept map and the PDF page viewer come with ${plan("concept_map")}.`,
     faq: [
       { q: "Does it make things up?", a: "It answers from the passages it finds in your PDFs and marks each point with its page. When your material doesn't cover the question, the answer says so and is labelled as a general explanation." },
-      { q: "What files can I use?", a: "PDFs with real text: lecture slides, book chapters, notes exported to PDF. Scanned pages without a text layer can't be read yet." },
+      { q: "What files can I use?", a: "PDFs with a text layer: lecture slides, book chapters, notes exported to PDF. Scanned pages without a text layer can't be read yet." },
       { q: "Who can see my PDFs?", a: "Only you. Your files are private to your account, and you can delete any of them, or your whole account, at any time." },
     ],
   },

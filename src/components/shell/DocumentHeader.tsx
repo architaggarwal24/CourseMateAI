@@ -104,7 +104,7 @@ export default function DocumentHeader({ doc, gone, loaded, upload, tabs, course
                 <Badge tone="accent">Course</Badge>
                 <span className="whitespace-nowrap">
                   {course.documents.length} {course.documents.length === 1 ? "PDF" : "PDFs"}
-                  {course.ready < course.documents.length ? ` · ${course.ready} ready` : ""}
+                  {course.ready < course.documents.length ? `, ${course.ready} ready` : ""}
                 </span>
               </span>
             </>

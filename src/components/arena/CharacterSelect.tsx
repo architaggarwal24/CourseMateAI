@@ -76,7 +76,7 @@ export default function CharacterSelect({ ready, failed, onPick, onRetry }: {
           <PixelSprite hero={look} anim="idle" fidget className="arena-select__sprite" label={`${name}, ready to fight`} />
           <figcaption className="arena-select__info">
             <span className="arena-select__name pixel-font">{name}</span>
-            <span className="arena-select__style">{isHero ? styleName : `${STYLE_LABEL[look.style]} · ${look.blurb}`}</span>
+            <span className="arena-select__style">{isHero ? styleName : `${STYLE_LABEL[look.style]}, ${look.blurb}`}</span>
             {kit && (
               <dl className="arena-select__kit">
                 <div><dt>Passive</dt><dd><b>{kit.passive.name}</b> {kit.passive.text}</dd></div>

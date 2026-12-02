@@ -11,7 +11,7 @@ export default function FeatureArt({ art }: { art: FeaturePage["art"] }) {
   if (art === "game") return <ThemeScope theme="play"><div className="feature-art feature-art--play"><LandingDuel /></div></ThemeScope>;
   return (
     <div className="landing-shot feature-art" aria-hidden="true">
-      <div className="landing-shot__bar"><span /><span /><span /><em>{art === "tutor" ? "Biology 101 · Chat" : art === "quiz" ? "Biology 101 · Quiz" : "Review · 6 due"}</em></div>
+      <div className="landing-shot__bar"><span /><span /><span /><em>{art === "tutor" ? "Biology 101, Chat" : art === "quiz" ? "Biology 101, Quiz" : "Review, 6 due"}</em></div>
       <div className="landing-shot__body">
         {art === "tutor" && (
           <>
@@ -22,7 +22,7 @@ export default function FeatureArt({ art }: { art: FeaturePage["art"] }) {
               <p className="landing-msg__follow">Where does the Krebs cycle happen in the cell?</p>
             </div>
             <div className="landing-card"><span className="landing-card__label"><FileText size={12} />Sources</span>
-              <span className="landing-card__meta">[1] Cell Biology.pdf · p. 18 &nbsp; [2] Cell Biology.pdf · p. 19</span></div>
+              <span className="landing-card__meta">[1] Cell Biology.pdf, p. 18 &nbsp; [2] Cell Biology.pdf, p. 19</span></div>
           </>
         )}
         {art === "quiz" && (
@@ -31,13 +31,13 @@ export default function FeatureArt({ art }: { art: FeaturePage["art"] }) {
             <span className="landing-opt">Golgi apparatus</span>
             <span className="landing-opt landing-opt--ok"><CheckCircle2 size={12} />Mitochondria</span>
             <span className="landing-opt">Ribosome</span>
-            <div className="landing-card"><span className="landing-card__label"><Layers size={12} />Right · from Cell Biology.pdf, p. 12</span>
+            <div className="landing-card"><span className="landing-card__label"><Layers size={12} />Right, from Cell Biology.pdf, p. 12</span>
               <span className="landing-card__meta">Most ATP comes from oxidative phosphorylation in the mitochondria.</span></div>
           </>
         )}
         {art === "review" && (
           <>
-            <div className="landing-card"><span className="landing-card__label"><RotateCcw size={12} />Missed in a quiz · Glycolysis</span>
+            <div className="landing-card"><span className="landing-card__label"><RotateCcw size={12} />Missed in a quiz, Glycolysis</span>
               <p className="feature-art__q">Where in the cell does glycolysis happen?</p>
               <span className="landing-card__meta">In the cytoplasm.</span></div>
             <div className="feature-art__grades">

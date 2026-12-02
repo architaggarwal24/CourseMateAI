@@ -27,7 +27,7 @@ function server(questions: Q[], opts: { failAnswerOnce?: boolean } = {}) {
       if (opts.failAnswerOnce && !failed) { failed = true; return json(500, { error: { code: "internal", message: "Couldn't reach the grader.", action: "retry", details: null } }); }
       const q = questions.find((x) => x.id === body.question_id)!;
       return json(200, { ok: true, question_id: q.id, answer: body.answer, correct: body.answer === q.correct, correct_answer: q.correct, explanation: q.explanation ?? null,
-        source: "bio.pdf · p.4", concept: "Organelles" });
+        source: "bio.pdf, p.4", concept: "Organelles" });
     }
     if (path.endsWith("/quiz/finish")) {
       log.finish.push(body);
@@ -86,7 +86,7 @@ describe("QuizView: answering", () => {
     await screen.findByText("Correct");
     expect(log.answers).toEqual([{ quiz_id: "qz1", question_id: 1, answer: "Mitochondria" }]);
     expect(screen.getByText("Mitochondria run oxidative phosphorylation.")).toBeTruthy();
-    expect(option(/Mitochondria/).textContent).toContain("Your answer · Correct");   // text, not just colour
+    expect(option(/Mitochondria/).textContent).toContain("Your answer: Correct");   // text, not just colour
 
     press("1");                                                              // answers are final and keys are off now
     await new Promise((r) => setTimeout(r, 10));
@@ -105,7 +105,7 @@ describe("QuizView: answering", () => {
     fireEvent.click(option(/Ribosome/));
     await screen.findByText(/Incorrect\. The correct answer is Mitochondria/);
     expect(log.answers[0].answer).toBe("Ribosome");
-    expect(option(/Ribosome/).textContent).toContain("Your answer · Incorrect");
+    expect(option(/Ribosome/).textContent).toContain("Your answer: Incorrect");
     expect(option(/Mitochondria/).textContent).toContain("Correct answer");
     expect(option(/Ribosome/).querySelector("svg")).toBeTruthy();            // an icon, not only a colour
     expect(option(/Mitochondria/).querySelector("svg")).toBeTruthy();
@@ -165,7 +165,7 @@ describe("QuizView: review screen", () => {
     expect(rows[2].textContent).toMatch(/Your answer:\s*True/);
 
     await waitFor(() => expect(log.finish).toEqual([{ quiz_id: "qz1" }]));                   // paid out once, by the server
-    expect(toasts.success).toHaveBeenCalledWith("+30 XP · +5 coins");
+    expect(toasts.success).toHaveBeenCalledWith("+30 XP, +5 coins");
 
     fireEvent.click(screen.getByRole("button", { name: "New quiz" }));                        // back to setup
     expect(screen.getByRole("button", { name: "Generate quiz" })).toBeTruthy();
@@ -217,7 +217,7 @@ describe("QuizView: hardened quizzes (round 7)", () => {
     await screen.findByText(/Question 1 of/);
     expect(log.generate[0]).toMatchObject({ topic: "cells", difficulty: "hard" });
     fireEvent.click(option("Nucleus"));
-    expect(await screen.findByText("Read again: bio.pdf · p.4")).toBeTruthy();
+    expect(await screen.findByText("Read again: bio.pdf, p.4")).toBeTruthy();
     expect(screen.getByText("Organelles")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Finish quiz" }));
     expect(await screen.findByText(/1 missed question is in your Review now/)).toBeTruthy();

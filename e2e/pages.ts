@@ -2,7 +2,7 @@
 export interface PageCase { name: string; path: string; auth: boolean; ready: string; before?: "register" | "register-step-2" }
 
 export const PAGES: PageCase[] = [
-  { name: "landing", path: "/", auth: false, ready: "role=heading[name=/turned into a/]" },
+  { name: "landing", path: "/", auth: false, ready: "role=heading[name=\"CourseMateAI\"]" },
   { name: "features", path: "/features", auth: false, ready: "role=heading[level=1]" },
   { name: "feature: ai tutor", path: "/features/ai-tutor", auth: false, ready: "role=heading[level=1]" },
   { name: "feature: quizzes", path: "/features/quizzes-flashcards-exams", auth: false, ready: "role=heading[level=1]" },

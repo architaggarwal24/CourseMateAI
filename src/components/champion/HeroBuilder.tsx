@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Coins, Lock, Minus, Plus, RotateCcw, Shirt, Sparkles, Swords, Zap } from "@/components/ui/icons";
+import { AlertTriangle, Coins, Lock, Minus, Plus, RotateCcw, Shirt, Swords, Zap, Backpack } from "@/components/ui/icons";
 import PixelSprite from "@/components/arena/pixel/PixelSprite";
 import { Badge, Button, ButtonLink, Tabs } from "@/components/ui";
 import { useMyHero, type HeroBuild, type HeroView } from "@/hooks/useMyHero";
@@ -225,7 +225,7 @@ export default function HeroBuilder({ onEditLook }: { onEditLook: () => void }) 
         </span>
       </div>
       <p className="m-0 mt-1 text-sm text-fg-2">
-        Fighting with <strong>{style?.name}</strong> · {v.catalog.passives.find((p) => p.id === v.build.passive)?.name} · {v.catalog.ultimates.find((u) => u.id === v.build.ultimate)?.name}.
+        Fighting with <strong>{style?.name}</strong>, {v.catalog.passives.find((p) => p.id === v.build.passive)?.name}, {v.catalog.ultimates.find((u) => u.id === v.build.ultimate)?.name}.
         {" "}Fights you fight as your hero give it full XP; everything else you do gives it a quarter.
       </p>
       <div className="flex flex-wrap gap-2 mt-3">
@@ -235,7 +235,7 @@ export default function HeroBuilder({ onEditLook }: { onEditLook: () => void }) 
         label="Your hero" value={tab} onChange={setTab} className="mt-4"
         tabs={[
           { id: "style", label: <><Swords size={14} aria-hidden="true" /> Styles</>, content: <div className="pt-4"><Styles v={v} /></div> },
-          { id: "loadout", label: <><Sparkles size={14} aria-hidden="true" /> Loadout</>, content: <div className="pt-4"><Loadout v={v} /></div> },
+          { id: "loadout", label: <><Backpack size={14} aria-hidden="true" /> Loadout</>, content: <div className="pt-4"><Loadout v={v} /></div> },
           { id: "skills", label: <><Zap size={14} aria-hidden="true" /> Skills</>, content: <div className="pt-4"><SkillTree v={v} /></div> },
         ]}
       />

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, Skull, Sparkles } from "@/components/ui/icons";
+import { CalendarClock, Skull, Flag } from "@/components/ui/icons";
 import { Button } from "@/components/ui";
 import PixelSprite from "@/components/arena/pixel/PixelSprite";
 import { portalClick } from "@/components/shell/PortalLink";
@@ -56,7 +56,7 @@ export function SeasonTeaser({ sessionId }: { sessionId: string | null }) {
   if (!s || info?.beaten) return null;
   return (
     <p className="bridge-teaser season-teaser" role="note" style={{ "--season": s.tint } as React.CSSProperties}>
-      <Sparkles size={16} aria-hidden="true" /><span>{s.name} is on in the Hero world: {s.boss_name} is out.</span>
+      <Flag size={16} aria-hidden="true" /><span>{s.name} is on in the Hero world: {s.boss_name} is out.</span>
       <Link href={ROUTES.heroArena} onClick={portalClick("hero", ROUTES.heroArena)}>See it</Link>
     </p>
   );

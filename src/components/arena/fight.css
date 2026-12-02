@@ -220,7 +220,7 @@
 .arena-select__name { font-size: 1.1rem; color: var(--hero-accent); }
 .arena-select__style { font-size: 0.8rem; color: var(--color-text-secondary); }
 .arena-select__kit { display: grid; gap: 4px; margin: var(--space-1) 0 0; font-size: 0.78rem; }
-.arena-select__kit dt { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-muted); }
+.arena-select__kit dt { font-size: 0.65rem; color: var(--color-text-muted); }
 .arena-select__kit dd { margin: 0; }
 .arena-select__finisher { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; color: var(--color-reward); }
 .arena-select__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }

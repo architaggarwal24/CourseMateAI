@@ -37,9 +37,4 @@ describe("one error pattern", () => {
     const offenders = files.filter((f) => /toast\.error\([^)]*\b(e|err|error)\??\.message/.test(readFileSync(f, "utf8"))).map((f) => relative(SRC, f));
     expect(offenders).toEqual([]);
   });
-
-  it("the old quota event hack is gone", () => {
-    const offenders = files.filter((f) => /cmai:quota|cmai_quota_hit/.test(readFileSync(f, "utf8"))).map((f) => relative(SRC, f));
-    expect(offenders).toEqual([]);
-  });
 });

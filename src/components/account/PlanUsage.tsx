@@ -2,7 +2,7 @@
 
 import { showUpgradeNow } from "@/lib/account/upgrade-notice";
 import { useCallback, useEffect, useState } from "react";
-import { Check, CreditCard, FileText, KeyRound, Sparkles, Ticket, Trash2 } from "@/components/ui/icons";
+import { Check, CreditCard, FileText, KeyRound, Ticket, Trash2, Award, Zap } from "@/components/ui/icons";
 import { Badge, Button, Card, Input, Meter, Modal, Skeleton, toast, type MeterTone } from "@/components/ui";
 import { undoable } from "@/lib/undo";
 import { ApiError } from "@/lib/api";
@@ -105,7 +105,7 @@ export default function PlanUsage() {
 
       <section className="pu-plan lit" aria-labelledby="pu-plan-title">
         <div className="pu-plan__top">
-          <span className="pu-plan__icon" aria-hidden="true"><Sparkles size={18} /></span>
+          <span className="pu-plan__icon" aria-hidden="true"><Award size={18} /></span>
           <div className="min-w-0">
             <h2 id="pu-plan-title" className="pu-plan__name">{usage.tier_name}</h2>
             <p className="pu-plan__src">{sourceText(usage)}</p>
@@ -273,7 +273,7 @@ function ManaBox({ mana, onPaid }: { mana: ManaInfo; onPaid: () => void }) {
   };
   return (
     <section id="mana" className="pu-box pu-mana" aria-labelledby="pu-mana-title">
-      <h2 id="pu-mana-title" className="pu-h2"><Sparkles size={16} aria-hidden="true" />Mana <span className="pu-count">{mana.balance} left</span></h2>
+      <h2 id="pu-mana-title" className="pu-h2"><Zap size={16} aria-hidden="true" />Mana <span className="pu-count">{mana.balance} left</span></h2>
       <p className="pu-box__text">
         Mana pays for AI answers once today&apos;s budget is used up, so the full model keeps answering. It never expires,
         and it&apos;s only for studying: it isn&apos;t game currency.
@@ -289,7 +289,7 @@ function ManaBox({ mana, onPaid }: { mana: ManaInfo; onPaid: () => void }) {
               <li key={p.id}>
                 <Button variant={p.id === "medium" ? "primary" : "secondary"} block loading={busy === p.id} disabled={!!busy && busy !== p.id}
                         onClick={() => void buy(p.id)} aria-label={`Buy ${p.name}: ${p.mana} Mana for ${formatInr(p.inr)}`}>
-                  {formatInr(p.inr)} · {p.mana} Mana
+                  {formatInr(p.inr)}, {p.mana} Mana
                 </Button>
                 <span className="pu-packs__name">{p.name}</span>
               </li>

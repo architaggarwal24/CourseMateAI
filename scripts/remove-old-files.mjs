@@ -88,6 +88,14 @@ const OLD = [
   "DELETE.txt",                            // a note from a zip, unzipped into the root by mistake
   // Hero UI pass: the Mastery tab draws its own champion pages now
   "src/components/champion/MasteryPanel.tsx",
+  // The product-page pass: one type family (Onest) for text and headings; the Fraunces serif is retired
+  "src/fonts/Fraunces-latin-opsz-variable.woff2",
+  "src/fonts/LICENSE-Fraunces.txt",
+  // ... and the landing page became a product page: the scroll story and its pictures are retired
+  "src/components/landing/Story.tsx",
+  "src/components/landing/StoryFight.tsx",
+  "src/components/landing/HeroTile.tsx",
+  "src/components/landing/Story.test.tsx",
   // Next's generated route checks: rebuilt by `next dev` / `next build`, but a stale one still points at the routes
   // above and fails the type check (npm run check) until then
   ".next/types/validator.ts",

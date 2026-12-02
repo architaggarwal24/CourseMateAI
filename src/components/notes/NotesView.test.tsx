@@ -95,7 +95,7 @@ describe("NotesView", () => {
     localStorage.setItem("cmai_session_old1", JSON.stringify({ notes: "# Old notes\n\nText.", topic: "old", detail: "Ultra-detailed (Exam Ready)" }));
     render(<NotesView restoreSessionId="old1" />);
     expect(await screen.findByRole("heading", { level: 1, name: "Old notes" })).toBeTruthy();
-    expect(screen.getByText("old · Exam-ready")).toBeTruthy();
+    expect(screen.getByText("old, Exam-ready")).toBeTruthy();
   });
 
   it("notesMarkdown leaves notes without citations as they are", () => {

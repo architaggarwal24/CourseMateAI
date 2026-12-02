@@ -209,7 +209,7 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
       scroll({ id: "hunt:cyclops", kind: "hunt", title: "Hunt the Cyclops", text: "Beat the Cyclops for the first time.", reward: { xp: 120, coins: 60 }, call: { place: "arena", topic: "mechanics" }, lost_page: "cyclops" }),
     ],
     story: { champion: "kaien", chapters_done: 0, chapters: 3,
-      scroll: scroll({ id: "story:kaien:1", kind: "story", title: "Kaien · The Ninth Page", text: "A book with eight pages and a gap where the ninth should be. Win a fight as Kaien.", reward: { xp: 100, coins: 60 } }) },
+      scroll: scroll({ id: "story:kaien:1", kind: "story", title: "Kaien, The Ninth Page", text: "A book with eight pages and a gap where the ninth should be. Win a fight as Kaien.", reward: { xp: 100, coins: 60 } }) },
   };
 
   let chestOpened = false;
@@ -304,8 +304,8 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
     // Stage A2: victory emotes (three free, one bought, the rest locked)
     if (path === "/emotes") return json(route, 200, { emotes: [
       ...["emote_gg", "emote_bow", "emote_flex"].map((id) => ({ id, name: id.slice(6).toUpperCase(), owned: true, how: "Free" })),
-      { id: "emote_laugh", name: "Laugh", owned: true, how: "Shop · 150 coins" },
-      { id: "emote_dance", name: "Victory Dance", owned: false, how: "Shop · 300 coins" },
+      { id: "emote_laugh", name: "Laugh", owned: true, how: "Shop: 150 coins" },
+      { id: "emote_dance", name: "Victory Dance", owned: false, how: "Shop: 300 coins" },
       { id: "emote_crown", name: "Crown", owned: false, how: "Defeat 10 bosses" },
     ] });
     if (path === "/quests") return json(route, 200, questBoard);

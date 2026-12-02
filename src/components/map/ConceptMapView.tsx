@@ -2,7 +2,7 @@
 
 import { usePlanChanged } from "@/hooks/usePlanChanged";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Brain, Layers, List, Network, RefreshCw, Sparkles, Swords, X } from "@/components/ui/icons";
+import { Brain, Layers, List, Network, RefreshCw, Swords, X } from "@/components/ui/icons";
 import StudyToolbar from "@/components/study/StudyToolbar";
 import UpgradeCard from "@/components/study/UpgradeCard";
 import { Badge, Button, ButtonLink, EmptyState, Meter, Skeleton, toast, type BadgeTone } from "@/components/ui";
@@ -91,7 +91,7 @@ export default function ConceptMapView({ documentId }: { documentId?: string }) 
   const canBuild = !!map && !building && (map.status === "none" || map.status === "failed" || map.status === "partial");
 
   const subtitle = !map ? "How the ideas in your document connect"
-    : hasMap ? `${concepts.length} concepts${map.scope.kind === "course" ? ` across ${map.built} of ${map.total} documents` : ""} · coloured by how well you know them`
+    : hasMap ? `${concepts.length} concepts${map.scope.kind === "course" ? ` across ${map.built} of ${map.total} documents` : ""}, coloured by how well you know them`
       : map.scope.name;
   const toolbar = (
     <StudyToolbar title="Concept map" subtitle={subtitle}>
@@ -145,12 +145,12 @@ export default function ConceptMapView({ documentId }: { documentId?: string }) 
   if (!hasMap) {
     const failed = map.status === "failed";
     return frame(
-      <EmptyState icon={<Sparkles size={30} />}
+      <EmptyState icon={<Network size={30} />}
         title={failed ? "The concept map couldn't be made" : "Map the concepts in this " + (map.scope.kind === "course" ? "course" : "document")}
         description={failed
           ? map.documents.find((d) => d.error)?.error ?? "Try again."
           : "One AI pass per document finds its key concepts and how they connect. It's made once and kept, so opening it again costs nothing."}
-        action={<Button variant="primary" loading={starting} onClick={() => void build()}><Sparkles size={16} aria-hidden="true" />{failed ? "Try again" : "Make the concept map"}</Button>} />,
+        action={<Button variant="primary" loading={starting} onClick={() => void build()}><Network size={16} aria-hidden="true" />{failed ? "Try again" : "Make the concept map"}</Button>} />,
     );
   }
 
@@ -204,7 +204,7 @@ function Legend() {
           {heatLabel(h)}
         </li>
       ))}
-      <li>Each colour is one main idea · hover a concept to see its links</li>
+      <li>Each colour is one main idea, hover a concept to see its links</li>
     </ul>
   );
 }
@@ -247,7 +247,7 @@ function ConceptPanel({ concept, scopeId, docNames, concepts, linked, onPick, on
   onPick: (id: string) => void; onClose: () => void;
 }) {
   const names = new Map(concepts.map((c) => [c.id, c.name]));
-  const pages = concept.pages.slice(0, 4).map((p) => `${docNames.size > 1 ? `${docNames.get(p.doc_id) ?? "PDF"} · ` : ""}p.${p.page}`);
+  const pages = concept.pages.slice(0, 4).map((p) => `${docNames.size > 1 ? `${docNames.get(p.doc_id) ?? "PDF"}, ` : ""}p.${p.page}`);
   return (
     <section className="cmap-panel" aria-labelledby="cmap-panel-title">
       <div className="cmap-panel__head">
@@ -260,7 +260,7 @@ function ConceptPanel({ concept, scopeId, docNames, concepts, linked, onPick, on
       {concept.summary && <p>{concept.summary}</p>}
       <p className="cmap-panel__meta">
         {concept.seen ? `${concept.correct} of ${concept.seen} answers right` : "Not asked yet"}
-        {pages.length ? ` · explained on ${pages.join(", ")}` : ""}
+        {pages.length ? `, explained on ${pages.join(", ")}` : ""}
       </p>
       {linked.length > 0 && (
         <div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Check, Crown, Sparkles } from "@/components/ui/icons";
+import { Check, Crown, Award } from "@/components/ui/icons";
 import PixelConfetti from "@/components/fx/PixelConfetti";
 import PixelSprite from "@/components/arena/pixel/PixelSprite";
 import { lookFor, useMyHeroLook } from "@/components/champion/useChampionLook";
@@ -91,7 +91,7 @@ export function UpgradeWindow({ notice, variant, onClose, preview = false }: {
           </div>
           <p className="fx-up__from">{t.from}</p>
           <p className="fx-up__plan">
-            <Badge tone={rarity}><Sparkles size={12} aria-hidden="true" />{notice.tier_name}</Badge>
+            <Badge tone={rarity}><Award size={12} aria-hidden="true" />{notice.tier_name}</Badge>
             <span className="fx-up__until">{t.until}</span>
           </p>
           {note}

@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-// No import cycles in the server code. In a cycle, whichever file the bundler happens to load first sees the others
+// No import cycles in the source (the server first; the whole tree since the untangle pass). In a cycle, whichever file the bundler happens to load first sees the others
 // half-built: `export const A = B` at the top of a file then throws "Cannot access 'B' before initialization".
 // Vitest loads files in another order than Next's dev server, so the tests can pass while every API route 500s
 // (it happened: documents -> trash -> courses -> documents). Type-only imports are erased, so they don't count.
@@ -40,8 +40,8 @@ export function runtimeImports(file: string, source: string): string[] {
   return deps;
 }
 
-function cycles(): string[] {
-  const files = serverFiles(path.join(SRC, "server"));
+function cycles(root = path.join(SRC, "server")): string[] {
+  const files = serverFiles(root);
   const graph = new Map(files.map((f) => [f, runtimeImports(f, fs.readFileSync(f, "utf8"))]));
   const found = new Set<string>();
   const seen = new Set<string>();
@@ -69,5 +69,11 @@ describe("server imports", () => {
 
   it("have no cycles", () => {
     expect(cycles()).toEqual([]);
+  });
+
+  // The untangle pass: the client code too (components, hooks, lib). A lazy import() is not a load-time edge, so
+  // a loader may import its component lazily while the component imports shared keys from a third file.
+  it("the rest of the source has none either", () => {
+    expect(cycles(SRC)).toEqual([]);
   });
 });

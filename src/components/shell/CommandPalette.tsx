@@ -15,7 +15,7 @@ import { ROUTES } from "@/lib/routes";
 import { toggleMode } from "@/lib/theme";
 import { shortcutLabel } from "@/lib/keys";
 import { toggleSidebar } from "@/lib/sidebar";
-import { PALETTE_EVENT, isPaletteKey } from "./CommandPaletteLoader";
+import { PALETTE_EVENT, isPaletteKey } from "./palette-keys";
 
 /** A page to go to (`href`), or an action to run (`run`); `shortcut`: its own keys, shown on the row (UX details, #4). */
 interface Entry {
@@ -74,7 +74,7 @@ const GROUPS: { heading: string; items: Entry[] }[] = [
 ];
 
 /** Open the palette from anywhere (the sidebar's search button). Kept here for callers that import it from this file. */
-export { openCommandPalette } from "./CommandPaletteLoader";
+export { openCommandPalette } from "./palette-keys";
 
 /**
  * ⌘K / Ctrl+K: jump anywhere in the app by typing. A Radix dialog (focus trap, Escape, focus return) around a cmdk

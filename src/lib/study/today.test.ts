@@ -20,11 +20,11 @@ describe("Today", () => {
 
   it("continue where you left off: the latest saved session, not an arena one", () => {
     const meta = {
-      a: { type: "quiz", preview: "cells · 3/5 answered", updated: "2026-11-05T10:00:00Z", title: "bio.pdf" },
+      a: { type: "quiz", preview: "cells, 3/5 answered", updated: "2026-11-05T10:00:00Z", title: "bio.pdf" },
       b: { type: "arena", preview: "boss", updated: "2026-11-06T10:00:00Z" },
       c: { type: "notes", preview: "key concepts", updated: "2026-11-04T10:00:00Z" },
     };
-    expect(lastSession(meta)).toEqual({ id: "a", type: "quiz", label: "Quiz", preview: "cells · 3/5 answered", title: "bio.pdf" });
+    expect(lastSession(meta)).toEqual({ id: "a", type: "quiz", label: "Quiz", preview: "cells, 3/5 answered", title: "bio.pdf" });
     expect(lastSession({})).toBeNull();
   });
 

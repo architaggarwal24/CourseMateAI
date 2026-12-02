@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Coins, Gem, Hammer, PawPrint, Sparkles } from "@/components/ui/icons";
+import { Check, Coins, Gem, Hammer, PawPrint, Star } from "@/components/ui/icons";
 import PixelSprite from "@/components/arena/pixel/PixelSprite";
 import ItemArt from "@/components/champion/ItemArt";
 import { Badge, Button, EmptyState } from "@/components/ui";
@@ -87,9 +87,9 @@ function Detail({ it, name, coins, commons, rares }: { it: ForgeItem; name: stri
   const [busy, setBusy] = useState(false);
   const n = it.next;
   const costs = n ? [
-    { key: "xp", label: "XP from fights", have: Math.min(it.xp, n.xp), need: n.xp, icon: <Sparkles size={13} aria-hidden="true" /> },
+    { key: "xp", label: "XP from fights", have: Math.min(it.xp, n.xp), need: n.xp, icon: <Star size={13} aria-hidden="true" /> },
     { key: "coins", label: "Coins", have: coins, need: n.coins, icon: <Coins size={13} aria-hidden="true" /> },
-    { key: "common", label: "Common materials", have: commons, need: n.common, icon: <Sparkles size={13} aria-hidden="true" /> },
+    { key: "common", label: "Common materials", have: commons, need: n.common, icon: <Gem size={13} aria-hidden="true" /> },
     ...(n.rare ? [{ key: "rare", label: "Rare materials", have: rares, need: n.rare, icon: <Gem size={13} aria-hidden="true" /> }] : []),
   ] : [];
   const short = costs.filter((c) => c.have < c.need);
@@ -169,7 +169,7 @@ export default function ForgeTab() {
       <aside className="hero-split__side" aria-label="Forge">
         <div className="forge-wallet" aria-label="Your materials">
           <span className="forge-mat"><Coins size={14} aria-hidden="true" /><strong className="pixel-font">{coins.toLocaleString("en-US")}</strong> coins</span>
-          <span className="forge-mat"><Sparkles size={14} aria-hidden="true" /><strong className="pixel-font">{commons}</strong> common</span>
+          <span className="forge-mat"><Gem size={14} aria-hidden="true" /><strong className="pixel-font">{commons}</strong> common</span>
           <span className="forge-mat"><Gem size={14} aria-hidden="true" /><strong className="pixel-font">{rares}</strong> rare</span>
         </div>
         {view.materials.length > 0 && (

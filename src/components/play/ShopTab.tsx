@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Coins, Eye, Lock, ShoppingBag, Sparkles, Swords } from "@/components/ui/icons";
+import { Check, Coins, Eye, Lock, ShoppingBag, Swords, Zap } from "@/components/ui/icons";
 import PixelSprite from "@/components/arena/pixel/PixelSprite";
 import { useChampionLook } from "@/components/champion/useChampionLook";
 import { Badge, Button, EmptyState } from "@/components/ui";
@@ -71,7 +71,7 @@ function ShopActions({ item }: { item: ShopItem }) {
       </Button>
     );
   }
-  return <Button variant="primary" size="sm" loading={busy} onClick={() => { void useItem(item); }}><Sparkles size={14} aria-hidden="true" />Activate</Button>;
+  return <Button variant="primary" size="sm" loading={busy} onClick={() => { void useItem(item); }}>Activate</Button>;
 }
 
 /** Everything that can be bought and then worn or used. Clicking it opens it in the preview panel. */
@@ -160,8 +160,8 @@ function ShopChampion() {
       <p className="side-panel__coins"><Coins size={14} aria-hidden="true" /><strong className="pixel-font">{coins.toLocaleString("en-US")}</strong> coins to spend</p>
       {/* Mana is bought with real money for AI answers only (server/account/wallet.ts): pointed to here, never sold for coins */}
       <p className="side-panel__hint" data-testid="shop-mana">
-        <Sparkles size={14} aria-hidden="true" />
-        <span>Out of AI for today? <Link href="/account/usage#mana">Mana packs</Link> keep your tutor on the full model. They cost real money, only pay for AI answers and aren&apos;t coins.</span>
+        <Zap size={14} aria-hidden="true" />
+        <span>Out of AI for today? <Link href="/account/usage#mana">Mana packs</Link> keep your tutor on the full model. They are paid for in rupees, only pay for AI answers and aren&apos;t coins.</span>
       </p>
     </div>
   );

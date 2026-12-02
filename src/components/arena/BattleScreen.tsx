@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { Brain, ChevronRight, Flag, Flame, FlaskConical, Hourglass, Pause, Scissors, ShieldCheck, Swords, Zap } from "@/components/ui/icons";
+import { Brain, Flag, Flame, FlaskConical, Hourglass, Pause, Scissors, ShieldCheck, Swords, Zap } from "@/components/ui/icons";
 import { tauntLine } from "@/lib/arena/emotes";
 import { music } from "@/lib/sound/chip";
 import SoundToggle from "@/components/fx/SoundToggle";
@@ -291,7 +291,7 @@ export default function BattleScreen({ arena, context }: { arena: Arena; context
             <UltimateMeter kit={battle.kit} compact />
             {battle.kit?.signature && (
               <span className="arena-ult__sig fight-hud__sig" title={battle.kit.signature.text}>
-                Signature weapon · {battle.kit.signature.name}<span className="sr-only">: {battle.kit.signature.text}</span>
+                Signature weapon: {battle.kit.signature.name}<span className="sr-only">: {battle.kit.signature.text}</span>
               </span>
             )}
             <GearChips stats={battle.gear} className="gear-chips--tiny" />
@@ -556,7 +556,7 @@ export default function BattleScreen({ arena, context }: { arena: Arena; context
           {!over && outcome.next_intent && <div className="arena-verdict__next"><span className="arena-stat__label">Next, the boss:</span><Intent intent={outcome.next_intent} compact /></div>}
           <AdvanceBar at={advanceAt} total={outcome.correct ? 1800 : 6000} />
           <div className="arena-verdict__actions">
-            <Button ref={nextRef} variant="primary" onClick={next}>{over ? "See result" : <>Continue <ChevronRight size={16} aria-hidden="true" /></>}</Button>
+            <Button ref={nextRef} variant="primary" onClick={next}>{over ? "See result" : "Continue"}</Button>
           </div>
         </motion.section>
       )}

@@ -104,7 +104,7 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
   useEffect(() => {
     if (!quiz || !topic) return;
     const { score } = computeScore();
-    saveSessionData(historyId, "quiz", `${topic} · ${Object.keys(answers).length}/${quiz.questions.length} answered`, {
+    saveSessionData(historyId, "quiz", `${topic}, ${Object.keys(answers).length}/${quiz.questions.length} answered`, {
       quiz, topic, answers, currentQ, score, quizId: quizId ?? undefined, feedback,
     } as SavedQuiz, topic);
     rememberSession("quiz", documentId, historyId);       // reopens here, on this question, next time
@@ -134,7 +134,7 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
         console.error("Award rewards failed:", e);
       }
       // Save completed state
-      saveSessionData(historyId, "quiz", `${topic} · ${score}/${total} (${Math.round(acc * 100)}%)`, {
+      saveSessionData(historyId, "quiz", `${topic}, ${score}/${total} (${Math.round(acc * 100)}%)`, {
         quiz, topic, answers, currentQ, score, quizId: quizId ?? undefined, feedback,
       } as SavedQuiz, topic);
     };
@@ -172,7 +172,7 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
       const data = await generateQuiz(finalTopic, finalNum, finalType, sessionId, level);
       if (!data?.content?.questions?.length) throw new NothingMade("Quiz generation failed. Make sure a PDF is uploaded.");
       const id = crypto.randomUUID();
-      saveSessionData(id, "quiz", `${finalTopic} · 0/${data.content.questions.length} answered`, {
+      saveSessionData(id, "quiz", `${finalTopic}, 0/${data.content.questions.length} answered`, {
         quiz: data.content, topic: finalTopic, answers: {}, currentQ: 0, score: 0, quizId: data.quiz_id ?? undefined, feedback: {},
       } as SavedQuiz, finalTopic);
       rememberSession("quiz", scope, id);
@@ -327,7 +327,7 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
   if (isComplete) {
     return shell(
       <>
-        {toolbar("Quiz complete", `${topic} · ${quiz.questions.length} ${quiz.questions.length === 1 ? "question" : "questions"}`)}
+        {toolbar("Quiz complete", `${topic}, ${quiz.questions.length} ${quiz.questions.length === 1 ? "question" : "questions"}`)}
         <QuizReview topic={topic} questions={quiz.questions} answers={answers} verdict={feedbackFor} onNewQuiz={handleRestart}
           summary={summary} onRetryMissed={quizId && summary?.missed.length ? () => { void handleRetryMissed(); } : undefined} retrying={retrying} />
       </>,

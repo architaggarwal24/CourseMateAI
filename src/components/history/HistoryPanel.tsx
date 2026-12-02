@@ -85,7 +85,6 @@ export default function HistoryPanel({ activeMode = "all", onSelect, onNew, onCl
                     <span className="flex items-center gap-2 text-xs text-fg-muted">
                       <span className="text-fg-2">{mode.icon(14)}</span>
                       <span className="font-medium text-fg-2">{mode.label}</span>
-                      <span aria-hidden="true">·</span>
                       <time dateTime={meta.updated} title={when.full}>{when.text}</time>
                     </span>
                     <span className="mt-1.5 block text-sm leading-[1.5] text-fg line-clamp-2">

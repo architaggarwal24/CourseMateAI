@@ -34,7 +34,7 @@ export default function PrivacyPage() {
       <h2>Children</h2>
       <p>The service is for students aged 12 and over. Everyone confirms their age when they create an account.</p>
       <h2>Contact</h2>
-      <p>{OPERATOR.name} · <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a></p>
+      <p>{OPERATOR.name}, <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a></p>
     </>
   );
 }

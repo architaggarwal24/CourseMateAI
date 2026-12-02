@@ -58,7 +58,7 @@ describe("the Adventurer card (two worlds, Stage 7)", () => {
     expect(card.textContent).toContain("archit");
     expect(card.textContent).toContain("7 bosses");
     expect(card.textContent).toContain("5/13 hunted");
-    expect(card.textContent).toContain("Latest: First Blood · Scholar");
+    expect(card.textContent).toContain("Latest: First Blood, Scholar");
     // drawing: a 2D context that records what it drew, and a blob for the file
     const drawn: string[] = [];
     const ctx = new Proxy({} as Record<string, unknown>, { get: (t, k) => (k in t ? t[k as string] : k === "fillText" ? (s: string) => drawn.push(s)

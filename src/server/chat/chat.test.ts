@@ -60,10 +60,10 @@ describe("POST /chat", () => {
     const id = await uploadPdf(b, "Bio.pdf", BIO);
     const r = await json(await chat.POST(b.request("/api/v1/chat", { body: { question: "How do mitochondria make ATP?", session_id: id } })));
     expect(r).toMatchObject({ mode: "chat", content: "Mitochondria make ATP [1].", blocked: false });
-    expect(r.citations[0]).toMatchObject({ n: 1, doc_id: id, doc_name: "Bio.pdf", page: 2, label: "Bio.pdf · p.2" });
-    expect(r.sources[0]).toBe("Bio.pdf · p.2");
+    expect(r.citations[0]).toMatchObject({ n: 1, doc_id: id, doc_name: "Bio.pdf", page: 2, label: "Bio.pdf, p.2" });
+    expect(r.sources[0]).toBe("Bio.pdf, p.2");
     const prompt = llm.calls.at(-1)!.messages.at(-1)!.content;
-    expect(prompt).toContain("[1] (Bio.pdf · p.2)");
+    expect(prompt).toContain("[1] (Bio.pdf, p.2)");
     expect(llm.calls.at(-1)!.target).toBe("gemini:flash-lite");             // Apprentice's strong job: the fast model first
     const u = await json(await usage.GET(b.request("/api/v1/account/usage")));
     expect(u.used.ai_calls_day).toBe(1);
@@ -168,7 +168,7 @@ describe("POST /chat", () => {
     expect(llm.calls.map((c) => c.target)).not.toContain("workers-ai:@cf/google/gemma-4-26b-a4b-it");   // no rewrite needed
     const last = llm.calls.at(-1)!.messages;
     expect(last[0].content).toMatch(/MODE: Quiz me/);
-    expect(last.at(-1)!.content).toContain("[1] (Bio.pdf · p.2)");             // searched for the last topic
+    expect(last.at(-1)!.content).toContain("[1] (Bio.pdf, p.2)");             // searched for the last topic
   });
 
   it("a follow-up is rewritten (a small job, on Workers AI) before searching", async () => {

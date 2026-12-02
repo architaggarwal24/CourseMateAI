@@ -1,20 +1,16 @@
-// The landing page (logged-out visitors at "/"): what CourseMateAI is, then a scroll story of one PDF page becoming
-// an answer, a quiz, flashcards and finally a boss fight, the game, the rest of the tools, the plans and the common
-// questions, then a way in. Server-rendered; the story's step tracking and the pixel sprites are small client islands.
-import Link from "next/link";
-import dynamic from "next/dynamic";
-import {
-  BookMarked, CheckCircle2, FileText, GraduationCap, Layers, Map as MapIcon, MessageSquare, ShieldCheck, Sparkles, Swords, Trophy,
-} from "@/components/ui/icons";
-import ThemeScope from "@/components/ui/ThemeScope";
-import ButtonLink from "@/components/ui/ButtonLink";
-import { ROUTES } from "@/lib/routes";
+// The landing page (logged-out visitors at "/"), built as a product page: the name edge to edge with the product over
+// it, specs pinned to the corners and one dock for the controls; then a one-sentence thesis, a sticky dissection of
+// the product, one full-bleed close-up, two close-ups that each carry one number from the code, a hairline spec
+// table with footnoted measurements, the one review (only when a real one is set) and a plain way in above the
+// wordmark. One background, one type family, two text colours (ink and muted), no section dividers.
+import { MEASURED } from "@/lib/landing/measured";
+import { REVIEW } from "@/lib/landing/review";
+import { HEROES } from "@/lib/pixel/heroes";
 import { SiteFooter, SiteHeader } from "./SiteChrome";
-import Story from "./Story";
+import HeroStage from "./HeroStage";
+import Dissection from "./Dissection";
+import ConversionStrip from "./ConversionStrip";
 import "./landing.css";
-
-const LandingDuel = dynamic(() => import("./LandingDuel"));
-const HeroTile = dynamic(() => import("./HeroTile"));
 
 export interface LandingPlan {
   tier: string; name: string; tagline: string; price_month: number;
@@ -22,170 +18,126 @@ export interface LandingPlan {
   highlights: string[];
 }
 
-const FEATURES = [
-  { icon: <MessageSquare size={20} />, title: "A tutor that knows your notes", text: "Ask anything about your PDFs and get a clear answer with the page it came from. If the answer isn't in your material, it says so." },
-  { icon: <CheckCircle2 size={20} />, title: "Quizzes from your own material", text: "Multiple choice, true/false or a mix, each with an explanation and the page to read again." },
-  { icon: <Layers size={20} />, title: "Flashcards that come back on time", text: "A daily review that brings each card back just before you'd forget it (spaced repetition)." },
-  { icon: <FileText size={20} />, title: "Notes in seconds", text: "Summaries, outlines and key terms for a topic or a whole chapter, linked to the pages." },
-  { icon: <MapIcon size={20} />, title: "See how it all connects", text: "A concept map of your course: open any idea to quiz yourself on it." },
-  { icon: <GraduationCap size={20} />, title: "Mock exams", text: "A timed exam across your course, with a report of what to revise." },
-];
-
-const FAQ = [
-  { q: "Is it free?", a: "Yes. The Apprentice plan is free for good and has every core tool. Paid plans add more PDFs, more AI answers a day and exam tools." },
-  { q: "Does the AI make things up?", a: "It answers from your PDFs and shows the page for each point. When your material doesn't cover something, it tells you instead of guessing." },
-  { q: "Who can see my PDFs?", a: "Only you. Your files are private to your account, and you can delete any of them (or your whole account) at any time." },
-  { q: "What files work?", a: "PDFs with real text: lecture slides, book chapters, notes exported to PDF. Scanned pages without text can't be read yet." },
-  { q: "Does it work on my phone?", a: "Yes. It runs in the browser and can be installed like an app on Android and iPhone." },
-];
+/** Facts about the game the page quotes, counted from the game's own data (src/app/page.tsx). */
+export interface GameFacts { creatures: number; myths: number; tiers: number }
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+const count = (n: number) => n.toLocaleString("en-US");
 
-export default function Landing({ plans }: { plans: LandingPlan[] }) {
+export default function Landing({ plans, game }: { plans: LandingPlan[]; game: GameFacts }) {
+  const free = plans.find((p) => p.price_month === 0) ?? plans[0];
+  const paid = plans.filter((p) => p.price_month > 0);
+  const cheapest = paid.reduce((a, b) => (b.price_month < a.price_month ? b : a), paid[0]);
+  const top = plans[plans.length - 1];
+  const price = cheapest ? `Free, or ${inr(cheapest.price_month)} a month` : "Free";
+
+  const chapters = [
+    { title: "The answer shows its page",
+      text: "Ask about your PDF and each point comes back with the page it came from, so you can check it against your own notes." },
+    { title: "Then it asks you",
+      text: "Quiz me turns the same pages into questions, and Review brings each card back on the day you are about to forget it." },
+    { title: "Then the chapter fights back",
+      text: `In the Hero area, the topics you miss become a creature to beat. There are ${count(HEROES.length)} champions to fight with and ${count(game.creatures)} creatures to hunt.` },
+  ];
+
+  const specs: { label: string; value: React.ReactNode }[] = [
+    { label: "price", value: <>Free on {free.name}. {paid.map((p) => `${p.name} ${inr(p.price_month)}`).join(", ")} a month.</> },
+    { label: "documents", value: <>{count(free.limits.documents)} PDFs on {free.name}, up to {count(top.limits.documents)} on {top.name}</> },
+    { label: "file size", value: <>PDFs up to {free.limits.pdf_mb} MB on {free.name}, {top.limits.pdf_mb} MB on {top.name}</> },
+    { label: "ai answers", value: <>{count(free.limits.ai_calls_day)} a day on {free.name}, up to {count(top.limits.ai_calls_day)} a day on {top.name}</> },
+    { label: "reads", value: "PDF, Word, PowerPoint, Excel, plain text and photos of pages" },
+    { label: "runs on", value: "Any current browser, and installs as an app on Android and iPhone" },
+    { label: "trash", value: "Deleted PDFs and courses wait 30 days before they are gone" },
+    { label: "slow phone", value: <>{MEASURED.usable.value}<sup>1</sup> until the page answers, first paint done in {MEASURED.lcp.value}<sup>2</sup></> },
+  ];
+
   return (
-    <div className="landing">
+    <div className="lp">
       <SiteHeader links={[
-        { href: "#how", label: "How it works" }, { href: "#play", label: "The game" }, { href: "/features", label: "Features" },
-        { href: "/tools", label: "Free tools" }, { href: "#plans", label: "Plans" }, { href: "#faq", label: "FAQ" },
+        { href: "#how", label: "How it works" }, { href: "#game", label: "The game" }, { href: "/features", label: "Features" },
+        { href: "/tools", label: "Free tools" }, { href: "#plans", label: "Plans" },
       ]} />
 
       <main id="main-content" tabIndex={-1} className="outline-none">
-        <section className="landing-hero" aria-labelledby="landing-title">
-          <div className="landing-hero__copy">
-            <p className="landing-eyebrow fx-rise"><Sparkles size={13} aria-hidden="true" />Free to start · no card needed</p>
-            <h1 id="landing-title" className="landing-hero__title fx-rise fx-rise--1">
-              Your PDFs, turned into a <span className="landing-hero__mark">tutor</span>.
-            </h1>
-            <p className="landing-hero__lede fx-rise fx-rise--2">
-              Upload your course notes. Ask questions and get answers that show the page. Make quizzes, flashcards and
-              notes from your own material, and watch a pixel hero level up while you learn.
-            </p>
-            <div className="landing-hero__cta fx-rise fx-rise--3">
-              <ButtonLink href={ROUTES.signup} variant="primary">Start studying free</ButtonLink>
-              <ButtonLink href="#how" variant="secondary">See how it works</ButtonLink>
-            </div>
-            <ul className="landing-hero__trust" aria-label="Why students like it">
-              <li><ShieldCheck size={15} aria-hidden="true" />Answers show their page</li>
-              <li><Layers size={15} aria-hidden="true" />Spaced-repetition review</li>
-              <li><Trophy size={15} aria-hidden="true" />Streaks, quests and boss fights</li>
-            </ul>
+        <section className="lp-hero" aria-labelledby="landing-title">
+          <h1 id="landing-title" className="lp-hero__name">CourseMateAI</h1>
+          <div className="lp-hero__corners">
+            <p className="lp-corner lp-corner--tl">Your PDFs, turned into a tutor that shows the page it read.</p>
+            <p className="lp-corner lp-corner--tr">{count(free.limits.documents)} PDFs and {count(free.limits.ai_calls_day)} answers a day on the free plan</p>
+            <p className="lp-corner lp-corner--bl">Quizzes, flashcards, notes and a review that comes back on time</p>
+            <p className="lp-corner lp-corner--br">{count(game.creatures)} creatures to beat with what you studied</p>
           </div>
+          <HeroStage price={price} />
+        </section>
 
-          {/* the desk: a marked-up page, the answer it gave, and a window into the Hero area (decorative) */}
-          <div className="landing-desk" aria-hidden="true">
-            <div className="landing-desk__page fx-rise fx-rise--shot">
-              <p className="landing-desk__head"><span>Biology · Chapter 4</span><span>p. 12</span></p>
-              <p className="landing-desk__h">Cellular respiration</p>
-              <p className="landing-desk__line"><mark className="landing-desk__mark">Mitochondria turn glucose into ATP,</mark> the energy a cell spends on almost everything it does.</p>
-              <span className="sv-bar" /><span className="sv-bar sv-bar--short" />
-              <p className="landing-desk__line">In the <mark className="landing-desk__mark landing-desk__mark--2">Krebs cycle</mark>, each turn releases two molecules of CO₂.</p>
-              <span className="sv-bar" /><span className="sv-bar sv-bar--mid" />
-            </div>
-            <div className="landing-desk__answer fx-rise fx-rise--4">
-              <p className="landing-desk__label"><MessageSquare size={12} />Tutor</p>
-              <p>They make <strong>ATP</strong>, the energy a cell spends <span className="landing-cite">p. 12</span></p>
-            </div>
-            <ThemeScope theme="play">
-              <div className="landing-desk__tile fx-rise fx-rise--5">
-                <HeroTile />
-                <p className="landing-desk__lv"><span>Lv 7</span><span className="tabular-nums">+25 XP</span></p>
-              </div>
-            </ThemeScope>
+        <section className="lp-thesis" aria-label="What it does">
+          <p className="lp-thesis__text">
+            Upload a chapter, and CourseMateAI turns it into <span className="lp-mark">answers that cite their page</span>, questions from your own notes,
+            and a creature made of what you got wrong.
+          </p>
+        </section>
+
+        <section id="how" className="lp-section" aria-labelledby="how-title">
+          <h2 id="how-title" className="sr-only">How it works</h2>
+          <Dissection chapters={chapters} />
+        </section>
+
+        <figure className="lp-macro">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a fixed picture from /public */}
+          <img src="/landing/macro-answer.webp" width={2301} height={330} loading="lazy" decoding="async" className="lp-macro__img"
+            alt="A tutor answer, enlarged: mitochondria turn glucose into ATP, with the page it came from marked 1, and muscle cells carry the most mitochondria, marked 2." />
+          <figcaption className="lp-macro__caption">A tutor answer about Cell Biology.pdf, citing pages 12 and 14, at three times screen size.</figcaption>
+        </figure>
+
+        <section className="lp-section lp-split lp-split--7-5" aria-labelledby="review-title">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a fixed picture from /public */}
+          <img src="/landing/review-card.webp" width={1580} height={790} loading="lazy" decoding="async" className="lp-split__img"
+            alt="A review card: which organelle makes most of the cell's ATP, answered Mitochondria, with four grades below it: Again in 1 minute, Hard in 6 minutes, Good in 10 minutes, Easy in 8 days." />
+          <div className="lp-split__text">
+            <p className="lp-metric">4</p>
+            <h2 id="review-title" className="lp-split__title">grades on every review card</h2>
+            <p className="lp-split__body">Each grade sets when the card comes back. Again brings it back in a minute; Easy, days later.</p>
           </div>
         </section>
 
-        <section id="how" className="landing-section landing-story" aria-labelledby="how-title">
-          <div className="landing-section__head">
-            <p className="landing-kicker">How it works</p>
-            <h2 id="how-title" className="landing-h2">Follow one page from your PDF</h2>
-            <p className="landing-section__lede">Scroll on: the same page becomes an answer, a quiz, a set of flashcards and a boss fight.</p>
+        <section id="game" className="lp-section lp-split lp-split--4-8" aria-labelledby="game-title">
+          <div className="lp-split__text">
+            <p className="lp-metric">{count(game.creatures)}</p>
+            <h2 id="game-title" className="lp-split__title">creatures to hunt, from {count(game.myths)} mythologies</h2>
+            <p className="lp-split__body">The Bestiary opens tier by tier, {count(game.tiers)} in all, as you beat what is already on its pages.</p>
           </div>
-          <Story />
+          {/* eslint-disable-next-line @next/next/no-img-element -- a fixed picture from /public */}
+          <img src="/landing/bestiary.webp" width={1492} height={960} loading="lazy" decoding="async" className="lp-split__img"
+            alt="The Bestiary, an old book open at its contents: tier one, beasts of the wilds, with the Minotaur, Cyclops, Oni and Kitsune; the other tiers still sealed." />
         </section>
 
-        <ThemeScope theme="play">
-        <section id="play" className="landing-play" aria-labelledby="play-title">
-          <div className="landing-play__inner">
-            <div className="landing-play__copy">
-              <p className="landing-kicker landing-kicker--play">The Hero area</p>
-              <h2 id="play-title" className="landing-h2 landing-h2--play">Beat bosses with what you learned</h2>
-              <p>Pick a champion and battle creatures from myth. Every question is from your course, so a right answer is a hit and a wrong one is a lesson.</p>
-              <ul className="landing-play__list">
-                <li><Swords size={15} aria-hidden="true" />Boss fights built from your PDFs</li>
-                <li><Trophy size={15} aria-hidden="true" />Daily quests, streaks and a daily chest</li>
-                <li><BookMarked size={15} aria-hidden="true" />A Bestiary that fills in as you win</li>
-              </ul>
-            </div>
-            <LandingDuel />
-          </div>
-        </section>
-        </ThemeScope>
-
-        <section id="features" className="landing-section" aria-labelledby="features-title">
-          <div className="landing-section__head">
-            <p className="landing-kicker">The whole kit</p>
-            <h2 id="features-title" className="landing-h2">Everything you need before the exam</h2>
-            <p className="landing-section__lede">Built on your own material, so you revise what your teacher actually covered.</p>
-          </div>
-          <ul className="landing-features">
-            {FEATURES.map((f) => (
-              <li key={f.title} className="landing-feature">
-                <span className="landing-feature__icon" aria-hidden="true">{f.icon}</span>
-                <h3 className="landing-h3">{f.title}</h3>
-                <p>{f.text}</p>
-              </li>
-            ))}
-          </ul>
-          <p className="landing-center"><Link href="/features" className="landing-more">See what each feature does, and which plan has it →</Link></p>
+        <section id="plans" className="lp-section lp-specs" aria-labelledby="specs-title">
+          <h2 id="specs-title" className="lp-specs__title">Specifications</h2>
+          <table className="lp-specs__table">
+            <tbody>
+              {specs.map((s) => (
+                <tr key={s.label}><th scope="row">{s.label}</th><td>{s.value}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <ol className="lp-specs__notes">
+            <li>{MEASURED.usable.how}</li>
+            <li>{MEASURED.lcp.how}</li>
+          </ol>
         </section>
 
+        {REVIEW && (
+          <section className="lp-section lp-review" aria-label="What a student said">
+            <blockquote className="lp-review__quote">
+              <p><span className="lp-review__mark" aria-hidden="true">“</span>{REVIEW.quote}</p>
+            </blockquote>
+            <p className="lp-review__by">{REVIEW.name}{REVIEW.detail ? `, ${REVIEW.detail}` : ""}</p>
+          </section>
+        )}
 
-        <section id="plans" className="landing-section" aria-labelledby="plans-title">
-          <div className="landing-section__head">
-            <p className="landing-kicker">Plans</p>
-            <h2 id="plans-title" className="landing-h2">Start free. Upgrade when the exams get serious.</h2>
-          </div>
-          <ul className="landing-plans">
-            {plans.map((p) => (
-              <li key={p.tier} className="landing-plan" data-tier={p.tier}>
-                <h3 className="landing-h3">{p.name}</h3>
-                <p className="landing-plan__price">{p.price_month ? <>{inr(p.price_month)}<span>/month</span></> : "Free"}</p>
-                <p className="landing-plan__tag">{p.tagline}</p>
-                <ul className="landing-plan__list">
-                  <li>{p.limits.courses} {p.limits.courses === 1 ? "course" : "courses"} · {p.limits.documents} PDFs</li>
-                  <li>{p.limits.ai_calls_day} AI answers a day</li>
-                  {p.highlights.map((h) => <li key={h}>{h}</li>)}
-                </ul>
-              </li>
-            ))}
-          </ul>
-          <div className="landing-center">
-            <ButtonLink href={ROUTES.signup} variant="primary">Create your free account</ButtonLink>
-          </div>
-        </section>
-
-        <section id="faq" className="landing-section landing-section--narrow" aria-labelledby="faq-title">
-          <div className="landing-section__head">
-            <p className="landing-kicker">Questions</p>
-            <h2 id="faq-title" className="landing-h2">Good to know</h2>
-          </div>
-          <div className="landing-faq">
-            {FAQ.map((f) => (
-              <details key={f.q} className="landing-faq__item">
-                <summary>{f.q}</summary>
-                <p>{f.a}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-
-        <section className="landing-final" aria-labelledby="final-title">
-          <h2 id="final-title" className="landing-h2">Your next exam, sorted.</h2>
-          <p>Make a course, add a PDF and ask your first question in under a minute.</p>
-          <div className="landing-hero__cta">
-            <ButtonLink href={ROUTES.signup} variant="primary">Start studying free</ButtonLink>
-            <ButtonLink href={ROUTES.login} variant="ghost">I have an account</ButtonLink>
-          </div>
+        <section id="start" className="lp-section lp-close" aria-labelledby="start-title">
+          <h2 id="start-title" className="sr-only">Start</h2>
+          <ConversionStrip plans={plans.map((p) => ({ tier: p.tier, name: p.name, price_month: p.price_month, tagline: p.tagline }))} />
         </section>
       </main>
 

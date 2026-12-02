@@ -12,8 +12,8 @@ import { deleteForever, fetchTrash, restoreItem, type TrashItem } from "@/lib/st
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short" });
 
 function detail(i: TrashItem): string {
-  if (i.kind === "course") return `Course · ${i.documents ?? 0} ${i.documents === 1 ? "PDF" : "PDFs"}`;
-  return `PDF${i.pages ? ` · ${i.pages} ${i.pages === 1 ? "page" : "pages"}` : ""}${i.courses ? ` · in ${i.courses} ${i.courses === 1 ? "course" : "courses"}` : ""}`;
+  if (i.kind === "course") return `Course, ${i.documents ?? 0} ${i.documents === 1 ? "PDF" : "PDFs"}`;
+  return `PDF${i.pages ? `, ${i.pages} ${i.pages === 1 ? "page" : "pages"}` : ""}${i.courses ? `, in ${i.courses} ${i.courses === 1 ? "course" : "courses"}` : ""}`;
 }
 
 export default function TrashPanel() {
@@ -77,7 +77,7 @@ export default function TrashPanel() {
               <span className="trash__icon" aria-hidden="true">{i.kind === "course" ? <BookMarked size={18} /> : <FileText size={18} />}</span>
               <span className="trash__text">
                 <span className="trash__name">{i.name}</span>
-                <span className="trash__meta">{detail(i)} · deleted {when(i.deleted_at)}</span>
+                <span className="trash__meta">{detail(i)}, deleted {when(i.deleted_at)}</span>
               </span>
               <Badge tone={i.days_left <= 3 ? "danger" : "neutral"}>{i.days_left === 0 ? "Goes today" : `${i.days_left} ${i.days_left === 1 ? "day" : "days"} left`}</Badge>
               <span className="trash__actions">

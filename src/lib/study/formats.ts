@@ -48,6 +48,6 @@ export function pageWord(name: string, page: number): string {
 
 /** A passage's place, as citations show it: "Bio.pdf · p.2", "Cells.pptx · slide 4". */
 export function pageLabel(name: string, page: number | null | undefined): string {
-  if (name && page) return `${name} · ${pageWord(name, page)}`;
+  if (name && page) return `${name}, ${pageWord(name, page)}`;
   return name || (page ? `p.${page}` : "");
 }

@@ -415,7 +415,7 @@ export function kitHud(s: KitState) {
   return {
     champion: s.champion, meter: s.meter || 0, max: METER_MAX, ready: ready(s), active: active(s),
     passive: PASSIVES[k.passive], ultimate: ULTIMATES[k.ultimate],
-    weakness: k.weaknesses.length ? { name: k.weaknesses.map((w) => WEAKNESSES[w].name).join(" · "), text: k.weaknesses.map((w) => WEAKNESSES[w].text).join(" ") } : undefined,
+    weakness: k.weaknesses.length ? { name: k.weaknesses.map((w) => WEAKNESSES[w].name).join(", "), text: k.weaknesses.map((w) => WEAKNESSES[w].text).join(" ") } : undefined,
     effects: Object.fromEntries((["armed", "wall", "vanish", "fortress", "overdrive", "dome"] as const).filter((x) => s[x]).map((x) => [x, s[x]])),
     signature: s.signature && s.champion !== "hero" ? { name: SIGNATURES[s.champion].perk_name, text: SIGNATURES[s.champion].perk_text, finisher: SIGNATURES[s.champion].finisher } : null,
     style: k.style ? { id: k.style, name: STYLES[k.style].name } : null,

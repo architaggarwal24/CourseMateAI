@@ -89,7 +89,7 @@ export default function ExamRunner({ exam, onSubmit, submitting }: { exam: Exam;
               aria-label={`Time left: ${clock(left)}`}>
           <Clock size={15} aria-hidden="true" />{clock(left)}
         </span>
-        <span className="text-sm text-fg-muted">{answered} of {questions.length} answered{flagged ? ` · ${flagged} flagged` : ""}</span>
+        <span className="text-sm text-fg-muted">{answered} of {questions.length} answered{flagged ? `, ${flagged} flagged` : ""}</span>
         <Button size="sm" variant="primary" onClick={() => setConfirm(true)} loading={submitting}>
           <Send size={15} aria-hidden="true" />Submit
         </Button>
@@ -126,10 +126,10 @@ export default function ExamRunner({ exam, onSubmit, submitting }: { exam: Exam;
             <Flag size={15} aria-hidden="true" />{q.flagged ? "Flagged" : "Flag for review"}
           </Button>
           {index < questions.length - 1
-            ? <Button size="sm" variant="secondary" onClick={() => go(index + 1)}>Next<ArrowRight size={15} aria-hidden="true" /></Button>
+            ? <Button size="sm" variant="secondary" onClick={() => go(index + 1)}>Next</Button>
             : <Button size="sm" variant="primary" onClick={() => setConfirm(true)}>Review &amp; submit</Button>}
         </div>
-        <p className="exam-q__keys">1–{Math.min(MAX_KEY, q.options.length)} answer · ← → move · F flag · picking the same answer again clears it</p>
+        <p className="exam-q__keys">1–{Math.min(MAX_KEY, q.options.length)} answer, ← → move, F flag, picking the same answer again clears it</p>
       </section>
 
       <Modal open={confirm} onClose={() => setConfirm(false)} title="Submit your exam?"

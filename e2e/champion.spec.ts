@@ -24,10 +24,10 @@ test("choosing a champion saves it on the account and every avatar shows it", as
   await expect(header(page)).toHaveAttribute("aria-label", /^Your champion, Mira/);
   await expect(headerChampion(page, "mira")).toBeVisible();
   // the picked champion's kit and mastery skins follow the pick (Phase 3 Stage 2)
-  await expect(page.getByTestId("champion-kit")).toContainText("Passive · Quiet Study");
+  await expect(page.getByTestId("champion-kit")).toContainText("Passive: Quiet Study");
   await expect(page.getByRole("list", { name: "Mira's mastery skins" }).getByRole("listitem")).toHaveCount(3);
   // Phase 1: the weakness, and the mastery % (its challenges are on the Mastery tab)
-  await expect(page.getByTestId("champion-weakness")).toContainText("Weakness · Quiet Study Flaw");
+  await expect(page.getByTestId("champion-weakness")).toContainText("Weakness: Quiet Study Flaw");
   await expect(page.getByTestId("champion-kit")).toContainText("0%Mira's mastery");
 
   // the account remembers it: a fresh load (cache cleared) comes back with Mira

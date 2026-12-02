@@ -148,7 +148,7 @@ describe("the Scholar's desk", () => {
     render(<BestiaryBook />);
     await screen.findByText(/pages written in full/);
     key("ArrowRight"); key("ArrowRight");
-    expect(screen.getByText(/\+15% HP · −7% time per question/)).toBeTruthy();
+    expect(screen.getByText(/\+15% HP, −7% time per question/)).toBeTruthy();
     expect(screen.getByText(/Labyrinth Charge, Horn Gore, Axe Cleave/)).toBeTruthy();
     const notes = screen.getByRole("list", { name: "Fight notes" });
     expect(notes.textContent).toContain("Beaten 2 of 3 fights (67%).");
@@ -170,7 +170,7 @@ describe("the Scholar's desk", () => {
     const ledger = screen.getByRole("region", { name: "Hunt record" });
     expect(ledger.textContent).toMatch(/Hunts3/);
     expect(ledger.textContent).toMatch(/Victories2/);
-    expect(ledger.textContent).toContain("1:15 · Minotaur");
+    expect(ledger.textContent).toContain("1:15, Minotaur");
     expect(screen.getByText("Seals: 0 gold, 0 silver, 1 bronze")).toBeTruthy();
     expect(ledger.textContent).toContain("Next quarry");
     expect(within(ledger).getByRole("link", { name: "Hunt" }).getAttribute("href")).toBe("/arena?hunt=oni");

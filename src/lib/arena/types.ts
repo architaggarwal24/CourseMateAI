@@ -8,7 +8,7 @@ export const DIFFICULTY_LABEL: Record<Difficulty, string> = { easy: "Easy", medi
 /** One line per difficulty. (The server sets the numbers: boss health and how hard it hits.) */
 export const DIFFICULTY_BLURB: Record<Difficulty, string> = {
   easy: "A warm-up challenge with a gentle boss.",
-  medium: "A real test. Think before you answer.",
+  medium: "A fair test of what you know. Think before you answer.",
   hard: "No mercy. The boss hits hard.",
   nightmare: "The toughest boss there is. Good luck.",
 };

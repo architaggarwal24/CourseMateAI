@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Check, Coins, Crown, Sparkles, Trophy } from "@/components/ui/icons";
+import { BookOpen, Check, Coins, Crown, Trophy, Star } from "@/components/ui/icons";
 import ItemArt from "@/components/champion/ItemArt";
 import ChampionCeremony from "@/components/champion/ChampionCeremony";
 import { ceremonyDue, useChampion } from "@/hooks/useChampion";
@@ -89,7 +89,7 @@ export default function ResultPanel({ battle, rewards, retreated, bossName, onAg
 
       {(xp > 0 || coins > 0) && (
         <p className="arena-result__rewards" aria-label="Rewards">
-          {xp > 0 && <Badge tone="accent"><Sparkles size={12} aria-hidden="true" />+{xp} XP</Badge>}
+          {xp > 0 && <Badge tone="accent"><Star size={12} aria-hidden="true" />+{xp} XP</Badge>}
           {coins > 0 && <Badge tone="reward"><Coins size={12} aria-hidden="true" />+{coins} coins</Badge>}
         </p>
       )}
@@ -97,7 +97,7 @@ export default function ResultPanel({ battle, rewards, retreated, bossName, onAg
       {result.taunt_bonus && (
         <p className="arena-result__rewards" aria-label="Taunt bonus">
           <Badge tone="danger">Taunt bonus</Badge>
-          {result.taunt_bonus.xp > 0 && <Badge tone="accent"><Sparkles size={12} aria-hidden="true" />+{result.taunt_bonus.xp} XP</Badge>}
+          {result.taunt_bonus.xp > 0 && <Badge tone="accent"><Star size={12} aria-hidden="true" />+{result.taunt_bonus.xp} XP</Badge>}
           {result.taunt_bonus.coins > 0 && <Badge tone="reward"><Coins size={12} aria-hidden="true" />+{result.taunt_bonus.coins} coins</Badge>}
         </p>
       )}
@@ -105,14 +105,14 @@ export default function ResultPanel({ battle, rewards, retreated, bossName, onAg
       {result.invasion && (
         <p className="arena-result__rewards">
           <Badge tone="danger">Invasion repelled</Badge>
-          <Badge tone="accent"><Sparkles size={12} aria-hidden="true" />+{result.invasion.xp} XP</Badge>
+          <Badge tone="accent"><Star size={12} aria-hidden="true" />+{result.invasion.xp} XP</Badge>
           <Badge tone="reward"><Coins size={12} aria-hidden="true" />+{result.invasion.coins} coins</Badge>
         </p>
       )}
       {result.season && (
         <p className="arena-result__rewards">
           <Badge tone="reward">{result.season.name}</Badge>
-          <Badge tone="accent"><Sparkles size={12} aria-hidden="true" />+{result.season.xp} XP</Badge>
+          <Badge tone="accent"><Star size={12} aria-hidden="true" />+{result.season.xp} XP</Badge>
           <Badge tone="reward"><Coins size={12} aria-hidden="true" />+{result.season.coins} coins</Badge>
         </p>
       )}
@@ -133,7 +133,7 @@ export default function ResultPanel({ battle, rewards, retreated, bossName, onAg
 
       {(result.missed?.length ?? 0) > 0 && (
         <section className="arena-loot" aria-labelledby="arena-loot-title">
-          <h3 id="arena-loot-title" className="arena-loot__title"><BookOpen size={16} aria-hidden="true" />Study scrolls · {result.missed!.length} to review</h3>
+          <h3 id="arena-loot-title" className="arena-loot__title"><BookOpen size={16} aria-hidden="true" />Study scrolls, {result.missed!.length} to review</h3>
           <ul className="arena-loot__list">
             {result.missed!.slice(0, 4).map((m, i) => (
               <li key={i} className="arena-loot__item">
@@ -172,10 +172,10 @@ function ChampionXpLine({ battle }: { battle: Battle }) {
   return (
     <section className="arena-result__champion" aria-label={`${name}'s progress`}>
       <p className="arena__text">
-        <Badge tone="accent"><Sparkles size={12} aria-hidden="true" />+{champ.xp_gained} {name} XP</Badge>{" "}
+        <Badge tone="accent"><Star size={12} aria-hidden="true" />+{champ.xp_gained} {name} XP</Badge>{" "}
         {champ.leveled_up
           ? <Badge tone="reward"><Crown size={12} aria-hidden="true" />{name} reached Lv {champ.level}!</Badge>
-          : <span className="text-muted">{name} Lv {champ.level}{nextAt ? ` · ${champ.xp}/${nextAt} XP` : " · max level"}</span>}
+          : <span className="text-muted">{name} Lv {champ.level}{nextAt ? `, ${champ.xp}/${nextAt} XP` : ", max level"}</span>}
       </p>
       {battle.result?.forge && battle.result.forge.items.length > 0 && (
         <p className="arena__text text-sm" data-testid="result-forge">
@@ -236,7 +236,7 @@ function BestiaryLine({ battle }: { battle: Battle }) {
       {b.tier_opened && <p className="pixel-font">Tier {ROMAN[b.tier_opened]} awakens: new creatures answer your summons.</p>}
       {(b.rewards.xp > 0 || b.rewards.coins > 0) && (
         <p className="arena-result__rewards">
-          {b.rewards.xp > 0 && <Badge tone="accent"><Sparkles size={12} aria-hidden="true" />+{b.rewards.xp} XP</Badge>}
+          {b.rewards.xp > 0 && <Badge tone="accent"><Star size={12} aria-hidden="true" />+{b.rewards.xp} XP</Badge>}
           {b.rewards.coins > 0 && <Badge tone="reward"><Coins size={12} aria-hidden="true" />+{b.rewards.coins} coins</Badge>}
         </p>
       )}

@@ -65,7 +65,7 @@ export default async function ChapterPage({ params }: P) {
             </nav>
             <h1 id="ch-h1" className="landing-hero__title tool-h1">{c.title}</h1>
             <p className="chapter-meta">
-              {setName} · Chapter {c.number} · {c.reviewed ? `Checked by ${c.reviewed.by} on ${longDate(c.reviewed.on)}` : "Draft: not yet checked"} · Drafted with AI help
+              {setName}, Chapter {c.number}, {c.reviewed ? `Checked by ${c.reviewed.by} on ${longDate(c.reviewed.on)}` : "Draft: not yet checked"}, Drafted with AI help
             </p>
             {c.summary.map((p, k) => <p key={k} className="feature-text">{p}</p>)}
           </section>
@@ -101,9 +101,9 @@ export default async function ChapterPage({ params }: P) {
           <section className="landing-section landing-section--narrow" aria-labelledby="nav-h">
             <h2 id="nav-h" className="landing-h2 feature-h2">More chapters</h2>
             <p className="feature-text chapter-nav">
-              {prev && <Link href={chapterPath(s, prev)}>← Chapter {prev.number}: {prev.title}</Link>}
+              {prev && <Link href={chapterPath(s, prev)}>Previous: Chapter {prev.number}, {prev.title}</Link>}
               <Link href={setPath(s)}>All {setName} chapters</Link>
-              {next && <Link href={chapterPath(s, next)}>Chapter {next.number}: {next.title} →</Link>}
+              {next && <Link href={chapterPath(s, next)}>Next: Chapter {next.number}, {next.title}</Link>}
             </p>
           </section>
         </article>

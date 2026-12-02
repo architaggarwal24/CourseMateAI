@@ -26,8 +26,8 @@ import ChatView from "@/components/chat/ChatView";
 import PdfViewer, { resetPdfCache } from "./PdfViewer";
 
 const CITES = [
-  { n: 1, doc_id: "d1", doc_name: "bio.pdf", page: 4, label: "bio.pdf · p.4", snippet: "Mitochondria produce ATP…", text: "Mitochondria produce ATP through respiration." },
-  { n: 2, doc_id: "d2", doc_name: "chem.pdf", page: 2, label: "chem.pdf · p.2", snippet: "Bonds…", text: "Covalent bonds share electrons." },
+  { n: 1, doc_id: "d1", doc_name: "bio.pdf", page: 4, label: "bio.pdf, p.4", snippet: "Mitochondria produce ATP…", text: "Mitochondria produce ATP through respiration." },
+  { n: 2, doc_id: "d2", doc_name: "chem.pdf", page: 2, label: "chem.pdf, p.2", snippet: "Bonds…", text: "Covalent bonds share electrons." },
 ];
 
 function server(file: () => Response) {
@@ -38,7 +38,7 @@ function server(file: () => Response) {
     if (path.endsWith("/chat/stream")) {
       const b = sseBody();
       b.push(frame("token", { text: "ATP comes from mitochondria [1], bonds from electrons [2]." }));
-      b.push(frame("sources", { mode: "chat", sources: ["bio.pdf · p.4", "chem.pdf · p.2"], citations: CITES, blocked: false,
+      b.push(frame("sources", { mode: "chat", sources: ["bio.pdf, p.4", "chem.pdf, p.2"], citations: CITES, blocked: false,
                                 needs_clarification: false, rewards: null }));
       b.close();
       return new Response(b.stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
@@ -66,7 +66,7 @@ describe("page-linked citations", () => {
     await ask("Where does ATP come from?");
     expect(screen.getByRole("button", { name: "Source 1" }).textContent).toBe("1");
     expect(screen.getAllByRole("button", { name: /^Open source/ }).map((b) => b.textContent))
-      .toEqual(["Open source [1]bio.pdf · p.4", "Open source [2]chem.pdf · p.2"]);
+      .toEqual(["Open source [1]bio.pdf, p.4", "Open source [2]chem.pdf, p.2"]);
     const marker = screen.getByRole("button", { name: "Source 1" });
     marker.focus();
     fireEvent.click(marker);
@@ -102,9 +102,9 @@ describe("page-linked citations", () => {
 
   it("a Word, PowerPoint or Excel file shows the cited passage as text, named by slide or part, with nothing downloaded", async () => {
     const log = server(() => json(500, {}));
-    render(<PdfViewer onClose={() => {}} citation={{ n: 3, doc_id: "d7", doc_name: "Cells.pptx", page: 3, label: "Cells.pptx · slide 3", snippet: "Ribosomes", text: "Ribosomes make proteins." } as never} />);
+    render(<PdfViewer onClose={() => {}} citation={{ n: 3, doc_id: "d7", doc_name: "Cells.pptx", page: 3, label: "Cells.pptx, slide 3", snippet: "Ribosomes", text: "Ribosomes make proteins." } as never} />);
     expect(await screen.findByText("This file is kept as its text, so the cited passage is shown here.")).toBeTruthy();
-    expect(screen.getByText("Source [3] · cited on slide 3")).toBeTruthy();
+    expect(screen.getByText("Source [3], cited on slide 3")).toBeTruthy();
     expect(screen.getByText("Ribosomes make proteins.")).toBeTruthy();
     expect(log).toEqual([]);
     expect(pdfjs.opened).toEqual([]);

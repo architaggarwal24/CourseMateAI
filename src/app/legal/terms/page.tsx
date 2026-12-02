@@ -30,7 +30,7 @@ export default function TermsPage() {
       <h2>Ending</h2>
       <p>You can delete your account at any time in Account → Settings; your documents and data are deleted with it. A PDF or course you delete waits in Account → Trash for 30 days, then it is deleted for good. These terms are governed by the laws of India.</p>
       <h2>Contact</h2>
-      <p>{OPERATOR.name} · <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a></p>
+      <p>{OPERATOR.name}, <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a></p>
     </>
   );
 }

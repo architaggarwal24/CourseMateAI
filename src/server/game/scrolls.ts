@@ -141,7 +141,7 @@ export function storyDef(id: string) {
   if (!m || !(CHAMPIONS as readonly string[]).includes(m[1])) return null;
   const c = m[1] as Champion, n = Number(m[2]), name = c[0].toUpperCase() + c.slice(1);
   const g = GOALS[n - 1], ch = STORIES[c][n - 1];
-  return { id, champion: c, chapter: n, title: `${name} · ${ch.title}`, text: ch.text, goal: g.goal.replace("{name}", name), event: g.event(c), target: g.target, reward: g.reward, call: { place: "arena" } as Call };
+  return { id, champion: c, chapter: n, title: `${name}, ${ch.title}`, text: ch.text, goal: g.goal.replace("{name}", name), event: g.event(c), target: g.target, reward: g.reward, call: { place: "arena" } as Call };
 }
 
 /** What a scroll is, by id (weekly trial, hunt or story chapter). */

@@ -39,7 +39,7 @@ export default function RevisionPlanner() {
       {plan && !plan.error && (
         <div className="tool__result">
           <div className="tool__actions tool__actions--split">
-            <p className="tool__left" role="status">{plan.days.length} days · {plan.perDay > 1 ? `${plan.perDay} chapters a day` : "a chapter at a time"} · each chapter reviewed 3 times</p>
+            <p className="tool__left" role="status">{plan.days.length} days, {plan.perDay > 1 ? `${plan.perDay} chapters a day` : "a chapter at a time"}, each chapter reviewed 3 times</p>
             <Button variant="ghost" onClick={() => window.print()}><Printer size={14} aria-hidden="true" />Print</Button>
           </div>
           <ol className="plan" aria-label="Your revision plan">

@@ -186,7 +186,7 @@ button.hero-item__sprite:hover { border-color: var(--color-accent-alt-text); }
 
 /* Active buffs */
 .buffs { display: grid; gap: var(--space-2); }
-.buffs__label { margin: 0; color: var(--color-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.buffs__label { margin: 0; color: var(--color-muted); font-size: 0.75rem; font-weight: 700; }
 .buff { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--surface-tint); font-size: 0.8125rem; font-weight: 600; }
 .buff__time { font-size: 0.75rem; }
 .buff[data-urgency="warning"] .buff__time { color: var(--color-warning-text); }

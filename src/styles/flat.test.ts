@@ -46,8 +46,12 @@ describe("flat Ink surfaces", () => {
     expect(t).not.toMatch(/(?:linear|radial|conic)-gradient\(/);
     expect(t.replace(/var\(--gradient-arena-stars\)/g, "")).not.toMatch(/var\(--gradient-/);
   });
-  it.each(ALL.map((f) => [f.file, f.text]))("%s blurs nothing behind it", (_file, text) => {
-    expect(text).not.toMatch(/backdrop-filter|\bbackdrop-blur/);
+  // The one exception is the landing hero's small dock (the product-page brief asks for frosted glass); it turns solid
+  // in Lite mode and where the browser cannot blur. src/test/signs.test.ts pins that it is the only one.
+  const DOCK = (file: string, text: string) => slash(file) !== "components/landing/landing.css" ? text
+    : text.replace(/[^{}]*\.lp-dock[^{}]*\{[^{}]*\}/g, "").replace(/@supports not \(\(backdrop-filter[^{]*/g, "");
+  it.each(ALL.map((f) => [f.file, f.text]))("%s blurs nothing behind it", (file, text) => {
+    expect(DOCK(file as string, text as string)).not.toMatch(/backdrop-filter|\bbackdrop-blur/);
   });
   // A blurred shadow in a colour is a glow. Rings (no blur) and plain dark shadows are fine; the pixel arena scene
   // (pixel.css, the moon) keeps its own.

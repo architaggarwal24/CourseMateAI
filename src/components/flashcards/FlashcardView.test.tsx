@@ -23,7 +23,7 @@ const position = () => screen.getByText(/^Card \d of \d$/).textContent;
 beforeEach(() => {
   localStorage.clear();
   Object.values(toasts).forEach((f) => f.mockClear());
-  saveSessionData(SAVED, "flashcards", "cells · 1/3", { cards: DECK, results: {}, currentIndex: 0, topic: "cells" }, "cells");
+  saveSessionData(SAVED, "flashcards", "cells, 1/3", { cards: DECK, results: {}, currentIndex: 0, topic: "cells" }, "cells");
   vi.useFakeTimers();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });

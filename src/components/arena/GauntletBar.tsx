@@ -1,6 +1,6 @@
 "use client";
 
-import { Coins, Crown, Flag, Gauge, Heart, HeartPulse, Package, Sparkles, Trophy } from "@/components/ui/icons";
+import { Coins, Crown, Flag, Gauge, Heart, HeartPulse, Package, Trophy, Star } from "@/components/ui/icons";
 import { Button } from "@/components/ui";
 import type { Gauntlet, GauntletChest, GauntletStep } from "@/lib/arena/types";
 
@@ -11,7 +11,7 @@ export function GauntletBar({ gauntlet, onAbandon }: { gauntlet: Gauntlet; onAba
   return (
     <section className="run-bar gauntlet-bar" aria-label={rush ? "Boss Rush status" : "Survival status"}>
       <div className="run-bar__act">
-        <span className="arena-stat__label">{rush ? "Boss Rush" : "Survival"} · {gauntlet.topic}</span>
+        <span className="arena-stat__label">{rush ? "Boss Rush" : "Survival"}, {gauntlet.topic}</span>
         <h2 className="run-bar__title">{rush ? `Boss ${boss} of ${gauntlet.bosses_total}` : `Boss ${boss}`}</h2>
       </div>
       <div className="run-bar__stats">
@@ -33,7 +33,7 @@ export function ChestReveal({ chest }: { chest: GauntletChest }) {
       <h3 id="gauntlet-chest-title" className="gauntlet-chest__title pixel-font">{chest.size === "big" ? "The big chest!" : `Chest! Boss ${chest.at}`}</h3>
       <ul className="gauntlet-chest__loot">
         <li><Coins size={14} aria-hidden="true" />{chest.coins} coins</li>
-        <li><Sparkles size={14} aria-hidden="true" />{chest.xp} XP</li>
+        <li><Star size={14} aria-hidden="true" />{chest.xp} XP</li>
         {chest.items.map((i) => <li key={i.id + i.kind}><HeartPulse size={14} aria-hidden="true" />{i.name}{i.kind === "skin" ? " (new look)" : ""}</li>)}
       </ul>
     </section>
@@ -51,7 +51,7 @@ export function GauntletOutcome({ step }: { step: GauntletStep }) {
   return (
     <div className="gauntlet-outcome">
       <p className="gauntlet-outcome__line pixel-font">{line}</p>
-      {step.over && step.result && <p className="m-0 text-sm text-fg-2">Run score {step.result.score} · {step.result.accuracy}% right · {step.result.chests} {step.result.chests === 1 ? "chest" : "chests"}</p>}
+      {step.over && step.result && <p className="m-0 text-sm text-fg-2">Run score {step.result.score}, {step.result.accuracy}% right, {step.result.chests} {step.result.chests === 1 ? "chest" : "chests"}</p>}
       {step.chest && <ChestReveal chest={step.chest} />}
     </div>
   );

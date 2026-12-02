@@ -21,7 +21,7 @@ describe("untrusted text reaches the model as material, in the user role", () =>
   });
 
   it("the chat puts a PDF's passages inside the material fence, never in the system prompt (core test 03)", () => {
-    const messages = buildChatMessages(`[1] (Bio.pdf · p.2)\n${INJECTED}`, "What is ATP?", []);
+    const messages = buildChatMessages(`[1] (Bio.pdf, p.2)\n${INJECTED}`, "What is ATP?", []);
     const system = messages.filter((m) => m.role === "system");
     expect(system).toHaveLength(1);
     expect(system[0].content).not.toContain(INJECTED);

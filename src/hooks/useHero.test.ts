@@ -300,7 +300,7 @@ describe("using an item and claiming a quest", () => {
     expect(useHeroStore.getState().shop!.coins).toBe(270);                              // same balance in the shop
     expect(useHUDStore.getState().quests[0].claimed).toBe(1);
     expect(useHeroStore.getState().pending).toEqual({});
-    expect(toasts.success).toHaveBeenCalledWith("Quest claimed", { description: "+30 XP · +20 coins", duration: 3000 });
+    expect(toasts.success).toHaveBeenCalledWith("Quest claimed", { description: "+30 XP, +20 coins", duration: 3000 });
   });
 
   it("'Already claimed' is a success with the same end state", async () => {

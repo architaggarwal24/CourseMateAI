@@ -11,7 +11,7 @@ for (const name of ["landing", "features", "tools", "terms", "privacy"]) {
     await openPage(page, by(name));
     await expect(page.getByRole("link", { name: "CourseMateAI home" })).toBeVisible();
     const foot = page.getByRole("contentinfo");
-    await expect(foot.getByRole("list", { name: "Legal" })).toBeVisible();
+    await expect(foot.getByRole("list", { name: "Site" })).toBeVisible();
     const width = page.viewportSize()!.width;
     for (const link of await foot.getByRole("link").all()) {
       const b = (await link.boundingBox())!;

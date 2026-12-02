@@ -2,22 +2,14 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { PALETTE_EVENT, isPaletteKey } from "./palette-keys";
+
+export { PALETTE_EVENT, isPaletteKey, openCommandPalette } from "./palette-keys";
 
 // The palette (cmdk and a Radix dialog) is not part of the first load of every page: it loads when the browser is
 // idle, or at once on the first ⌘K / Ctrl+K or a click on the sidebar's search button.
 const CommandPalette = dynamic(() => import("./CommandPalette"), { ssr: false });
 const load = () => import("./CommandPalette");
-
-export const PALETTE_EVENT = "cmai:command-palette";
-
-/** Open the palette from anywhere (the sidebar's search button). */
-export const openCommandPalette = () => window.dispatchEvent(new Event(PALETTE_EVENT));
-
-/** True for ⌘K / Ctrl+K when no other dialog owns the keyboard (two focus traps would fight). */
-export function isPaletteKey(e: KeyboardEvent): boolean {
-  if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "k") return false;
-  return !document.querySelector('[aria-modal="true"]:not(.cmdk-dialog)');
-}
 
 export default function CommandPaletteLoader() {
   const [opened, setOpened] = useState(false);

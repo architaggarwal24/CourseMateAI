@@ -67,7 +67,7 @@ html.reduce-animations .fx-spark { display: none; }
 }
 .fx-ach__medal { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; flex: none; color: var(--paint-gold-ink); background: var(--paint-gold); border: 2px solid var(--paint-ink); animation: fx-medal 900ms steps(4, end) 2; }
 .fx-ach__text { display: grid; gap: 0.1rem; min-width: 0; }
-.fx-ach__label { font-family: var(--font-label); font-size: 0.55rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--paint-gold); }
+.fx-ach__label { font-family: var(--font-label); font-size: 0.55rem; color: var(--paint-gold); }
 .fx-ach__name { font-weight: 700; font-size: 0.95rem; }
 .fx-ach__desc { font-size: 0.8rem; color: var(--paint-mist); }
 @keyframes fx-medal { 50% { transform: rotate(-12deg) scale(1.1); } }
@@ -108,7 +108,7 @@ html.reduce-animations :is(.fx-ach__medal, .fx-level__sprite, .fx-level__to) { a
 .fx-up__until { font-size: 0.85rem; color: var(--color-muted); }
 .fx-up__note {
   margin: 0; width: 100%; padding: var(--space-3) var(--space-4); text-align: left; border-radius: var(--radius-lg);
-  background: var(--color-elevated); border: 1px solid var(--color-border); border-left: 3px solid var(--color-accent-text);
+  background: var(--color-elevated); border: 1px solid var(--color-border);
 }
 .fx-up__note p { margin: 0; color: var(--color-text); line-height: 1.55; overflow-wrap: anywhere; }
 .fx-up__note footer { margin-top: var(--space-1); font-size: 0.8rem; color: var(--color-muted); }

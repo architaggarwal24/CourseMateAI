@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { ArrowLeft, ChevronRight, HelpCircle, Settings, Sparkles, UserCircle } from "@/components/ui/icons";
+import { ArrowLeft, Play, HelpCircle, Settings, UserCircle, BookOpen } from "@/components/ui/icons";
 import { Button, ButtonLink, Modal } from "@/components/ui";
 import SoundToggle from "@/components/fx/SoundToggle";
 import { usePause } from "@/hooks/usePause";
@@ -46,11 +46,11 @@ export default function PauseMenu() {
     <Modal open={open} onClose={close} title={<span className="pixel-font">{title}</span>} className="pause">
       {view === "menu" && (
         <div className="pause__menu" role="group" aria-label="Pause menu">
-          <Button variant="primary" block onClick={close}><ChevronRight size={16} aria-hidden="true" />Resume</Button>
+          <Button variant="primary" block onClick={close}><Play size={16} aria-hidden="true" />Resume</Button>
           <ButtonLink block href={ROUTES.heroProfile} onClick={close}><UserCircle size={16} aria-hidden="true" />Hero profile</ButtonLink>
           <Button block onClick={() => setView("options")}><Settings size={16} aria-hidden="true" />Options</Button>
           <Button block onClick={() => setView("controls")}><HelpCircle size={16} aria-hidden="true" />Controls</Button>
-          <Button variant="ghost" block onClick={() => { close(); portalCross("study", lastPage("study")); }}><Sparkles size={16} aria-hidden="true" />Return to Study</Button>
+          <Button variant="ghost" block onClick={() => { close(); portalCross("study", lastPage("study")); }}><BookOpen size={16} aria-hidden="true" />Return to Study</Button>
           <p className="pause__hint">A fight&apos;s clock stops while you&apos;re here.</p>
         </div>
       )}
@@ -83,7 +83,7 @@ export default function PauseMenu() {
 export const PREF_LABELS: { key: keyof HeroPrefs; label: string; hint: string }[] = [
   { key: "cursor", label: "Pixel cursor", hint: "A pixel-art pointer in the Hero world" },
   { key: "menuSounds", label: "Menu sounds", hint: "A blip as you move through the menu" },
-  { key: "lobbyMusic", label: "Lobby music", hint: "Quiet chiptune outside of fights" },
+  { key: "lobbyMusic", label: "Lobby music", hint: "Soft chiptune outside of fights" },
   { key: "scanlines", label: "CRT scanlines", hint: "Like an old arcade screen" },
   { key: "nudge", label: "Study reminder", hint: "After a long while here, the Scribe suggests your reviews" },
 ];

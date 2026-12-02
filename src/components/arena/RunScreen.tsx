@@ -2,9 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import {
-  BedDouble, BookOpen, Coins, Crown, Flag, Gem, Heart, Map as MapIcon, Skull, Sparkles, Store, Swords, Target, Trophy,
-} from "@/components/ui/icons";
+import { BedDouble, BookOpen, Coins, Crown, Flag, Gem, Heart, Map as MapIcon, Skull, Store, Swords, Target, Trophy } from "@/components/ui/icons";
 import { Badge, Button, Modal } from "@/components/ui";
 import { toast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/errors";
@@ -91,7 +89,7 @@ export default function RunScreen({ sessionId, onBattle, onBack }: { sessionId: 
             <Button variant="ghost" onClick={onBack}>Back</Button>
             <Button variant="reward" size="lg" disabled={!sessionId} loading={busy === "start"}
               onClick={async () => { const r = await act("start", () => startRun(sessionId, difficulty)); if (r) setRun(r.run); }}>
-              <Sparkles size={16} aria-hidden="true" />{busy === "start" ? "Charting the acts…" : "Begin expedition"}
+              {busy === "start" ? "Charting the acts…" : "Begin expedition"}
             </Button>
           </div>
           {!sessionId && <p className="arena__sub">Upload a PDF first: the acts come from your document.</p>}
@@ -229,7 +227,7 @@ function PendingChoice({ run, busy, onChoose }: { run: Run; busy: string | null;
     <motion.section className="run-choice panel" aria-labelledby="run-choice-title" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
       {p.kind === "rest" && (
         <>
-          <h3 id="run-choice-title" className="run-choice__title"><BedDouble size={18} aria-hidden="true" />A quiet campfire</h3>
+          <h3 id="run-choice-title" className="run-choice__title"><BedDouble size={18} aria-hidden="true" />A campfire to rest at</h3>
           <div className="run-choice__grid">
             <button type="button" className="run-card" disabled={busy !== null} onClick={() => onChoose("heal")}>
               <Heart size={22} aria-hidden="true" /><b>Rest</b><span>Recover {p.heal} {p.heal === 1 ? "heart" : "hearts"}.</span>

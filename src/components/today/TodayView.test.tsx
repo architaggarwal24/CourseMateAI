@@ -29,7 +29,7 @@ beforeEach(() => {
     { id: "c1", name: "Biology", description: null, ready: 2, created_at: "", updated_at: "", documents: [{ id: "d1", filename: "Mitosis.pdf", status: "ready" }, { id: "d2", filename: "Enzymes.pdf", status: "ready" }] },
     { id: "c2", name: "Chemistry", description: null, ready: 0, created_at: "", updated_at: "", documents: [] },
   ] } as never);
-  saveMetadata({ q1: { type: "quiz", preview: "cells · 3/5 answered", updated: "2026-11-05T09:00:00Z", title: "Mitosis.pdf" } as never });
+  saveMetadata({ q1: { type: "quiz", preview: "cells, 3/5 answered", updated: "2026-11-05T09:00:00Z", title: "Mitosis.pdf" } as never });
 });
 afterEach(() => { cleanup(); resetFileDropForTests(); nav.push.mockClear(); });
 
@@ -64,7 +64,7 @@ describe("Today", () => {
     render(<TodayView />);
     const card = screen.getByRole("region", { name: "Continue" });
     expect(card.textContent).toContain("Quiz");
-    expect(card.textContent).toContain("cells · 3/5 answered");
+    expect(card.textContent).toContain("cells, 3/5 answered");
     expect(within(card).getByRole("link", { name: /Continue/ }).getAttribute("href")).toBe("/study?tab=quiz&session=q1");
   });
 

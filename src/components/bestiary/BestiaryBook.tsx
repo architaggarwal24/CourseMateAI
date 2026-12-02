@@ -122,13 +122,13 @@ function ContentsPage({ data, goTo, pageOf }: { data: BestiaryResponse; goTo: (s
       <h3 className="tome-h">Contents</h3>
       {data.tiers.map((t) => (
         <section key={t.tier} className="tome-contents__tier">
-          <h4>Tier {ROMAN[t.tier]} · {t.open ? t.name : "Sealed"} <span>{t.open ? `${t.beaten}/${t.total}` : ""}</span></h4>
+          <h4>Tier {ROMAN[t.tier]}, {t.open ? t.name : "Sealed"} <span>{t.open ? `${t.beaten}/${t.total}` : ""}</span></h4>
           <ul>
             {data.creatures.filter((c) => c.tier === t.tier).map((c) => (
               <li key={c.species}>
                 <button type="button" className="tome-link" onClick={() => goTo(c.species)}>
                   <span className="tome-link__name">
-                    {c.open ? c.name : <><span aria-hidden="true">· · ·</span><span className="sr-only">A sealed page</span></>}
+                    {c.open ? c.name : <><span aria-hidden="true">…</span><span className="sr-only">A sealed page</span></>}
                     {c.defeated && <><span aria-hidden="true"> ✦</span><span className="sr-only">, beaten</span></>}
                     <span className="sr-only">, page {pageOf(c.species)}</span>
                   </span>
@@ -186,7 +186,7 @@ function ArtPage({ c, nextTierHint, live, canHunt }: { c: BestiaryEntry; nextTie
   const notes = fightNotes(c);
   return (
     <div className="tome-art">
-      <p className="tome-tier">Tier {ROMAN[c.tier]} · {c.origin} myth</p>
+      <p className="tome-tier">Tier {ROMAN[c.tier]}, {c.origin} myth</p>
       {live ? <LiveSketch c={c} /> : (
         <div className="tome-art__sketch" aria-hidden="true"><PixelSprite boss={c.species} flip anim="idle" className="tome-art__sprite" /></div>
       )}
@@ -201,7 +201,7 @@ function ArtPage({ c, nextTierHint, live, canHunt }: { c: BestiaryEntry; nextTie
       </dl>
       {c.stats && (
         <div className="tome-stats">
-          <p><span className="tome-label">Hide.</span> {scaleText(c.stats.hp_scale, "HP", true)} · {scaleText(c.stats.time_scale, "time per question", false)}</p>
+          <p><span className="tome-label">Hide.</span> {scaleText(c.stats.hp_scale, "HP", true)}, {scaleText(c.stats.time_scale, "time per question", false)}</p>
           <p><span className="tome-label">Blows.</span> {c.stats.attacks.join(", ")}. <span className="tome-label">Special.</span> {c.stats.special}.</p>
         </div>
       )}

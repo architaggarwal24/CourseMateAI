@@ -25,7 +25,7 @@ export async function emotes(ctx: RequestContext, userId: number) {
   const got = new Set(unlocked.map((r) => r.id));
   return {
     emotes: [
-      ...SHOP_EMOTES.map((it) => ({ id: it.id, name: it.name, owned: it.price === 0 || avatar.owned.includes(it.id), how: it.price === 0 ? "Free" : `Shop · ${it.price} coins` })),
+      ...SHOP_EMOTES.map((it) => ({ id: it.id, name: it.name, owned: it.price === 0 || avatar.owned.includes(it.id), how: it.price === 0 ? "Free" : `Shop: ${it.price} coins` })),
       ...Object.entries(EMOTE_ACHIEVEMENTS).map(([id, e]) => ({ id, name: e.name, owned: got.has(e.achievement), how: e.how })),
     ],
   };

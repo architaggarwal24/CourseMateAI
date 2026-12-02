@@ -88,7 +88,7 @@ export default function AdventurerCard() {
           <dl className="adv-card__stats">
             {cardLines(data).map(([k, v], i) => { const I = ICONS[i]; return <div key={k}><dt><I size={13} aria-hidden="true" />{k}</dt><dd className="pixel-font">{v}</dd></div>; })}
           </dl>
-          {data.achievements.recent.length > 0 && <p className="adv-card__recent">Latest: {data.achievements.recent.join(" · ")}</p>}
+          {data.achievements.recent.length > 0 && <p className="adv-card__recent">Latest: {data.achievements.recent.join(", ")}</p>}
         </div>
       </div>
       <div className="adv-card__actions">

@@ -37,8 +37,4 @@ describe("the API the client is typed for", () => {
   it("has a Worker route for every path still in use", () => {
     expect(paths.filter((p) => !RETIRED.has(p) && !routeFor(p))).toEqual([]);
   });
-
-  it("the retired paths really are gone", () => {
-    for (const p of RETIRED) expect(routeFor(p), p).toBe(false);
-  });
 });

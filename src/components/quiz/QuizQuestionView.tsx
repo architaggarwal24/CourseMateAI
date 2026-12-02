@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useLayoutEffect } from "react";
-import { ArrowRight, CheckCircle2, XCircle } from "@/components/ui/icons";
+import { CheckCircle2, XCircle } from "@/components/ui/icons";
 import { motion } from "motion/react";
 import { REVEAL } from "@/components/fx/motion";
 import { useEnter } from "@/components/fx/useEnter";
@@ -95,12 +95,12 @@ export default function QuizQuestionView({ index, total, question, picked, resul
                   <span className="min-w-0 flex-1 text-sm text-fg">{opt}</span>
                   {isCorrectOption && (
                     <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-ink-green">
-                      <CheckCircle2 size={18} aria-hidden="true" />{isPicked ? "Your answer · Correct" : "Correct answer"}
+                      <CheckCircle2 size={18} aria-hidden="true" />{isPicked ? "Your answer: Correct" : "Correct answer"}
                     </span>
                   )}
                   {isWrongPick && (
                     <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-ink-red">
-                      <XCircle size={18} aria-hidden="true" />Your answer · Incorrect
+                      <XCircle size={18} aria-hidden="true" />Your answer: Incorrect
                     </span>
                   )}
                 </button>
@@ -138,7 +138,7 @@ export default function QuizQuestionView({ index, total, question, picked, resul
 
         {revealed && (
           <Button ref={nextRef} variant="primary" block onClick={onNext}>
-            {isLast ? "Finish quiz" : <>Next question <ArrowRight size={16} aria-hidden="true" /></>}
+            {isLast ? "Finish quiz" : "Next question"}
           </Button>
         )}
       </div>

@@ -29,7 +29,7 @@ test("the chapter hub lists every chapter, and moves on to the next one", async 
   await page.goto("/cbse/class-10/science");
   await page.getByRole("link", { name: "Chapter 2: Acids, Bases and Salts" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Acids, Bases and Salts");
-  await page.getByRole("link", { name: /Chapter 3: Metals and Non-Metals →/ }).click();
+  await page.getByRole("link", { name: /Next: Chapter 3, Metals and Non-Metals/ }).click();
   await expect(page).toHaveURL(/\/cbse\/class-10\/science\/metals-and-non-metals$/);
   expect((await page.request.get("/cbse/class-10/history")).status()).toBe(404);
 });

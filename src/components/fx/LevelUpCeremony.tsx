@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useReducedMotionConfig } from "motion/react";
-import { Coins, Sparkles } from "@/components/ui/icons";
+import { Coins, Store } from "@/components/ui/icons";
 import PixelConfetti from "@/components/fx/PixelConfetti";
 import PixelSprite from "@/components/arena/pixel/PixelSprite";
 import { lookFor, useMyHeroLook } from "@/components/champion/useChampionLook";
@@ -101,7 +101,7 @@ export default function LevelUpCeremony() {
         </p>
         <p className="fx-level__reward">
           <Badge tone="reward"><Coins size={12} aria-hidden="true" />+{bonus} coins</Badge>
-          {unlocked.length > 0 && <Badge tone="accent"><Sparkles size={12} aria-hidden="true" />{unlocked.length} new in the shop</Badge>}
+          {unlocked.length > 0 && <Badge tone="accent"><Store size={12} aria-hidden="true" />{unlocked.length} new in the shop</Badge>}
         </p>
         {unlocked.length > 0 && (
           <p className="m-0 text-sm text-fg-2 text-center">Now unlocked: {unlocked.slice(0, 4).map((i) => i.name).join(", ")}{unlocked.length > 4 ? "…" : ""}</p>

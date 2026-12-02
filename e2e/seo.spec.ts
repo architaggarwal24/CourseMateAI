@@ -4,7 +4,7 @@ import { test, expect, type APIRequestContext } from "@playwright/test";
 // (no JavaScript), so it doesn't depend on hydration.
 const ORIGIN = process.env.NEXT_PUBLIC_SITE_URL ?? "https://coursemateai.architaggarwal.workers.dev";
 const PUBLIC = [
-  { path: "/", title: "CourseMateAI: your PDFs, turned into a tutor", h1: /turned into a/ },
+  { path: "/", title: "CourseMateAI: your PDFs, turned into a tutor", h1: /CourseMateAI/ },
   { path: "/features", title: "Features: AI study tools built on your own notes | CourseMateAI", h1: /Study tools built on your own notes/ },
   { path: "/features/ai-tutor", title: "AI tutor for your PDFs: chat, notes and concept maps | CourseMateAI", h1: /An AI tutor that has read your course notes/ },
   { path: "/features/quizzes-flashcards-exams", title: "Quizzes, flashcards and mock exams from your notes | CourseMateAI", h1: /Practice questions written from your own notes/ },

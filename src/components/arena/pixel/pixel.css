@@ -4,7 +4,7 @@
 /* a sprite inside a control is part of its picture, never the click target (a tap must reach the button) */
 button .pixel-canvas, [role="radio"] .pixel-canvas { pointer-events: none; }
 
-.px-section-title { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-reward); margin: 0 0 var(--space-3); }
+.px-section-title { font-size: 0.8rem; color: var(--color-reward); margin: 0 0 var(--space-3); }
 
 /* ── fight stage ─────────────────────────────────────────────────────────── */
 .px-arena {
@@ -68,7 +68,7 @@ button .pixel-canvas, [role="radio"] .pixel-canvas { pointer-events: none; }
 .px-hero-card__stage, .px-beast__stage { position: relative; height: 7.5rem; width: 100%; }
 .px-hero-card__sprite, .px-beast__sprite { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
 .px-hero-card__name { font-size: 0.85rem; margin-top: var(--space-2); }
-.px-hero-card__style { font-size: 0.7rem; color: var(--hero-accent); text-transform: uppercase; letter-spacing: 0.08em; }
+.px-hero-card__style { font-size: 0.7rem; color: var(--hero-accent); }
 .px-hero-card__blurb { font-size: 0.72rem; color: var(--color-muted); line-height: 1.35; }
 
 /* ── bestiary ────────────────────────────────────────────────────────────── */
@@ -80,7 +80,7 @@ button .pixel-canvas, [role="radio"] .pixel-canvas { pointer-events: none; }
 }
 .px-beast__stage { height: 8rem; }
 .px-beast__name { font-size: 0.8rem; color: var(--beast-accent); margin-top: var(--space-2); }
-.px-beast__origin { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); }
+.px-beast__origin { font-size: 0.65rem; color: var(--color-muted); }
 .px-beast__lore { font-size: 0.72rem; line-height: 1.35; color: var(--color-text-secondary); }
 .px-beast__record { font-size: 0.68rem; color: var(--color-text); font-variant-numeric: tabular-nums; }
 .px-beast__clue { font-size: 0.68rem; line-height: 1.35; font-style: italic; color: var(--color-muted); }

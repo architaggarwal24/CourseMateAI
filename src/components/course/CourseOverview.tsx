@@ -117,7 +117,7 @@ export default function CourseOverview({ course, onEdit, onUpload, uploading, ha
                           <Meter label={`${d.filename}: right answers`} value={Math.round((stats.accuracy ?? 0) * 100)} size="sm" className="course-docs__meter" />
                         ) : null}
                         <span className="course-docs__meta">
-                          {stats?.answered ? `${stats.concepts} concepts · ${pct(stats.accuracy)} right` : "Not studied yet"}
+                          {stats?.answered ? `${stats.concepts} concepts, ${pct(stats.accuracy)} right` : "Not studied yet"}
                         </span>
                       </li>
                     );

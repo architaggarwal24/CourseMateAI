@@ -130,6 +130,14 @@ describe("routes", () => {
     expect(config).toContain("LEGACY_REDIRECTS");
   });
 
+  // Audit run 15: the site never proxies a path to another origin (the old Python backend was reached that way), so
+  // a path no route answers stays a 404 here and redirects only ever go to this site's own paths
+  it("next.config.ts forwards nothing to another origin", () => {
+    const config = readFileSync(fileURLToPath(new URL("../../next.config.ts", import.meta.url)), "utf8");
+    expect(config).not.toMatch(/\brewrites\s*\(/);
+    expect(config).not.toMatch(/destination:\s*["'`]https?:/);
+  });
+
   it("nothing in the app still links to an old top-level URL", () => {
     const old = LEGACY_REDIRECTS.map(r => r.from).filter(p => p !== "/");
     const hits: string[] = [];

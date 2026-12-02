@@ -3,7 +3,7 @@
 // Account -> Admin (Stage 4.1): find any account and give it any plan, for some days or for good; ban and unban;
 // make admins (the owner only); invite codes that grant a plan. Server rules: src/server/account/admin.ts.
 import { useCallback, useEffect, useState } from "react";
-import { Ban, Crown, Search, ShieldCheck, Sparkles, Ticket, UserCog } from "@/components/ui/icons";
+import { Ban, Crown, Search, ShieldCheck, Ticket, UserCog, Cpu } from "@/components/ui/icons";
 import { Badge, Button, Card, EmptyState, Input, Modal, Select, Skeleton, Textarea, toast } from "@/components/ui";
 import { UpgradeWindow } from "@/components/fx/UpgradeCeremony";
 import { fetchPlans } from "@/lib/account/plans";
@@ -101,7 +101,7 @@ function UserEditor({ user, isOwnerActor, onClose, onSaved }: {
     <Modal open onClose={onClose} title={user.full_name || user.email} size="wide"
       actions={<Button variant="ghost" onClick={onClose}>Close</Button>}>
       <div className="space-y-6">
-        <p className="text-sm text-fg-2">{user.email}{user.username ? ` · @${user.username}` : ""} · {planLine(user)}</p>
+        <p className="text-sm text-fg-2">{user.email}{user.username ? `, @${user.username}` : ""}, {planLine(user)}</p>
         {isOwnerActor && <GrantGame user={user} onSaved={onSaved} />}
 
         {user.is_owner ? (
@@ -126,7 +126,7 @@ function UserEditor({ user, isOwnerActor, onClose, onSaved }: {
                 <Button variant="primary" onClick={savePlan} loading={busy}>Save plan</Button>
                 {tier !== "apprentice" && (
                   <>
-                    <Button variant="ghost" onClick={() => void showPreview("study")} disabled={busy}><Sparkles size={14} aria-hidden="true" />Preview their window</Button>
+                    <Button variant="ghost" onClick={() => void showPreview("study")} disabled={busy}>Preview their window</Button>
                     <Button variant="ghost" onClick={() => void showPreview("play")} disabled={busy}>Hero style</Button>
                   </>
                 )}
@@ -238,7 +238,7 @@ export function GrantGame({ user, onSaved }: { user: AdminUser; onSaved: (u: Adm
         </div>
       </div>
       <p className="text-sm text-fg-2">
-        {user.game ? <>Level {user.game.level} · {user.game.total_xp.toLocaleString("en-US")} XP · {user.game.coins.toLocaleString("en-US")} coins. </> : null}
+        {user.game ? <>Level {user.game.level}, {user.game.total_xp.toLocaleString("en-US")} XP, {user.game.coins.toLocaleString("en-US")} coins. </> : null}
         {mode === "give" ? "Any amount; a minus takes away (never below zero)." : "Their new amounts. A lower XP lowers the level; what they unlocked stays."}
       </p>
       <form className="grid gap-3 sm:grid-cols-3" onSubmit={save} noValidate>
@@ -250,7 +250,7 @@ export function GrantGame({ user, onSaved }: { user: AdminUser; onSaved: (u: Adm
           onChange={(e) => { setCoins(e.currentTarget.value); setError(null); }} />
         <Input label="Note (optional)" value={note} maxLength={120} onChange={(e) => setNote(e.currentTarget.value)} />
         <div className="sm:col-span-3">
-          <Button type="submit" variant="primary" loading={busy}><Sparkles size={14} aria-hidden="true" />{mode === "set" ? "Save amounts" : "Give"}</Button>
+          <Button type="submit" variant="primary" loading={busy}>{mode === "set" ? "Save amounts" : "Give"}</Button>
         </div>
       </form>
     </section>
@@ -304,12 +304,12 @@ function Users({ isOwnerActor }: { isOwnerActor: boolean }) {
                     {u.full_name || u.username || u.email}
                     {u.username && <span className="text-fg-muted font-normal"> @{u.username}</span>}
                   </p>
-                  <p className="text-xs text-fg-muted truncate">{u.email} · joined {shortDate(u.created_at)}</p>
+                  <p className="text-xs text-fg-muted truncate">{u.email}, joined {shortDate(u.created_at)}</p>
                   <div className="mt-1 flex flex-wrap gap-1.5">
                     <Badge tone={u.tier === "apprentice" ? "neutral" : "accent"}>{planLine(u)}</Badge>
                     {u.is_owner && <Badge tone="reward"><Crown size={11} aria-hidden="true" /> Owner</Badge>}
                     {!u.is_owner && u.role === "admin" && <Badge tone="accent"><ShieldCheck size={11} aria-hidden="true" /> Admin</Badge>}
-                    {u.game && <Badge tone="neutral">Lv {u.game.level} · {u.game.coins.toLocaleString("en-US")} coins</Badge>}
+                    {u.game && <Badge tone="neutral">Lv {u.game.level}, {u.game.coins.toLocaleString("en-US")} coins</Badge>}
                     {u.banned && <Badge tone="danger">Banned</Badge>}
                     {!u.email_verified && <Badge tone="warning">Email not verified</Badge>}
                   </div>
@@ -388,8 +388,8 @@ function Invites() {
               <div className="min-w-0 flex-1">
                 <p className="font-mono font-medium text-fg">{i.code}</p>
                 <p className="text-xs text-fg-muted">
-                  {i.tier_name} · {i.days ? `${i.days} days` : "no end"} · used {i.uses} of {i.max_uses}
-                  {i.expires_at ? ` · works until ${shortDate(i.expires_at)}` : ""}{i.note ? ` · ${i.note}` : ""}
+                  {i.tier_name}, {i.days ? `${i.days} days` : "no end"}, used {i.uses} of {i.max_uses}
+                  {i.expires_at ? `, works until ${shortDate(i.expires_at)}` : ""}{i.note ? `, ${i.note}` : ""}
                 </p>
               </div>
               {i.usable ? (
@@ -434,12 +434,12 @@ function AiSpend() {
   }
 
   return (
-    <Card title={<span className="inline-flex items-center gap-2"><Sparkles size={16} aria-hidden="true" />AI spend</span>} className="settings-section">
+    <Card title={<span className="inline-flex items-center gap-2"><Cpu size={16} aria-hidden="true" />AI spend</span>} className="settings-section">
       {!report ? <Skeleton className="h-16" /> : (
         <div className="space-y-4">
           <p className="text-sm text-fg tabular-nums">
             Today: <b>{usd(report.today_usd)}</b> of a {usd(report.cap_usd)} cap
-            {" · "}last {report.days} days: <b>{usd(report.total_usd)}</b>
+            {", "}last {report.days} days: <b>{usd(report.total_usd)}</b>
             {report.capped && <> {" "}<Badge tone="warning">Cap reached: everyone is on Workers AI until midnight UTC</Badge></>}
           </p>
           {report.can_edit ? (
@@ -457,7 +457,7 @@ function AiSpend() {
               {report.models.map((m) => (
                 <li key={`${m.provider}:${m.model}`} className="flex flex-wrap items-center gap-3 py-2 text-sm tabular-nums">
                   <span className="font-mono text-fg min-w-0 flex-1 truncate">{m.provider}:{m.model}</span>
-                  <span className="text-fg-muted">{m.calls} calls · {(m.tokens_in + m.tokens_out).toLocaleString("en-IN")} tokens</span>
+                  <span className="text-fg-muted">{m.calls} calls, {(m.tokens_in + m.tokens_out).toLocaleString("en-IN")} tokens</span>
                   <span className="text-fg">{usd(m.cost_usd)}</span>
                   {!m.priced && <Badge tone="warning">estimated: set MODEL_PRICES_JSON</Badge>}
                 </li>
@@ -510,7 +510,7 @@ export function EnvironmentLabel({ host }: { host?: string }) {
   return (
     <p className="admin-env" data-env={local ? "local" : "live"} role="note">
       <strong>{local ? "Local test copy" : "LIVE production"}</strong>
-      <span>{local ? ` · ${where}: nothing here touches real accounts` : ` · ${where}: changes here affect real accounts`}</span>
+      <span>{local ? `, ${where}: nothing here touches real accounts` : `, ${where}: changes here affect real accounts`}</span>
     </p>
   );
 }

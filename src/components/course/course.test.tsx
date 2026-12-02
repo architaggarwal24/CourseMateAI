@@ -184,7 +184,7 @@ describe("course overview", () => {
     expect(screen.getByText("ATP")).toBeTruthy();                                           // the weakest concept
     expect(screen.getByRole("link", { name: "Ask the course" }).getAttribute("href")).toBe("/study?tab=chat&doc=c1");
     expect(screen.getByRole("link", { name: "Mock exam" }).getAttribute("href")).toBe("/study?tab=exam&doc=c1");
-    expect(screen.getByText("3 concepts · 50% right")).toBeTruthy();
+    expect(screen.getByText("3 concepts, 50% right")).toBeTruthy();
     expect(screen.getByText("Not studied yet")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();                      // the header's "Edit course" does that
   });

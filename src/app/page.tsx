@@ -7,6 +7,8 @@ import Landing from "@/components/landing/Landing";
 import { hasSessionCookie } from "@/lib/auth/session-cookie";
 import { ROUTES } from "@/lib/routes";
 import { plansCatalog } from "@/server/account/plans";
+import { TIER_OF, TIERS } from "@/server/game/tome";
+import { BOSSES } from "@/lib/pixel/bosses";
 import { jsonLdScript, pageMetadata, siteJsonLd } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata("/", { absoluteTitle: true });
@@ -22,7 +24,17 @@ export default async function Home() {
     <>
       {/* Organization + WebSite + WebApplication, only verified facts (src/lib/site.ts) */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(siteJsonLd(plans)) }} />
-      <Landing plans={plans} />
+      <Landing plans={plans} game={gameFacts()} />
     </>
   );
+}
+
+/** The game facts the landing page quotes, counted from the game's own data so the page never drifts from it. */
+function gameFacts() {
+  const species = Object.keys(TIER_OF);
+  return {
+    creatures: species.length,
+    myths: new Set(species.map((s) => BOSSES[s]?.origin).filter(Boolean)).size,
+    tiers: TIERS.length,
+  };
 }

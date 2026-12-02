@@ -43,7 +43,7 @@
 .qscroll[data-breaking] .qscroll__sigil, .qscroll[data-state="open"] .qscroll__sigil { color: var(--seal); }
 
 .qscroll__body { display: grid; gap: var(--space-2); min-width: 0; }
-.qscroll__kind { margin: 0; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-text-secondary); }
+.qscroll__kind { margin: 0; font-size: 0.7rem; color: var(--color-text-secondary); }
 .qscroll__title { margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--color-text); }
 .qscroll__text { margin: 0; font-size: 0.82rem; color: var(--color-text-secondary); line-height: 1.45; }
 .qscroll__progress { display: flex; align-items: center; gap: var(--space-2); }

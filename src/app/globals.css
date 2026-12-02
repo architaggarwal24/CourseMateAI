@@ -246,8 +246,9 @@ html.reduce-animations::view-transition-new(*) { animation: none; }
 }
 .notes-canvas pre code { background: transparent; border: 0; padding: 0; color: var(--color-text-secondary); }
 .notes-canvas blockquote {
-  border-left: 3px solid var(--color-highlight-text);
-  padding: 0.25rem 0 0.25rem 1rem;
+  /* a quotation sits in from the text, without a coloured bar beside it */
+  margin-inline: 1.5rem 0;
+  padding: 0.25rem 0;
   font-style: italic;
   color: var(--color-muted);
   margin-bottom: 1rem;

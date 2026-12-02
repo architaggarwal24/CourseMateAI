@@ -21,7 +21,7 @@ export default function RefundsPage() {
       <h2>How to ask</h2>
       <p>Email <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a> from your account&apos;s email address with the date of the payment. We reply within 3 working days.</p>
       <h2>Contact</h2>
-      <p>{OPERATOR.name} · {OPERATOR.country} · <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a></p>
+      <p>{OPERATOR.name}, {OPERATOR.country}, <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a></p>
     </>
   );
 }

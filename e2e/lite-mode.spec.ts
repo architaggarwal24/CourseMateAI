@@ -49,4 +49,13 @@ test("a slow phone on a slow network (4x CPU, slow 3G): the landing page and Tod
     }));
     console.log(`${name}: LCP ${Math.round(lcp)} ms`);
   }
+  // the landing page's own footnote (src/lib/landing/measured.ts): from the request until a tap on the dock is answered
+  const t0 = Date.now();
+  await page.goto("/", { waitUntil: "commit" });
+  const swatch = page.locator(".lp-dock__swatch").nth(1);
+  await expect(async () => {
+    await swatch.tap({ timeout: 2000 });
+    await expect(swatch).toHaveAttribute("aria-checked", "true", { timeout: 100 });
+  }).toPass({ timeout: 20_000, intervals: [50] });
+  console.log(`landing: a tap answered ${Date.now() - t0} ms after the request`);
 });

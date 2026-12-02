@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { sfx } from "@/lib/sound/chip";
 import { create } from "zustand";
-import { Check, Coins, Eye, ShoppingBag, Sparkles } from "@/components/ui/icons";
+import { Check, Coins, Eye, ShoppingBag } from "@/components/ui/icons";
 import ItemArt from "@/components/champion/ItemArt";
 import PixelConfetti from "@/components/fx/PixelConfetti";
 import { Badge, Button, Modal } from "@/components/ui";
@@ -88,7 +88,7 @@ function Bought({ item, coinsLeft }: { item: ShopItem; coinsLeft: number }) {
               <Button variant="primary" loading={busy} onClick={() => { void act(() => equip(item)); }}><Check size={14} aria-hidden="true" />Equip now</Button>
             </>
           ) : item.consumable && !item.arena_only ? (
-            <Button variant="primary" loading={busy} onClick={() => { void act(() => useItem(item)); }}><Sparkles size={14} aria-hidden="true" />Use now</Button>
+            <Button variant="primary" loading={busy} onClick={() => { void act(() => useItem(item)); }}>Use now</Button>
           ) : null}
         </>
       }>

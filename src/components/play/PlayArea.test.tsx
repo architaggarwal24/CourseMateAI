@@ -307,8 +307,8 @@ describe("<PlayArea />: champion levels and mastery skins (Phase 3 Stage 2)", ()
     nav.query = "tab=champion";
     render(<HeroArea />);
     const kit = await screen.findByTestId("champion-kit");
-    expect(within(kit).getByText(/Passive · Riposte/)).toBeTruthy();
-    expect(within(kit).getByText(/Ultimate · Blade Storm/)).toBeTruthy();
+    expect(within(kit).getByText(/Passive: Riposte/)).toBeTruthy();
+    expect(within(kit).getByText(/Ultimate: Blade Storm/)).toBeTruthy();
     expect(within(kit).getByText("Kaien level 2, 120 of 250 XP")).toBeTruthy();
     const list = within(kit).getByRole("list", { name: "Kaien's mastery skins" });
     const rows = within(list).getAllByRole("listitem");

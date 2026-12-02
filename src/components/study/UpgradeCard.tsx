@@ -1,4 +1,4 @@
-import { Lock, Sparkles } from "@/components/ui/icons";
+import { Lock } from "@/components/ui/icons";
 import { Badge, ButtonLink } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
 
@@ -19,7 +19,7 @@ export default function UpgradeCard({ feature, plan, description, children }: {
         <p className="upgrade-card__note">Payments open soon; until then plans come with invite codes (Account, Plan &amp; usage).</p>
         <div className="upgrade-card__actions">
           {children}
-          <ButtonLink href={ROUTES.accountUsage} size="sm" variant="ghost"><Sparkles size={15} aria-hidden="true" />See plans</ButtonLink>
+          <ButtonLink href={ROUTES.accountUsage} size="sm" variant="ghost">See plans</ButtonLink>
         </div>
       </div>
     </section>

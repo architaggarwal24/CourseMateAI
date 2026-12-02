@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BookMarked, FileText, MessageSquare, Sparkles } from "@/components/ui/icons";
+import { BookMarked, FileText, MessageSquare } from "@/components/ui/icons";
 import { Button, Input, toast } from "@/components/ui";
 import { useCourses } from "@/hooks/useCourses";
 import type { Course } from "@/lib/study/courses";
@@ -50,7 +50,7 @@ export default function CourseOnboarding({ onCreated }: { onCreated: (c: Course)
               <Button key={i} type="button" size="sm" variant="ghost" onClick={() => { setName(i); setError(null); }}>{i}</Button>
             ))}
           </div>
-          <Button type="submit" variant="primary" loading={busy} block><Sparkles size={15} aria-hidden="true" />Create course</Button>
+          <Button type="submit" variant="primary" loading={busy} block>Create course</Button>
         </form>
       </div>
     </div>

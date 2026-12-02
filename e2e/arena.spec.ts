@@ -467,13 +467,15 @@ test("the signature weapon's finisher ends the fight, and a champion who joins i
   page.on("pageerror", (e) => errors.push(e.message));
   await summon(page);
   // (a phone held sideways keeps the HUD to one slim row: the signature weapon's line is on desktop)
-  if (!test.info().project.name.startsWith("mobile")) await expect(page.getByText("Signature weapon · Edge of the Ninth Page")).toBeVisible();
+  if (!test.info().project.name.startsWith("mobile")) await expect(page.getByText("Signature weapon: Edge of the Ninth Page")).toBeVisible();
   await page.keyboard.press("2");
   await page.keyboard.press("Enter");                                    // the verdict moves on (or already had)
   await strike(page);
   await expect(page.getByText("Where is DNA stored?")).toBeVisible();
   await page.keyboard.press("2");
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __banners: string[] }).__banners), { timeout: 10_000 })
+  // The scene's clock moves at most 50 ms a frame (lib/pixel/fight.ts), so on a busy machine dropping frames the
+  // finisher and its slow motion take several times longer in real time: wait for the scene, not the wall clock.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __banners: string[] }).__banners), { timeout: 30_000 })
     .toEqual(expect.arrayContaining(["FINAL CUT", "VICTORY"]));
   const order = await page.evaluate(() => (window as unknown as { __banners: string[] }).__banners);
   expect(order.indexOf("FINAL CUT")).toBeLessThan(order.indexOf("VICTORY"));  // the finisher, then the win
@@ -502,7 +504,7 @@ test("taunt the boss mid-fight, win, and act out a victory emote", async ({ page
   await page.keyboard.press("t");
   await sent;
   await expect(page.getByRole("button", { name: /^Taunted/ })).toBeDisabled();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __banners: string[] }).__banners), { timeout: 10_000 }).toContain("ENRAGED!");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __banners: string[] }).__banners), { timeout: 30_000 }).toContain("ENRAGED!");
 
   await page.keyboard.press("2");
   await page.keyboard.press("Enter");                                    // the verdict moves on (or already had)

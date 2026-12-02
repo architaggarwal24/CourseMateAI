@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Coins, Sparkles } from "@/components/ui/icons";
+import { Coins, Star } from "@/components/ui/icons";
 import PixelSprite from "@/components/arena/pixel/PixelSprite";
 import { Badge, Button, Modal, toast } from "@/components/ui";
 import { lookFor } from "@/components/champion/useChampionLook";
@@ -72,12 +72,12 @@ export default function ChampionCeremony() {
       <p className="champ-ceremony__title">{hero.title}</p>
       <p className="m-0 text-sm text-fg-2 text-center">{joinedBecause(lock.source)}</p>
       <dl className="champ-ceremony__kit">
-        <div><dt>Passive · {p.kit.passive.name}</dt><dd>{p.kit.passive.text}</dd></div>
-        <div><dt>Ultimate · {p.kit.ultimate.name}</dt><dd>{p.kit.ultimate.text}</dd></div>
+        <div><dt>Passive: {p.kit.passive.name}</dt><dd>{p.kit.passive.text}</dd></div>
+        <div><dt>Ultimate: {p.kit.ultimate.name}</dt><dd>{p.kit.ultimate.text}</dd></div>
       </dl>
       {(lock.reward.xp > 0 || lock.reward.coins > 0) && (
         <p className="champ-ceremony__reward" aria-label={`Reward: ${lock.reward.xp} XP and ${lock.reward.coins} coins`}>
-          {lock.reward.xp > 0 && <Badge tone="accent"><Sparkles size={12} aria-hidden="true" />+{lock.reward.xp} XP</Badge>}
+          {lock.reward.xp > 0 && <Badge tone="accent"><Star size={12} aria-hidden="true" />+{lock.reward.xp} XP</Badge>}
           {lock.reward.coins > 0 && <Badge tone="reward"><Coins size={12} aria-hidden="true" />+{lock.reward.coins} coins</Badge>}
         </p>
       )}

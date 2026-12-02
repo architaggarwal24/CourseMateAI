@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Clock, Trash2, Search, X, RotateCcw, ChevronRight } from "@/components/ui/icons";
+import { Clock, Trash2, Search, X, RotateCcw } from "@/components/ui/icons";
 import { Button, EmptyState, Input, Tabs } from "@/components/ui";
 import { loadMetadata, loadSession, deleteSession } from "@/lib/study/sessions";
 import { SessionMeta } from "@/types";
@@ -128,7 +128,7 @@ export default function HistoryView({ onNavigate }: HistoryViewProps) {
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
                           <span className="text-sm font-medium text-fg">{mode.label}</span>
-                          {meta.title && <span className="truncate text-sm text-fg-muted">· {meta.title}</span>}
+                          {meta.title && <span className="truncate text-sm text-fg-muted">{meta.title}</span>}
                         </span>
                         <span className="mt-1 block text-sm leading-[1.5] text-fg-2 line-clamp-2">{meta.preview || "Empty session"}</span>
                         <span className="mt-1.5 flex items-center gap-3 text-xs text-fg-muted">
@@ -142,7 +142,6 @@ export default function HistoryView({ onNavigate }: HistoryViewProps) {
                               aria-label={`Delete ${mode.label.toLowerCase()} session`} title="Delete session">
                         <Trash2 size={14} />
                       </Button>
-                      <ChevronRight size={14} className="text-fg-muted" aria-hidden="true" />
                     </span>
                   </li>
                 );

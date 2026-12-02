@@ -113,3 +113,6 @@
 
 /* a tile's closing action sits at its foot when the tile is taller than its content (Your courses beside Hero) */
 .today-tile__foot { margin-top: auto; padding-top: var(--space-2); }
+
+/* ── The product-page pass: tiles are told apart by their fill and the space between them, without a border ───── */
+.today-tile { border-color: transparent; }

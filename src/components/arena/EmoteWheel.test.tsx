@@ -16,7 +16,7 @@ describe("the emote wheel", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     api.fetchEmotes.mockResolvedValue({ emotes: [
       { id: "emote_gg", name: "GG", owned: true, how: "Free" },
-      { id: "emote_laugh", name: "Laugh", owned: true, how: "Shop · 150 coins" },
+      { id: "emote_laugh", name: "Laugh", owned: true, how: "Shop: 150 coins" },
       { id: "emote_crown", name: "Crown", owned: false, how: "Defeat 10 bosses" },
     ] });
     render(<EmoteWheel hero={HEROES[0]} />);

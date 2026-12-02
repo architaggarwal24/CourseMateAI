@@ -59,10 +59,10 @@ describe("ChatMarkdown", () => {
 });
 
 describe("SourceChips", () => {
-  it("shows one chip per source as 'file · p.N', without duplicates", () => {
-    render(<SourceChips sources={["bio.pdf · p.4", "bio.pdf · p.9", "bio.pdf · p.4"]} />);
+  it("shows one chip per source as 'file, p.N', without duplicates", () => {
+    render(<SourceChips sources={["bio.pdf, p.4", "bio.pdf, p.9", "bio.pdf, p.4"]} />);
     const chips = within(screen.getByRole("list", { name: "Sources" })).getAllByRole("listitem");
-    expect(chips.map((c) => c.textContent)).toEqual(["bio.pdf · p.4", "bio.pdf · p.9"]);
+    expect(chips.map((c) => c.textContent)).toEqual(["bio.pdf, p.4", "bio.pdf, p.9"]);
   });
 
   it("renders nothing when there are no sources", () => {

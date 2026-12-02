@@ -124,3 +124,10 @@
 
 /* the highlighter (Study's signature): a word worth another look */
 mark.hl { padding: 0 0.25em; border-radius: 2px 3px 2px 4px; background: var(--highlighter); color: var(--color-text); font-weight: 600; }
+
+/* ── The product-page pass: grouped by space and hairlines, not a bordered card per item ──────────────────────── */
+.course-stat, .course-stat--lead { border: 0; border-top: 1px solid var(--color-border-subtle); border-radius: 0; background: none; padding: var(--space-3) 0 0; }
+.course-tool { border-color: transparent; background: none; }
+.course-tool:hover { border-color: transparent; background: var(--color-raised-hover); }
+.course-docs { gap: 0; }
+.course-docs li { border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; background: none; padding-inline: 0; }

@@ -3,7 +3,7 @@
 import { Suspense, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Coins, Crown, Flame, PanelLeft, ScrollText, Skull, Sparkles, Swords, UserCircle, X, type IconType } from "@/components/ui/icons";
+import { Coins, Crown, Flame, PanelLeft, ScrollText, Skull, Swords, UserCircle, X, type IconType, Shield } from "@/components/ui/icons";
 import PixelSprite from "@/components/arena/pixel/PixelSprite";
 import { useChampionLook } from "@/components/champion/useChampionLook";
 import SoundToggle from "@/components/fx/SoundToggle";
@@ -88,7 +88,7 @@ function Panel({ tab }: { tab: string | null }) {
       <nav ref={menu} aria-label="Main" className="hside__menu" onKeyDown={onKey} onMouseOver={blip} onFocus={blip} onClick={select}>
         <ul role="list" className="hside__list">
           {HERO_MENU.map((item) => {
-            const Icon = ICON[item.id] ?? Sparkles;
+            const Icon = ICON[item.id] ?? Shield;
             const current = isCurrent(item, pathname, tab);
             const inside = item.children?.some((c) => isCurrent(c, pathname, tab));
             return (

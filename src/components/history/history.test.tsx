@@ -13,9 +13,9 @@ import { formatWhen } from "./session-meta";
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 const seed = () => saveMetadata({
   c1: { type: "chat", preview: "What is ATP?", updated: hoursAgo(0), title: "bio.pdf" } as any,   // now: "Today" at any hour (1h ago is yesterday just after midnight)
-  q1: { type: "quiz", preview: "cells · 3/5 answered", updated: hoursAgo(30) },
-  n1: { type: "notes", preview: "key concepts · Normal", updated: hoursAgo(24 * 40) },
-  f1: { type: "flashcards", preview: "cells · 1/10", updated: hoursAgo(50) },
+  q1: { type: "quiz", preview: "cells, 3/5 answered", updated: hoursAgo(30) },
+  n1: { type: "notes", preview: "key concepts, Normal", updated: hoursAgo(24 * 40) },
+  f1: { type: "flashcards", preview: "cells, 1/10", updated: hoursAgo(50) },
   a1: { type: "arena", preview: "boss fight", updated: hoursAgo(2) },
 });
 beforeEach(() => { localStorage.clear(); seed(); });
@@ -50,7 +50,7 @@ describe("HistoryView", () => {
     render(<HistoryView />);
     fireEvent.click(screen.getByRole("tab", { name: "Quiz 1" }));
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
-    expect(screen.getByText("cells · 3/5 answered")).toBeTruthy();
+    expect(screen.getByText("cells, 3/5 answered")).toBeTruthy();
     expect(screen.queryByText("What is ATP?")).toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: "All" }));
@@ -63,14 +63,14 @@ describe("HistoryView", () => {
   it("opens a session in its own tool", () => {
     const onNavigate = vi.fn();
     render(<HistoryView onNavigate={onNavigate} />);
-    fireEvent.click(screen.getByRole("button", { name: /Flashcards[\s\S]*cells · 1\/10/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Flashcards[\s\S]*cells, 1\/10/ }));
     expect(onNavigate).toHaveBeenCalledWith("flashcards", "f1");
   });
 
   it("deletes a session at once with an Undo toast; it is only removed for good when the window closes", async () => {
     render(<HistoryView />);
     fireEvent.click(screen.getByRole("button", { name: "Delete quiz session" }));
-    expect(screen.queryByText("cells · 3/5 answered")).toBeNull();                 // gone at once
+    expect(screen.queryByText("cells, 3/5 answered")).toBeNull();                 // gone at once
     expect(screen.getByText("3 sessions")).toBeTruthy();
     expect(loadMetadata().q1).toBeTruthy();                                         // still saved
     const [message, options] = toasts.success.mock.calls.at(-1)!;
@@ -78,14 +78,14 @@ describe("HistoryView", () => {
 
     const undo = render(<>{options.action}</>);
     fireEvent.click(undo.getByRole("button", { name: "Undo" }));
-    expect(screen.getByText("cells · 3/5 answered")).toBeTruthy();                 // back
+    expect(screen.getByText("cells, 3/5 answered")).toBeTruthy();                 // back
     await act(async () => { flushUndoables(); });
     expect(loadMetadata().q1).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete quiz session" }));
     await act(async () => { flushUndoables(); });
     expect(loadMetadata().q1).toBeUndefined();
-    expect(screen.queryByText("cells · 3/5 answered")).toBeNull();
+    expect(screen.queryByText("cells, 3/5 answered")).toBeNull();
   });
 
   it("shows a calm empty state when there is no history", () => {
@@ -102,7 +102,7 @@ describe("HistoryPanel", () => {
     expect(screen.getByRole("tab", { name: "Notes" }).getAttribute("aria-selected")).toBe("true");
     const rows = screen.getAllByRole("listitem");
     expect(rows).toHaveLength(1);
-    expect(rows[0].textContent).toContain("key concepts · Normal");
+    expect(rows[0].textContent).toContain("key concepts, Normal");
     expect(rows[0].querySelector("svg")).toBeTruthy();
     expect(rows[0].querySelector("time")!.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}, /);   // 40 days ago: a calendar date
     fireEvent.click(screen.getByRole("tab", { name: "All" }));
@@ -122,13 +122,13 @@ describe("HistoryPanel", () => {
   it("deletes a session at once with an Undo toast", async () => {
     render(<HistoryPanel activeMode="quiz" onSelect={vi.fn()} onNew={vi.fn()} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
-    expect(screen.queryByText("cells · 3/5 answered")).toBeNull();
+    expect(screen.queryByText("cells, 3/5 answered")).toBeNull();
     expect(loadMetadata().q1).toBeTruthy();
     const [message, options] = toasts.success.mock.calls.at(-1)!;
     expect(message).toBe("Session deleted");
     const undo = render(<>{options.action}</>);
     fireEvent.click(undo.getByRole("button", { name: "Undo" }));
-    expect(screen.getByText("cells · 3/5 answered")).toBeTruthy();
+    expect(screen.getByText("cells, 3/5 answered")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
     await act(async () => { flushUndoables(); });

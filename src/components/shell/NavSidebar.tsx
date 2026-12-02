@@ -12,7 +12,7 @@ import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { isSidebarCollapsed, SIDEBAR_EVENT, toggleSidebar } from "@/lib/sidebar";
 import { ROUTES } from "@/lib/routes";
 import ReviewBadge from "./ReviewBadge";
-import { openCommandPalette } from "./CommandPaletteLoader";
+import { openCommandPalette } from "./palette-keys";
 import PortalLink from "./PortalLink";
 import InsightMeter from "./InsightMeter";
 import { useFocusMode } from "@/hooks/useFocusMode";

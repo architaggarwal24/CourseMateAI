@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
-import { ChevronsUpDown, LogIn, LogOut, Settings, Sparkles, User } from "@/components/ui/icons";
+import { ChevronsUpDown, LogIn, LogOut, Settings, User, Crown } from "@/components/ui/icons";
 import { useAuth } from "@/contexts/AuthContext";
 import { useHUDStore } from "@/hooks/useHUD";
 import ChampionAvatar from "@/components/champion/ChampionAvatar";
@@ -83,7 +83,7 @@ export default function UserMenu() {
               <User size={16} aria-hidden="true" />Profile
             </DropdownMenu.Item>
             <DropdownMenu.Item className="umenu__item" onSelect={() => router.push(ROUTES.heroChampion)}>
-              <Sparkles size={16} aria-hidden="true" />Champion
+              <Crown size={16} aria-hidden="true" />Champion
             </DropdownMenu.Item>
             <DropdownMenu.Item className="umenu__item" onSelect={() => router.push(ROUTES.accountSettings)}>
               <Settings size={16} aria-hidden="true" />Settings

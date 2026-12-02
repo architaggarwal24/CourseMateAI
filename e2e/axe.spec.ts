@@ -17,6 +17,6 @@ for (const mode of ["light", "dark"] as const) for (const c of PAGES) {
     const blocking = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
     const report = blocking.map((v) =>
       `${v.impact} ${v.id}: ${v.help}\n` + v.nodes.slice(0, 6).map((n) => `    ${n.target.join(" ")}\n      ${(n.failureSummary ?? "").split("\n").slice(1, 3).join(" | ")}`).join("\n"));
-    expect(report.join("\n"), `${info.project.name} · ${mode} · ${c.name}: serious/critical axe findings`).toBe("");
+    expect(report.join("\n"), `${info.project.name}, ${mode}, ${c.name}: serious/critical axe findings`).toBe("");
   });
 }

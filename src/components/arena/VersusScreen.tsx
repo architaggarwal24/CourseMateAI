@@ -45,7 +45,7 @@ export default function VersusScreen({ battle, ready, failed, onBegin, onRetry }
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const tag = battle.mode === "nemesis" ? "Nemesis" : `Tier ${["", "I", "II", "III", "IV"][battle.tier ?? 1] ?? battle.tier} · ${DIFFICULTY_LABEL[battle.difficulty as keyof typeof DIFFICULTY_LABEL] ?? battle.difficulty}`;
+  const tag = battle.mode === "nemesis" ? "Nemesis" : `Tier ${["", "I", "II", "III", "IV"][battle.tier ?? 1] ?? battle.tier}, ${DIFFICULTY_LABEL[battle.difficulty as keyof typeof DIFFICULTY_LABEL] ?? battle.difficulty}`;
   return (
     <section className="arena-vs" aria-labelledby="arena-vs-title" data-ready={ready || undefined}>
       <h2 id="arena-vs-title" className="sr-only">{`${fighter.name} versus ${battle.boss.name}`}</h2>

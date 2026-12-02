@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useReducedMotionConfig } from "motion/react";
-import { ChevronDown, Crown, Lock, PawPrint, Shield, Shirt, ShoppingBag, Sparkles, Swords, AlertTriangle, UserCircle, X, Zap } from "@/components/ui/icons";
+import { ChevronDown, Crown, Lock, PawPrint, Shield, Shirt, ShoppingBag, Swords, AlertTriangle, UserCircle, X, Zap } from "@/components/ui/icons";
 import LookEditor from "@/components/champion/LookEditor";
 import HeroBuilder from "@/components/champion/HeroBuilder";
 import { HERO_FIGHTER_ID } from "@/lib/pixel/appearance";
@@ -99,9 +99,9 @@ function KitAndMastery({ championId, name, shop }: { championId: string; name: s
         </span>
       </div>
       <dl className="champ-kit__list">
-        <div><dt><Zap size={14} aria-hidden="true" />Passive · {p.kit.passive.name}</dt><dd>{p.kit.passive.text}</dd></div>
-        <div><dt><Sparkles size={14} aria-hidden="true" />Ultimate · {p.kit.ultimate.name} <kbd className="kbd">U</kbd></dt><dd>{p.kit.ultimate.text} Charges as you answer right in a fight.</dd></div>
-        {p.kit.weakness && <div data-testid="champion-weakness"><dt><AlertTriangle size={14} aria-hidden="true" />Weakness · {p.kit.weakness.name}</dt><dd>{p.kit.weakness.text}</dd></div>}
+        <div><dt><Zap size={14} aria-hidden="true" />Passive: {p.kit.passive.name}</dt><dd>{p.kit.passive.text}</dd></div>
+        <div><dt><Zap size={14} aria-hidden="true" />Ultimate: {p.kit.ultimate.name} <kbd className="kbd">U</kbd></dt><dd>{p.kit.ultimate.text} Charges as you answer right in a fight.</dd></div>
+        {p.kit.weakness && <div data-testid="champion-weakness"><dt><AlertTriangle size={14} aria-hidden="true" />Weakness: {p.kit.weakness.name}</dt><dd>{p.kit.weakness.text}</dd></div>}
       </dl>
       {p.mastery_pct !== undefined && (
         <p className="champ-kit__mastery">
@@ -110,7 +110,7 @@ function KitAndMastery({ championId, name, shop }: { championId: string; name: s
           <ButtonLink size="sm" variant="ghost" href={ROUTES.heroMastery} className="ml-auto">See challenges</ButtonLink>
         </p>
       )}
-      <p className="hero-label mt-4">Mastery skins · earned in battle with {name}</p>
+      <p className="hero-label mt-4">Mastery skins: earned in battle with {name}</p>
       <ul className="champ-mastery" aria-label={`${name}'s mastery skins`}>
         {p.mastery.map((m) => {
           const item = shop.items.find((i) => i.id === m.id);
@@ -146,7 +146,7 @@ function SignatureWeapon({ name, sig, shop }: { name: string; sig: NonNullable<C
     <div className="champ-signature" data-worn={worn || undefined} data-testid="champion-signature">
       <ItemArt itemId={sig.weapon} size={44} />
       <div className="min-w-0">
-        <p className="hero-label m-0">Signature weapon · {item?.name ?? "Mastery weapon"}</p>
+        <p className="hero-label m-0">Signature weapon: {item?.name ?? "Mastery weapon"}</p>
         <p className="m-0 text-sm"><strong>{sig.perk.name}.</strong> {sig.perk.text}</p>
         <p className="m-0 text-sm text-fg-2">Own attack and ultimate animations, and a finisher: <span className="pixel-font">{sig.finisher}</span>.</p>
         <p className="m-0 text-xs text-fg-muted">{worn ? null : !owned && <Lock size={10} className="inline" aria-hidden="true" />} {status}</p>
@@ -186,7 +186,7 @@ export default function ChampionTab() {
         <div className="mt-4 text-center">
           <Badge tone="reward">LV {level}</Badge>
           <h2 className="m-0 mt-2 text-lg font-bold text-fg">{(user?.username || "Hero").toUpperCase()}</h2>
-          <p className="m-0 text-sm text-fg-2"><span className="pixel-font">{isHero ? "Your hero" : hero.name}</span> · {hero.title}</p>
+          <p className="m-0 text-sm text-fg-2"><span className="pixel-font">{isHero ? "Your hero" : hero.name}</span>, {hero.title}</p>
           <p className="m-0 text-sm text-fg-muted">{equipped.title ? shop.items.find((i) => i.id === equipped.title)?.name ?? "" : "Aspiring Champion"}</p>
           {skinCount >= 4 && <Badge tone="epic" className="mt-2">Full kit</Badge>}
           {previewId && <p className="m-0 mt-2 text-sm text-ink-purple" role="status">Previewing {shop.items.find((i) => i.id === previewId)?.name}</p>}
@@ -211,7 +211,7 @@ export default function ChampionTab() {
           <ButtonLink href={ROUTES.heroProfile} variant="ghost"><UserCircle size={16} aria-hidden="true" />Card and bonuses</ButtonLink>
         </div>
 
-        <p className="hero-label">Skin loadout ({skinCount}/4) · shared by every champion</p>
+        <p className="hero-label">Skin loadout ({skinCount}/4): shared by every champion</p>
         <ul className="m-0 p-0 list-none grid gap-3 sm:grid-cols-2">
           {SKIN_SLOTS.map(({ key, label, Icon }) => {
             const on = shop.items.find((i) => i.id === equipped[key]);
@@ -230,7 +230,7 @@ export default function ChampionTab() {
                 >
                   <Icon size={16} aria-hidden="true" />
                   <span className="flex-1 min-w-0">
-                    <span className="block text-xs text-fg-2 uppercase">{label}</span>
+                    <span className="block text-xs text-fg-2">{label}</span>
                     <span className="block text-sm font-semibold truncate">{on ? on.name : "Champion's own"}</span>
                     {on && <span className="block text-xs champ-rarity-text">{RARITY_LABEL[rarityOf(on)]}</span>}
                   </span>
@@ -248,7 +248,7 @@ export default function ChampionTab() {
                     {choices.length === 0 ? (
                       <div className="text-sm text-fg-muted">
                         <p className="m-0 mb-2">No {label.toLowerCase()} skins owned</p>
-                        <ButtonLink size="sm" href={ROUTES.heroShop}>Visit shop →</ButtonLink>
+                        <ButtonLink size="sm" href={ROUTES.heroShop}>Visit the shop</ButtonLink>
                       </div>
                     ) : (
                       <ul className="m-0 p-0 list-none flex flex-wrap gap-2">

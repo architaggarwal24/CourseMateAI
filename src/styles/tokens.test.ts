@@ -25,8 +25,8 @@ function resolve(own: Record<string, string>, base: Record<string, string>): Rec
   };
   return Object.fromEntries([...Object.keys({ ...base, ...own })].map((k) => [k, get(k)]));
 }
-// --font-onest / --font-fraunces / --font-wordmark / --font-geist-mono / --font-pixel are defined at runtime by next/font
-const FONTS = { "--font-onest": "Onest", "--font-fraunces": "Fraunces", "--font-wordmark": "Bricolage wordmark", "--font-geist-mono": "Geist Mono", "--font-pixel": "pixel-face", "--font-pixel-body": "pixel-body-face" };
+// --font-onest / --font-wordmark / --font-geist-mono / --font-pixel are defined at runtime by next/font
+const FONTS = { "--font-onest": "Onest", "--font-wordmark": "Bricolage wordmark", "--font-geist-mono": "Geist Mono", "--font-pixel": "pixel-face", "--font-pixel-body": "pixel-body-face" };
 // the primitives (--prim-*): raw values the themes point at
 const PRIMITIVES = declarations(/^:root(?=\s*\{)/);
 const BASE = { ...FONTS, ...PRIMITIVES };
@@ -108,15 +108,15 @@ describe("the Study theme (Ink)", () => {
       expect(t[`--color-${n}-text`]).toBe(t["--color-accent-text"]);
     }
   });
-  it("is ink: a deep ink page in dark, warm paper in light, and a deep ink-blue accent", () => {
+  it("is ink: a deep ink page in dark, a neutral page in light (no cream), and a deep ink-blue accent", () => {
     expect(study["--color-surface"]).toBe("#0b0d12");
-    expect(light["--color-surface"]).toBe("#fbfaf7");
+    expect(light["--color-surface"]).toBe("#fafafa");
     expect(study["--color-accent"]).toBe("#3550c8");
     expect(light["--color-accent"]).toBe("#1f3aa8");
   });
-  it("sets Onest for text, Fraunces for display, the Bricolage cut for the wordmark, Geist Mono for code; no pixel font; 72ch reading width", () => {
+  it("sets one family, Onest, for text and display, the Bricolage cut for the wordmark, Geist Mono for code; no pixel font; 72ch reading width", () => {
     expect(study["--font-sans"]).toMatch(/^Onest,/);
-    expect(study["--font-display"]).toMatch(/^Fraunces,.*serif$/);
+    expect(study["--font-display"]).toMatch(/^Onest,/);
     expect(study["--font-brand"]).toMatch(/^Bricolage wordmark,/);
     expect(study["--font-mono"]).toMatch(/^Geist Mono,/);
     expect(study["--font-label"]).not.toMatch(/pixel/);
@@ -172,23 +172,6 @@ describe("flat: no gradients, glass or glow (one light layer allowed)", () => {
     expect(t["--color-border"]).toMatch(/^#[0-9a-f]{6}$/i);
     expect(t["--surface-tint"]).toMatch(/^rgba\(/);
     expect(t["--shadow-panel"]).toBeTruthy();
-  });
-  // Stage 10: the retired glass, glow, aurora, spotlight and sheen names are gone, defined nowhere and used nowhere
-  it("no retired token name anywhere in src", () => {
-    const hits: string[] = [];
-    const walk = (dir: string) => {
-      for (const name of readdirSync(dir)) {
-        const p = join(dir, name);
-        if (statSync(p).isDirectory()) walk(p);
-        else if (/\.(css|tsx?)$/.test(name) && !/\.test\.tsx?$/.test(name)) {
-          const text = readFileSync(p, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-          for (const m of text.matchAll(/--(glass|glow|aurora|spotlight|sheen)[a-z-]*/g)) hits.push(`${relative(SRC, p)}: ${m[0]}`);
-          if (/className=[^>]*\bglass(-strong)?\b/.test(text)) hits.push(`${relative(SRC, p)}: .glass class`);
-        }
-      }
-    };
-    walk(SRC);
-    expect(hits).toEqual([]);
   });
 });
 

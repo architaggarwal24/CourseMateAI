@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BookOpen, Crown, Home, Repeat, ScrollText, Skull, Sparkles, Swords, UserCircle, type IconType } from "@/components/ui/icons";
+import { BookOpen, Crown, Home, Repeat, ScrollText, Skull, Swords, UserCircle, type IconType, Shield } from "@/components/ui/icons";
 import { HERO_MENU } from "@/lib/worlds";
 import { portalClick, usePortalHref } from "./PortalLink";
 import { areaOf, ROUTES } from "@/lib/routes";
@@ -32,14 +32,14 @@ function Bar({ tab }: { tab: string | null }) {
   const HERO_ICON: Record<string, IconType> = { arena: Swords, quests: ScrollText, bestiary: Skull, champion: Crown };
   const items: Tab[] = hero
     ? [
-      ...HERO_MENU.map((i) => ({ label: i.label, href: i.href, Icon: HERO_ICON[i.id] ?? Sparkles, current: pathname === i.href.split("?")[0] })),
-      { label: "Study", href: toStudy, Icon: Sparkles, current: false, portal: "study" as const },
+      ...HERO_MENU.map((i) => ({ label: i.label, href: i.href, Icon: HERO_ICON[i.id] ?? Shield, current: pathname === i.href.split("?")[0] })),
+      { label: "Study", href: toStudy, Icon: BookOpen, current: false, portal: "study" as const },
     ]
     : [
       { label: "Today", href: ROUTES.today, Icon: Home, current: pathname === ROUTES.today },
       { label: "Study", href: ROUTES.study, Icon: BookOpen, current: area === "study" && tab !== "review" },
       { label: "Review", href: ROUTES.studyTab("review"), Icon: Repeat, current: area === "study" && tab === "review", badge: true },
-      { label: "Hero", href: toHero, Icon: Sparkles, current: false, portal: "hero" as const },
+      { label: "Hero", href: toHero, Icon: Shield, current: false, portal: "hero" as const },
       { label: "Me", href: ROUTES.account, Icon: UserCircle, current: area === "account" },
     ];
   return (

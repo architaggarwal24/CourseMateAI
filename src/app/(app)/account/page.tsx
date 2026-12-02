@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Gauge, History, Loader2, Shield, User, type IconType, Trash2 } from "@/components/ui/icons";
+import { Gauge, History, Loader2, Shield, User, type IconType, Trash2 } from "@/components/ui/icons";
 import { Card } from "@/components/ui";
 import { useAuth } from "@/contexts/AuthContext";
 import { ROUTES } from "@/lib/routes";
@@ -53,7 +53,7 @@ export default function ProfilePage() {
                   <span className="profile-link__title">{title}</span>
                   <span className="profile-link__detail">{detail}</span>
                 </span>
-                <ChevronRight size={16} className="profile-link__go" />
+                
               </Link>
             </li>
           ))}

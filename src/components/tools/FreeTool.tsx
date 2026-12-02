@@ -3,7 +3,7 @@
 // A free tool on its public page (SEO pass, stage 3): paste notes, press one button, get flashcards, a quiz or a
 // summary right here (POST /api/v1/tools/run), then an invitation to do it with a whole PDF.
 import { useState } from "react";
-import { Check, RotateCcw, Sparkles, X } from "@/components/ui/icons";
+import { Check, RotateCcw, X } from "@/components/ui/icons";
 import Button from "@/components/ui/Button";
 import ButtonLink from "@/components/ui/ButtonLink";
 import Textarea from "@/components/ui/Textarea";
@@ -117,7 +117,7 @@ export default function FreeTool({ kind }: { kind: Exclude<ToolKind, "planner"> 
             error={len > MAX ? `That's more than a page. Shorten it to ${MAX.toLocaleString("en-IN")} characters, or sign up free to use whole PDFs.` : undefined} />
           <div className="tool__actions">
             <Button type="submit" variant="primary" loading={busy} disabled={len < MIN || len > MAX}>
-              <Sparkles size={16} aria-hidden="true" />{busy ? a.busy : a.button}
+              {busy ? a.busy : a.button}
             </Button>
             {!text && <Button type="button" variant="ghost" onClick={() => setText(SAMPLE_NOTES)}>Try sample notes</Button>}
           </div>

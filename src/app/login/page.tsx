@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Brain, Eye, EyeOff, Layers, MessageSquare, Sparkles, Swords, Trophy, Zap } from '@/components/ui/icons';
-import { Magnetic, TextReveal } from '@/components/fx';
+import { Brain, Eye, EyeOff, GraduationCap, Layers, MessageSquare, Swords, Trophy } from '@/components/ui/icons';
+import { Magnetic } from '@/components/fx';
 import './login.css';
 import SignupFlow from '@/components/auth/SignupFlow';
 import SocialButtons from '@/components/auth/SocialButtons';
@@ -98,11 +98,8 @@ export default function LoginPage() {
         <div className="login__brand"><Link href={ROUTES.home} aria-label="CourseMateAI home" className="inline-flex"><Logo size={30} /></Link></div>
 
         <div className="login__pitch">
-          <p className="login__eyebrow fx-rise">
-            <Zap size={13} aria-hidden="true" /> Free to start · no card needed
-          </p>
-          <TextReveal as="h2" className="login__headline" text="Your PDFs, turned into a tutor." />
-          <p className="login__lede fx-rise">
+          <h2 className="login__headline">Your PDFs, turned into a tutor.</h2>
+          <p className="login__lede">
             Upload a PDF and ask it anything. Turn it into quizzes, flashcards and notes, then take what you learned into a boss fight.
           </p>
           <ul className="login__features">
@@ -110,8 +107,8 @@ export default function LoginPage() {
               { icon: <MessageSquare size={16} />, text: "Answers that show the page they came from" },
               { icon: <Brain size={16} />, text: "Quizzes and flashcards from your own notes" },
               { icon: <Swords size={16} />, text: "Boss fights built from what you got wrong" },
-            ].map((f, i) => (
-              <li key={f.text} className="fx-rise" style={{ "--fx-delay": `${700 + i * 100}ms`, "--fx-dur": "500ms", "--fx-x": "-10px", "--fx-y": "0px" } as CSSProperties}>
+            ].map((f) => (
+              <li key={f.text}>
                 <span className="login__feature-icon" aria-hidden="true">{f.icon}</span>{f.text}
               </li>
             ))}
@@ -122,10 +119,10 @@ export default function LoginPage() {
         <div className="login__previews" aria-hidden="true">
           <div className="login__preview login__preview--chat">
             <span className="login__bubble login__bubble--you">What does the mitochondrion do?</span>
-            <span className="login__bubble login__bubble--ai"><Sparkles size={12} /> It makes most of the cell&apos;s ATP…</span>
+            <span className="login__bubble login__bubble--ai"><GraduationCap size={12} /> It makes most of the cell&apos;s ATP…</span>
           </div>
           <div className="login__preview login__preview--quiz">
-            <span className="login__preview-label"><Layers size={12} /> Quiz · 3 of 5</span>
+            <span className="login__preview-label"><Layers size={12} /> Quiz, 3 of 5</span>
             <span className="login__opt login__opt--ok">Mitochondria</span>
             <span className="login__opt">Golgi apparatus</span>
           </div>
@@ -137,7 +134,7 @@ export default function LoginPage() {
 
       {/* Right: the form */}
       <section className="login__panel">
-        <div className="login__card fx-rise">
+        <div className="login__card">
           <div className="login__card-head">
             <h1 className="login__title"><Logo size={24} /></h1>
           </div>
@@ -215,7 +212,7 @@ export default function LoginPage() {
 
         {/* the agreement itself is a box you tick (at sign-up, or once inside for Google and GitHub sign-ups) */}
         <p className="text-center text-xs text-fg-muted mt-6">
-          <a className="underline" href="/legal/terms">Terms of Service</a> · <a className="underline" href="/legal/privacy">Privacy Policy</a> ·{" "}
+          <a className="underline" href="/legal/terms">Terms of Service</a>, <a className="underline" href="/legal/privacy">Privacy Policy</a>,{" "}
           <a className="underline" href="/legal/refunds">Refunds</a>
         </p>
       </section>

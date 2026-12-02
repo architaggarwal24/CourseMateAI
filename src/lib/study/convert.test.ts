@@ -55,11 +55,11 @@ const file = (name: string) => new File(["x"], name);
 describe("formats", () => {
   it("are told apart by name, with citations in each one's own words", () => {
     expect(["a.pdf", "b.DOCX", "c.pptx", "d.xlsx", "e.md", "f.csv", "g.doc", "h.png", "i.heic"].map(formatOf)).toEqual(["pdf", "docx", "pptx", "xlsx", "text", "text", null, "image", null]);
-    expect(pageLabel("Board.jpg", 1)).toBe("Board.jpg · photo");
+    expect(pageLabel("Board.jpg", 1)).toBe("Board.jpg, photo");
     expect(unsupportedReason("snap.heic")).toBe("snap.heic can't be read: save the photo as JPG or PNG first.");
-    expect(pageLabel("Bio.pdf", 2)).toBe("Bio.pdf · p.2");
-    expect(pageLabel("Cells.pptx", 4)).toBe("Cells.pptx · slide 4");
-    expect(pageLabel("Notes.docx", 3)).toBe("Notes.docx · part 3");
+    expect(pageLabel("Bio.pdf", 2)).toBe("Bio.pdf, p.2");
+    expect(pageLabel("Cells.pptx", 4)).toBe("Cells.pptx, slide 4");
+    expect(pageLabel("Notes.docx", 3)).toBe("Notes.docx, part 3");
     expect(unsupportedReason("old.ppt")).toBe("old.ppt is an old PowerPoint file. Save it as .pptx (or PDF) first.");
     expect(DOCUMENT_ACCEPT).toContain(".docx");
   });

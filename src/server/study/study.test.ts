@@ -156,7 +156,7 @@ describe("quizzes", () => {
     expect(q.content.questions).toHaveLength(3);
     expect(q.content.questions[0]).not.toHaveProperty("correct_answer");
     expect(q.content.questions[0]).not.toHaveProperty("explanation");
-    expect(q.sources[0]).toMatch(/Bio\.pdf · p\./);
+    expect(q.sources[0]).toMatch(/Bio\.pdf, p\./);
 
     const early = await quizFinish.POST(post(b, "/api/v1/quiz/finish", { quiz_id: q.quiz_id }));
     expect((await json(early)).error).toMatchObject({ code: "quiz_incomplete", details: { answered: 0, total: 3 } });
@@ -205,10 +205,10 @@ describe("quizzes", () => {
     expect(q.content.questions[0]).not.toHaveProperty("source_label");                  // hidden until answered
     const gen = prompts().find((t) => t.includes("quiz generator"))!;
     expect(gen).toContain("Difficulty: hard");
-    expect(gen).toMatch(/\[1\] \(Bio\.pdf · p\.\d\)/);
+    expect(gen).toMatch(/\[1\] \(Bio\.pdf, p\.\d\)/);
     expect(gen).toMatch(/Test understanding/);
     const a = await json(await quizAnswer.POST(post(b, "/api/v1/quiz/answer", { quiz_id: q.quiz_id, question_id: 1, answer: "DNA" })));
-    expect(a).toMatchObject({ correct: false, correct_answer: "ATP", concept: "Cellular respiration", source: expect.stringMatching(/^Bio\.pdf · p\.\d$/) });
+    expect(a).toMatchObject({ correct: false, correct_answer: "ATP", concept: "Cellular respiration", source: expect.stringMatching(/^Bio\.pdf, p\.\d$/) });
   });
 
   it("finishing lists what was missed (it's in the review queue now) and the weak spots; the missed ones can be retried with no AI call", async () => {
@@ -304,10 +304,10 @@ describe("flashcards, notes and history", () => {
     const body = { topic: "mitochondria ATP respiration", session_id: id, format: "cornell" };
     const r = await json(await notes.POST(post(b, "/api/v1/notes", body)));
     expect(r).toMatchObject({ format: "cornell", content: expect.stringContaining("Cornell notes") });
-    expect(r.citations[0]).toMatchObject({ n: 1, doc_name: "Bio.pdf", label: expect.stringMatching(/^Bio\.pdf · p\.\d$/) });
+    expect(r.citations[0]).toMatchObject({ n: 1, doc_name: "Bio.pdf", label: expect.stringMatching(/^Bio\.pdf, p\.\d$/) });
     const sys = llm.calls[0].messages[0].content;
     expect(sys).toMatch(/Put the passage number in square brackets/);
-    expect(llm.calls[0].messages[1].content).toMatch(/\[1\] \(Bio\.pdf · p\.\d\)/);
+    expect(llm.calls[0].messages[1].content).toMatch(/\[1\] \(Bio\.pdf, p\.\d\)/);
     await notes.POST(post(b, "/api/v1/notes", body));
     expect(llm.calls).toHaveLength(1);                                             // cached
     await notes.POST(post(b, "/api/v1/notes", { ...body, format: "cheatsheet" }));

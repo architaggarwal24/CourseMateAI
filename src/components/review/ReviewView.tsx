@@ -182,7 +182,7 @@ export default function ReviewView({ documentId }: { documentId?: string }) {
   const dragged = useRef(false);
 
   const subtitle = stats
-    ? `${stats.due} due${stats.reviewed_today ? ` · ${stats.reviewed_today} reviewed today` : ""}`
+    ? `${stats.due} due${stats.reviewed_today ? `, ${stats.reviewed_today} reviewed today` : ""}`
     : "Spaced repetition across your documents";
   const toolbar = (
     <StudyToolbar title="Review" subtitle={subtitle}>
@@ -275,7 +275,7 @@ export default function ReviewView({ documentId }: { documentId?: string }) {
             <div className="review-card__meta">
               <Badge tone={item.state === "new" ? "accent" : item.state === "review" ? "success" : "warning"}>{STATE_LABEL[item.state] ?? item.state}</Badge>
               <span>{sourceLabel}</span>
-              {item.concept && <><span aria-hidden="true">·</span><span>{item.concept}</span></>}
+              {item.concept && <span>{item.concept}</span>}
               {item.document?.name && <span className="review-card__doc" title={item.document.name}>{item.document.name}</span>}
             </div>
             <p className="review-card__front">{item.front}</p>
@@ -307,7 +307,7 @@ export default function ReviewView({ documentId }: { documentId?: string }) {
 
           <div className="mt-5 flex items-center gap-3 text-xs text-fg-muted">
             <CalendarClock size={14} aria-hidden="true" />
-            <span>{revealed ? "1-4 grade · swipe → Good, ← Again" : "Space shows the answer"}</span>
+            <span>{revealed ? "1-4 grade, swipe → Good, ← Again" : "Space shows the answer"}</span>
             <Button size="sm" variant="ghost" onClick={remove} disabled={busy} title="Remove this card from your review queue (you can undo it)">
               <Trash2 size={14} aria-hidden="true" />Remove
             </Button>

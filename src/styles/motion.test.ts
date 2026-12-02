@@ -44,7 +44,9 @@ describe("motion: one vocabulary", () => {
 
   it("nothing enters out of a blur (blur is costly on phones and isn't Ink); the arena's fog is a game rule, not motion", () => {
     const all = files(SRC, /\.(css|tsx)$/).map((p) => ({ file: rel(p), text: strip(readFileSync(p, "utf8")) }));
-    const offenders = all.filter((f) => /blur\(\d/.test(f.text.replace(/\.arena-question__text\[data-fogged\][^}]*\}/g, "")))
+    // the landing dock's frosted glass is not motion (flat.test.ts and src/test/signs.test.ts keep it the only one)
+    const offenders = all.filter((f) => /blur\(\d/.test(f.text.replace(/\.arena-question__text\[data-fogged\][^}]*\}/g, "")
+      .replace(/[^{}]*\.lp-dock[^{}]*\{[^{}]*\}/g, "").replace(/@supports not \(\(backdrop-filter[^{]*/g, "")))
       .map((f) => f.file);
     expect(offenders).toEqual([]);
   });

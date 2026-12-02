@@ -61,7 +61,7 @@ describe("the unlock ceremony", () => {
     render(<ChampionCeremony />);
     const dialog = await screen.findByRole("dialog", { name: "Asha joins you" });
     expect(dialog.textContent).toContain("You finished Bestiary tier I.");
-    expect(dialog.textContent).toContain("Passive · Reach");
+    expect(dialog.textContent).toContain("Passive: Reach");
     expect(screen.getByLabelText("Reward: 150 XP and 100 coins")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Fight as Asha" }));
     await waitFor(() => expect(useChampion.getState().championId).toBe("asha"));

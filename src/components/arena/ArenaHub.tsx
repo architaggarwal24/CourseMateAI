@@ -45,7 +45,7 @@ export default function ArenaHub({ sessionId, onPick, onSeason, starting }: { se
       chip: weak ? (weak.nemesis_ready ? `${weak.concepts.length} weak spots` : `${weak.missed_total}/3 missed`) : "Mistake-driven",
       locked: weak ? !weak.nemesis_ready : false },
     { id: "run" as const, title: "Expedition", Icon: MapIcon, tone: "reward", blurb: "A roguelite run through your document: three acts, branching paths, relics, one life.",
-      chip: run ? `In progress · Act ${run.act}` : "Roguelite" },
+      chip: run ? `In progress, Act ${run.act}` : "Roguelite" },
     { id: "rush" as const, title: "Boss Rush", Icon: Crown, tone: "epic", blurb: "Your three strongest hunted creatures in a row. Hearts carry over. Clear all three for the big chest.",
       chip: power ? (power.rush.unlocked ? (power.rush.wins ? `Cleared ${power.rush.wins}x` : "3 bosses") : `${power.rush.hunted}/${power.rush.need} hunted`) : "3 bosses",
       locked: power ? !power.rush.unlocked : false },
@@ -86,11 +86,11 @@ export default function ArenaHub({ sessionId, onPick, onSeason, starting }: { se
 
       {board.length > 0 && (
         <section className="arena-hub__board panel" aria-label="This week's leaderboard">
-          <h3 className="arena-board__title">This week · {DIFFICULTY_LABEL.medium} · every topic</h3>
+          <h3 className="arena-board__title">This week, {DIFFICULTY_LABEL.medium}, every topic</h3>
           <ol className="arena-board !border-0 !bg-transparent">
             {board.slice(0, 5).map((e) => (
               <li key={`${e.rank}-${e.username}`} className="arena-board__row" data-me={e.is_me ? "true" : undefined}>
-                <span>{e.rank}.</span><span className="arena-board__name">{e.username}{e.topic ? <span className="text-fg-muted"> · {e.topic}</span> : null}</span>
+                <span>{e.rank}.</span><span className="arena-board__name">{e.username}{e.topic ? <span className="text-fg-muted">, {e.topic}</span> : null}</span>
                 <span className="arena-board__grade pixel-font">{e.grade}</span><span>{e.accuracy}%</span><span>{mmss(e.time)}</span>
               </li>
             ))}

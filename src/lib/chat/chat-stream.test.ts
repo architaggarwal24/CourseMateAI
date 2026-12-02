@@ -6,8 +6,8 @@ import { frame, json, sseBody, urlOf } from "@/test/sse";
 const ask = (over: Partial<Parameters<typeof askChat>[0]> = {}) =>
   askChat({ question: "What is ATP?", sessionId: "s1", history: [], ...over });
 
-const FINAL = { mode: "chat", sources: ["bio.pdf · p.4", "bio.pdf · p.9"], blocked: false, needs_clarification: false, rewards: null };
-const PLAIN = { mode: "chat", content: "ATP is the energy currency.", sources: ["bio.pdf · p.4"], rewards: null };
+const FINAL = { mode: "chat", sources: ["bio.pdf, p.4", "bio.pdf, p.9"], blocked: false, needs_clarification: false, rewards: null };
+const PLAIN = { mode: "chat", content: "ATP is the energy currency.", sources: ["bio.pdf, p.4"], rewards: null };
 
 const sse = (body: ReturnType<typeof sseBody>) => new Response(body.stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
 
@@ -61,7 +61,7 @@ describe("streamChat", () => {
     body.close();
 
     expect(await done).toEqual({
-      content: "ATP is energy.", sources: ["bio.pdf · p.4", "bio.pdf · p.9"], citations: [], blocked: false, needsClarification: false, rewards: undefined,
+      content: "ATP is energy.", sources: ["bio.pdf, p.4", "bio.pdf, p.9"], citations: [], blocked: false, needsClarification: false, rewards: undefined,
       budget: null, canTopUp: false,
     });
   });
@@ -89,7 +89,7 @@ describe("askChat: the plain endpoint is the fallback", () => {
   it("falls back when the server errors before streaming", async () => {
     serve(() => json(500, { error: { code: "internal", message: "boom", action: "retry", details: null } }));
     const onFallback = vi.fn();
-    expect(await ask({ onFallback })).toMatchObject({ content: "ATP is the energy currency.", sources: ["bio.pdf · p.4"] });
+    expect(await ask({ onFallback })).toMatchObject({ content: "ATP is the energy currency.", sources: ["bio.pdf, p.4"] });
     expect(calls).toEqual(["/api/v1/chat/stream", "/api/v1/chat"]);
     expect(onFallback).toHaveBeenCalledTimes(1);
   });
