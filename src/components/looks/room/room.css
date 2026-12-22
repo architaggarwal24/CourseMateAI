@@ -1,0 +1,240 @@
+/* Lamplight's room (DESIGN.md). Everything reads the tokens in tokens.css; the room measures itself (container queries),
+ * so it is right at any window size. Stacking: wall and desk 0, pool of light 1, things on the wall 2 to 3, papers 4,
+ * veil 20, greeting and lamp 21 to 22, dock 30. */
+.room { position: relative; flex: 1; min-height: 0; isolation: isolate; container: room / size; overflow: hidden; background: var(--room-wall); color: var(--room-ink); font: 400 var(--room-text) / 1.5 var(--room-font); --wall: 4.9rem; }
+.room[data-tall] { --wall: 16.75rem; }
+.room :is(h1, h2, p, ul) { margin: 0; padding: 0; }
+.room :is(h1, h2) { font-family: inherit; }
+.room ul { list-style: none; }
+.room svg { display: block; }
+:where(.room) button { font: inherit; }
+.room__scroll { height: 100%; scroll-padding: 1rem 0 calc(7rem + var(--safe-bottom, 0px)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--room-on-wall) 34%, transparent) transparent; }
+.room__scene { --gut: max(0px, (100cqw - 81rem) / 2); --inner: calc(100cqw - 2 * var(--gut)); --pad: clamp(1.1rem, 5cqw, 4.5rem);
+  position: relative; min-height: 100%; overflow: clip; padding-bottom: calc(7.5rem + var(--safe-bottom, 0px)); }
+.room__wall, .room__desk { position: absolute; left: 0; right: 0; }
+.room__wall { top: 0; height: var(--wall); background: var(--room-wall); }
+.room__wall::after { content: ""; position: absolute; inset: auto 0 0; height: 1rem; background: color-mix(in oklab, var(--room-wall) 72%, var(--lamp-black)); }
+.room__desk { top: var(--wall); bottom: 0; background: var(--room-desk-grain), var(--room-desk); box-shadow: inset 0 5px color-mix(in srgb, var(--lamp-white) 17%, transparent), inset 0 24px 26px -16px color-mix(in srgb, var(--lamp-black) 40%, transparent); }
+
+/* ── light: two textures moved by the compositor (light.ts) ── */
+.room__pin { position: sticky; top: 0; height: 0; pointer-events: none; }
+.room__pin--pool { z-index: 1; } .room__pin--veil { z-index: 20; }
+.room__pin::before { content: ""; }
+.room__pin { overflow: visible; }
+.room__pin canvas { position: absolute; left: 0; top: 0; max-width: none; will-change: transform; }
+
+/* ── words on the wall ── */
+.room-hello { position: relative; z-index: 21; min-height: calc(var(--wall) - 1rem); padding: 1.6rem calc(var(--gut) + var(--pad)) 0; color: var(--room-on-wall); pointer-events: none; }
+.room-hello .brand { color: inherit; } .room-hello .brand__ai, .room-hello .brand-mark__dot { color: inherit; fill: currentColor; }
+.room-hello h1 { max-width: calc(var(--inner) * 0.42); margin-top: 1.5rem; font-size: clamp(2rem, 4.1cqw, 3.1rem); font-weight: 600; line-height: 1.05; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.room[data-tall] .room-hello h1 { margin-top: 2.3rem; }
+.room-hello h1 > span { display: inline-block; }
+.room-hello p { max-width: min(52ch, var(--inner) * 0.4); margin-top: 0.55rem; text-wrap: balance; font-size: 1.06rem; line-height: 1.4; }
+.room-window { position: absolute; z-index: 2; left: calc(var(--gut) + var(--inner) * 0.57); top: 1.6rem; width: 14.6rem; }
+.room-window svg { width: 100%; height: auto; }
+.room-rain { animation: room-rain 0.5s linear infinite; }
+@keyframes room-rain { to { transform: translate(-9px, 48px); } }
+
+/* the shelf: PDFs as books */
+.room-shelf { position: absolute; z-index: 3; right: calc(var(--gut) + var(--inner) * 0.035); top: 0.7rem; width: 14.1rem; height: 8.6rem; display: flex; align-items: flex-end; gap: 3px; padding: 0 0.9rem 0.8rem; }
+.room-shelf::after { content: ""; position: absolute; inset: auto 0 0; height: 0.8rem; border-radius: 2px; background: var(--lamp-wood); box-shadow: inset 0 2px color-mix(in srgb, var(--lamp-white) 25%, transparent), 0 9px 12px -4px color-mix(in srgb, var(--lamp-black) 53%, transparent); }
+.room-book {
+  position: relative; flex: none; display: grid; place-items: center; width: 2.75rem; height: 7.4rem; padding: 0.6rem 0; border: 0; border-radius: 3px 3px 0 0; writing-mode: vertical-rl;
+  background: var(--cloth); color: var(--lamp-white); font-size: 0.9rem; font-weight: 600; line-height: 1.1; text-align: center; text-decoration: none; cursor: pointer;
+  box-shadow: inset 3px 0 color-mix(in srgb, var(--lamp-white) 22%, transparent), inset -4px 0 color-mix(in srgb, var(--lamp-black) 20%, transparent);
+  transition: transform var(--motion-base) var(--room-spring);
+}
+.room-book:nth-child(2) { height: 6.8rem; } .room-book:nth-child(3) { height: 7.1rem; }
+.room-book > span { max-height: 6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-book:hover { transform: translateY(-14px) rotate(-3deg); } .room-book:active { transform: translateY(-4px); }
+.room-book[data-state]::after { content: ""; position: absolute; top: 0; left: 50%; width: 0.5rem; height: 2.1rem; translate: -50%; background: var(--room-badge); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
+.room-book[data-state="failed"]::after { background: var(--lamp-red); }
+.room-book--add { height: 6.75rem; color: var(--room-on-wall); background: color-mix(in srgb, var(--room-on-wall) 8%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--room-on-wall) 45%, transparent); }
+.room-book--add:disabled { cursor: progress; }
+
+/* ── the lamp ── */
+.room-lamp { position: absolute; z-index: 22; left: calc(var(--gut) + var(--inner) * 0.47); top: 0; width: 6.5rem; height: 8rem; }
+.room-lamp__head { display: block; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 0; border-radius: var(--room-radius-key); }
+.room-lamp__bulb { fill: color-mix(in oklab, var(--lamp-red) 40%, var(--lamp-black)); }
+.room-lamp__head[data-lit] .room-lamp__bulb { fill: color-mix(in oklab, var(--room-light) 45%, var(--lamp-white)); }
+.room-lamp__chain { position: absolute; left: 4.6rem; top: 0; display: grid; justify-items: center; width: 2.75rem; height: 7.6rem; padding: 0; border: 0; background: none; cursor: pointer; transition: transform var(--motion-base) var(--room-spring); }
+.room-lamp__chain::before { content: ""; width: 2px; height: 6rem; background: repeating-linear-gradient(var(--lamp-brass) 0 3px, transparent 3px 5px); }
+.room-lamp__chain::after { content: ""; width: 0.95rem; height: 0.95rem; margin-top: -1px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--lamp-brass) 40%, var(--lamp-white)), color-mix(in oklab, var(--lamp-ochre) 60%, var(--lamp-brass))); box-shadow: 0 2px 4px color-mix(in srgb, var(--lamp-black) 45%, transparent); }
+.room-lamp__chain:hover { transform: translateY(5px); } .room-lamp__chain:active { transform: translateY(18px); }
+
+/* ── things along the desk's back edge ── */
+.room-things { position: absolute; z-index: 3; left: calc(var(--gut) + var(--inner) * 0.52); right: calc(var(--gut) + var(--inner) * 0.025); top: calc(var(--wall) + 1.75rem); height: 0; }
+.room-thing { position: absolute; left: calc((var(--at) + 0.5) * 25%); bottom: 0; display: grid; justify-items: center; translate: -50% 0; }
+.room-thing > :is(button, a) { display: block; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: var(--room-radius-key); }
+.room-thing svg { overflow: visible; }
+.room-thing > :is(button, a) > * { transform-origin: 50% 100%; transition: transform var(--motion-base) var(--room-spring); }
+.room-thing > :is(button, a):hover > * { transform: scale(1.06) translateY(-3px); } .room-thing > :is(button, a):active > * { transform: scale(0.97); }
+.room-tag { width: max-content; max-width: 11rem; margin-top: 3px; padding: 0.1rem 0.55rem; border-radius: var(--room-radius-tag); background: var(--room-tag); color: var(--lamp-white); font-size: 0.875rem; line-height: 1.45; text-align: center; }
+.room-tag__short { display: none; }
+[data-wet] svg { animation: room-wobble var(--motion-slow) var(--room-ease); }
+@keyframes room-wobble { 20% { transform: rotate(-7deg); } 45% { transform: rotate(6deg); } 70% { transform: rotate(-3deg); } }
+.room-bloom { transform-box: fill-box; transform-origin: 50% 100%; animation: room-bloom var(--motion-slow) var(--room-spring) backwards; }
+@keyframes room-bloom { from { transform: scale(0); } }
+.room-knob { transform-origin: 98px 48px; transition: rotate var(--motion-base) var(--room-spring); }
+.room-eq rect { transform-origin: 50% 100%; transform-box: fill-box; animation: room-eq 0.9s ease-in-out infinite alternate; }
+.room-eq rect:nth-child(2) { animation-delay: -0.4s; } .room-eq rect:nth-child(3) { animation-delay: -0.7s; }
+@keyframes room-eq { from { transform: scaleY(0.25); } }
+.room-dial { border-radius: 50%; cursor: grab; touch-action: none; transition: transform var(--motion-base) var(--room-spring); }
+.room-dial:hover { transform: scale(1.04); } .room-dial[data-turning], .room-dial:active { cursor: grabbing; transform: none; }
+.room-champion { width: 5.6rem; height: 7.7rem; } .room-champion > * { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+
+/* ── paper ── */
+.room-paper { position: relative; z-index: 4; color: var(--room-ink); rotate: var(--tilt, 0deg); }
+.room-paper__shadow { position: absolute; inset: 12px; border-radius: 6px; background: var(--room-shadow-cast); box-shadow: 0 0 16px 10px var(--room-shadow-cast); }
+.room-paper__sheet { position: relative; height: 100%; border-radius: var(--room-radius-paper); background: var(--room-paper); box-shadow: var(--room-shadow-contact); }
+.room-meta { font-size: var(--room-text-small); font-weight: 400; line-height: 1.35; color: var(--room-ink-soft); letter-spacing: 0; }
+.room-p { max-width: 62ch; margin-top: 0.6rem; line-height: 1.6; }
+.room-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.1rem; }
+.room-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; font-size: 0.97rem; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; border-radius: 4px; }
+.room-link:hover { text-decoration-thickness: 2px; }
+.room-lines { display: grid; gap: 0.95rem; margin-top: 1.3rem; } .room-lines i { height: 0.8rem; border-radius: 2px; background: var(--room-wash); } .room-lines i:last-child { width: 58%; }
+
+/* key buttons: a face on a 5px side; hovering lifts it, pressing sends it down */
+.room-btn {
+  --face: var(--room-accent); --rise: 5px;
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem; min-height: 3rem; margin-top: 5px; padding: 0.4rem 1.25rem; border: 0; border-radius: var(--room-radius-key);
+  background: var(--face); color: var(--room-on-accent); font-size: 1rem; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer;
+  box-shadow: 0 var(--rise) 0 color-mix(in oklab, var(--face) 68%, var(--lamp-black)), 0 calc(var(--rise) + 5px) 10px -2px color-mix(in srgb, var(--lamp-black) 45%, transparent), inset 0 1px color-mix(in srgb, var(--lamp-white) 33%, transparent);
+  transform: translateY(calc(var(--rise) * -1));
+  transition: transform var(--motion-press) ease-out, box-shadow var(--motion-press) ease-out, background-color var(--motion-fast) ease-out;
+}
+.room-btn:hover { --rise: 7px; background: color-mix(in oklab, var(--face) 88%, var(--lamp-white)); }
+.room-btn:active, .room-btn[aria-busy="true"] { --rise: 1px; }
+.room-btn:disabled { cursor: progress; opacity: 0.75; }
+.room-btn--paper { --face: var(--room-paper); color: var(--room-ink); }
+
+/* ── the review card ── */
+.room-today { position: relative; display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); align-items: start; gap: 0 clamp(1.6rem, 4.4cqw, 4.1rem); max-width: 81rem; margin-inline: auto; padding: 0 var(--pad); }
+.room-deck { position: relative; z-index: 4; }
+.room-deck__under { position: absolute; inset: 0; border-radius: var(--room-radius-paper); background: color-mix(in oklab, var(--room-paper) 93%, var(--room-ink)); box-shadow: var(--room-shadow-contact); rotate: 1deg; }
+.room-deck__under--2 { rotate: 2.8deg; background: color-mix(in oklab, var(--room-paper) 86%, var(--room-ink)); }
+.room-card__sheet { display: flex; flex-direction: column; min-height: 19.9rem; padding: 1.5rem clamp(1.1rem, 3cqw, 2.1rem); }
+.room-card__from { overflow: hidden; margin-top: 0.1rem !important; font-size: 0.9rem; color: var(--room-ink-soft); text-overflow: ellipsis; white-space: nowrap; }
+.room-q { max-width: 26ch; margin-top: 0.65rem !important; font-size: clamp(1.35rem, 2.5cqw, 1.85rem); font-weight: 600; line-height: 1.27; text-wrap: pretty; overflow-wrap: anywhere; white-space: pre-line; }
+.room-q[data-size="mid"] { max-width: 40ch; font-size: 1.25rem; line-height: 1.4; } .room-q[data-size="long"] { max-width: 62ch; font-size: 1.06rem; font-weight: 500; line-height: 1.55; }
+.room-card__answer { margin-top: 0.85rem; padding-top: 0.85rem; border-top: 1.5px solid var(--room-line); }
+.room-a { font-size: 1.2rem; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+.room-card__foot { margin-top: auto; padding-top: 1.3rem; }
+.room-row.room-card__foot { padding-right: 2.6rem; }
+.room-peel { position: absolute; right: 0; bottom: 0; width: 3.6rem; height: 3.6rem; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 100% 100%; transition: transform var(--motion-base) var(--room-spring); }
+.room-peel::before { content: ""; position: absolute; inset: 0; clip-path: polygon(100% 0, 100% 100%, 0 100%); background: color-mix(in oklab, var(--room-paper) 72%, var(--room-ink)); }
+.room-peel::after { content: ""; position: absolute; inset: 0; clip-path: polygon(100% 0, 0 100%, 0 0); border-top-left-radius: 12px; background: linear-gradient(135deg, color-mix(in srgb, var(--lamp-black) 13%, transparent) 30%, var(--lamp-white) 62%, color-mix(in oklab, var(--room-paper) 84%, var(--lamp-black))); }
+.room-peel:hover { transform: scale(1.55); } .room-peel:active { transform: scale(1.9); }
+
+.room-stamps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.room-stamp { display: grid; justify-items: center; align-content: end; gap: 1px; min-height: 6.1rem; padding: 0.25rem 0 0.4rem; border: 0; border-radius: var(--room-radius-key); background: none; color: inherit; line-height: 1.2; cursor: pointer; }
+.room-stamp svg { width: 3.4rem; height: 3.65rem; transition: transform var(--motion-base) var(--room-spring); }
+.room-stamp:hover svg { transform: translateY(-9px) rotate(-5deg); } .room-stamp:active svg { transform: translateY(-2px); }
+.room-stamp__name { font-weight: 600; } .room-stamp__when { font-size: 0.875rem; }
+.room-stamps:has([aria-disabled]) .room-stamp:not([data-used]) { opacity: 0.6; }
+.room-mark { position: absolute; z-index: 6; right: 9%; top: 20%; padding: 0.55rem 0.95rem; border: 4px solid; border-radius: 8px; font-size: 1.7rem; font-weight: 700; line-height: 1; rotate: -11deg; opacity: 0.86; pointer-events: none; }
+
+/* ── the page you left, and the quests ── */
+.room-side { position: relative; z-index: 4; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: start; gap: 1.4rem; margin-top: 5.9rem; }
+.room-page { transition: transform var(--motion-base) var(--room-spring); }
+.room-page:has(.room-page__link:hover) { transform: translateY(-6px) rotate(-1.4deg); }
+.room-page .room-paper__sheet { min-height: 11.5rem; padding: 1.3rem 1.4rem 1.5rem; }
+.room-page h2 { margin: 0.4rem 0; font-size: 1.25rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.room-page__link { color: inherit; text-decoration: none; } .room-page__link::after { content: ""; position: absolute; inset: 0; }
+.room-page__text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; font-size: 0.97rem; line-height: 1.55; }
+.room-page mark { color: inherit; background: var(--room-marker); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.room-clip { position: absolute; z-index: 1; left: 1.6rem; top: -0.9rem; width: 1.1rem; height: 2.75rem; }
+.room-note { --room-paper: var(--room-note); }
+.room-note .room-paper__sheet { padding: 1.3rem 1.2rem 0.6rem; }
+.room-note .room-paper__sheet::before { content: ""; position: absolute; left: 50%; top: -0.75rem; width: 4.6rem; height: 1.5rem; translate: -50%; rotate: -3deg; background: color-mix(in srgb, var(--lamp-white) 55%, transparent); }
+.room-note h2 { margin-bottom: 0.2rem; font-size: 1.12rem; font-weight: 600; line-height: 1.25; }
+.room-note li { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.4rem 0; font-size: 0.97rem; line-height: 1.35; }
+.room-note li svg { flex: none; width: 1.3rem; height: 1.3rem; overflow: visible; } .room-tick { stroke: var(--room-danger); }
+.room-note li[data-done] > span { text-decoration: line-through; } .room-note__count { white-space: nowrap; color: var(--room-ink-soft); }
+
+/* ── further down the desk ── */
+.room-lower { position: relative; z-index: 4; display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); align-items: start; gap: 2rem clamp(1.6rem, 4.4cqw, 4.1rem); max-width: 81rem; margin: 3.6rem auto 0; padding: 0 var(--pad); }
+.room-courses { color: var(--lamp-white); } .room-courses h2 { margin-bottom: 0.8rem; font-size: 1.5rem; font-weight: 600; line-height: 1.2; }
+.room-courses .room-row { margin-top: 1.3rem; } .room-courses__hint { max-width: 50ch; margin-top: 0.6rem !important; font-size: 0.94rem; line-height: 1.45; }
+.room-stack { display: grid; justify-items: start; }
+.room-stack li { width: 100%; }
+.room-tome {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: calc(100% - 1.5rem - var(--shift, 0) * 1.1rem); min-height: calc(2.9rem + var(--thick, 1) * 0.28rem); margin-left: calc(var(--shift, 0) * 0.6rem); padding: 0.3rem 1.6rem 0.3rem 2.1rem;
+  border-radius: 3px 8px 8px 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--lamp-black) 22%, transparent) 1.1rem, color-mix(in srgb, var(--lamp-white) 34%, transparent) 1.1rem 1.2rem, transparent 1.2rem), var(--cloth); color: var(--lamp-white); text-decoration: none;
+  box-shadow: inset 0 2px color-mix(in srgb, var(--lamp-white) 22%, transparent), inset 0 -4px color-mix(in srgb, var(--lamp-black) 22%, transparent), 0 6px 10px -4px color-mix(in srgb, var(--lamp-black) 55%, transparent);
+  transition: transform var(--motion-base) var(--room-spring);
+}
+.room-tome:hover { transform: translateX(8px); } .room-tome:active { transform: translateX(2px); }
+.room-tome__name { overflow: hidden; font-size: 1.1rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; } .room-tome__count { flex: none; font-size: 0.94rem; }
+.room-tome--wait { --cloth: color-mix(in oklab, var(--room-desk) 80%, var(--lamp-white)); }
+.room-pass .room-paper__sheet { display: grid; gap: 1rem; justify-items: start; padding: 1.5rem clamp(1.1rem, 2.4cqw, 1.8rem) 1.4rem; }
+.room-pass .room-paper__sheet > * { max-width: 100%; } .room-pass :is(.ui-meter, .insight) { width: 100%; }
+.room-pass__top { display: flex; align-items: center; gap: 1.1rem; } .room-pass h2 { font-size: 1.35rem; font-weight: 600; line-height: 1.2; }
+.room-pass__coins { margin-top: 0.15rem !important; font-size: 0.97rem; } .room-pass__coins svg { display: inline; vertical-align: -0.15em; }
+.room-news { position: relative; z-index: 4; display: grid; gap: 0.6rem; max-width: 81rem; margin: 2.4rem auto 0; padding: 0 var(--pad); }
+.room-news .bridge-teaser > svg { flex: none; } .room-news .bridge-teaser > span { flex: 0 1 auto; max-width: calc(100% - 2rem); }
+.room-news .bridge-teaser { margin: 0; padding: 0.35rem 1rem; border: 0; border-radius: var(--room-radius-key); background: var(--room-tag); color: var(--lamp-white); font-size: 0.97rem; }
+.room-news .bridge-teaser :is(svg, a) { color: var(--room-badge); }
+
+/* ── the dock: the one piece of glass ── */
+.app-shell[data-room] > .room-dock {
+  position: absolute; z-index: 30; left: 50%; bottom: max(0.9rem, var(--safe-bottom, 0px)); display: flex; max-width: calc(100% - 1rem); padding: 6px; translate: -50%; border-radius: var(--room-radius-dock);
+  background: var(--room-glass-fill); -webkit-backdrop-filter: blur(var(--room-glass-blur)) saturate(160%); backdrop-filter: blur(var(--room-glass-blur)) saturate(160%);
+  box-shadow: var(--room-glass-edge), var(--room-glass-shadow); color: var(--lamp-white); font: 400 0.97rem / 1.2 var(--room-font);
+}
+.room-dock__item { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3rem; padding: 0 1rem; border: 0; border-radius: var(--room-radius-pill); background: none; color: inherit; font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform var(--motion-base) var(--room-spring); }
+.room-dock__item > :not(.room-dock__pill, .sr-only) { position: relative; } .room-dock__item svg { flex: none; }
+.room-dock__item:hover { transform: translateY(-4px); } .room-dock__item:active { transform: scale(0.94); }
+.room-dock__item[aria-current] { color: var(--room-on-accent); font-weight: 600; }
+.room-dock__pill { position: absolute; inset: 0; border-radius: inherit; background: var(--room-accent); box-shadow: inset 0 1px color-mix(in srgb, var(--lamp-white) 40%, transparent); }
+.room-dock__due { padding: 0.2rem 0.4rem; margin-left: -0.1rem; border-radius: 9px; background: var(--room-badge); color: var(--room-on-badge); font-size: 0.78rem; font-weight: 700; line-height: 1; }
+html.lite .app-shell[data-room] > .room-dock { background: var(--room-glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (prefers-reduced-transparency: reduce) { .app-shell[data-room] > .room-dock { background: var(--room-glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .app-shell[data-room] > .room-dock { background: var(--room-glass-solid); } }
+html.lite :is(.room-rain, .room-eq rect) { animation: none; }
+
+/* toasts, while the room is up: the same glass, over the dock */
+html[data-look="lamplight"] body:has(.room) .ui-toasts { inset: auto auto calc(6rem + var(--safe-bottom, 0px)) 50%; width: min(26rem, calc(100% - 2rem)); translate: -50%; }
+html[data-look="lamplight"] body:has(.room) .ui-toast {
+  color-scheme: dark; --color-text: var(--lamp-white); --color-muted: color-mix(in srgb, var(--lamp-white) 82%, transparent); --color-accent-text: var(--room-badge); --color-success-text: var(--room-badge); --color-danger-text: var(--lamp-red-pale);
+  --color-elevated: transparent; --color-elevated-hover: color-mix(in srgb, var(--lamp-white) 12%, transparent); --color-border: color-mix(in srgb, var(--lamp-white) 40%, transparent); --surface-tint: var(--color-elevated-hover);
+  border: 0; border-radius: var(--room-radius-pill); background: var(--room-glass-fill); -webkit-backdrop-filter: blur(var(--room-glass-blur)) saturate(160%); backdrop-filter: blur(var(--room-glass-blur)) saturate(160%);
+  box-shadow: var(--room-glass-edge), var(--room-glass-shadow); font-family: var(--room-font);
+}
+html[data-look="lamplight"] body:has(.room) .ui-toast::before { display: none; }
+html.lite[data-look="lamplight"] body:has(.room) .ui-toast { background: var(--room-glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (prefers-reduced-transparency: reduce) { html[data-look="lamplight"] body:has(.room) .ui-toast { background: var(--room-glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* ── the day's first light: the card comes in when the lamp does (Room.tsx) ── */
+.room .room-card { transition: transform var(--motion-slow) var(--room-ease); }
+.room[data-waking] .room-card { transform: translate(-5rem, 14rem) rotate(-9deg); transition: none; }
+
+/* ── narrower rooms ── */
+@container room (max-width: 1080px) {
+  .room-window { left: 52%; top: 2rem; width: 11.9rem; } .room-shelf { right: 2%; width: 11.75rem; padding-inline: 0.5rem; } .room-lamp { left: 43%; }
+  .room-hello p { max-width: 26ch; }
+  .room-today { grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); }
+  .room-side { gap: 1rem; } .room-page .room-paper__sheet { padding: 1.15rem 1rem 1.25rem; } .room-note .room-paper__sheet { padding-inline: 0.9rem; }
+}
+@container room (max-width: 819px) {
+  .room-window { left: 51%; width: 9.6rem; top: 1.8rem; } .room-shelf { right: 1.5%; width: 10.2rem; gap: 2px; padding-inline: 0.3rem; } .room-lamp { left: 39%; scale: 0.9; transform-origin: 50% 0; }
+  .room-hello { min-height: calc(var(--wall) + 3.4rem); } .room-hello p { max-width: 15rem; }
+  .room-thing { scale: 0.84; transform-origin: 50% 100%; } .room-tag { font-size: 1rem; }
+  .room-today, .room-lower { grid-template-columns: minmax(0, 1fr); } .room-lower { margin-top: 2.6rem; gap: 2.4rem; }
+  .room-side { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.6rem), 1fr)); margin-top: 1.9rem; }
+}
+@container room (max-width: 600px) {
+  .room__scene { --wall: 22.25rem; }
+  .room-hello { min-height: calc(var(--wall) + 3.4rem); padding-top: calc(1.4rem + var(--safe-top, 0px)); }
+  .room[data-tall] .room-hello h1 { max-width: 62cqw; margin-top: 1.15rem; font-size: clamp(1.4rem, 7.6cqw, 1.85rem); } .room-hello p { max-width: 14.5rem; font-size: 1rem; }
+  .room-window { left: 1.25rem; top: auto; margin-top: calc(var(--wall) - 9.6rem); width: 11rem; } .room-shelf { display: none; }
+  .room-lamp { left: 62%; scale: 0.86; }
+  .room-things { left: 0.4rem; right: 0.4rem; } .room-tag__wide { display: none; } .room-tag__short { display: inline; }
+  .room-today, .room-lower { padding-inline: 1rem; } .room-news { padding-inline: 1rem; }
+  .room-stamp svg { width: 2.9rem; height: 3.15rem; } .room-note li { font-size: 0.94rem; }
+}
+@media (max-width: 600px) {
+  .app-shell[data-room] > .room-dock { font-size: 0.875rem; padding: 5px; } .room-dock__search { display: none; }
+  .room-dock__item { flex-direction: column; gap: 1px; min-width: clamp(3.4rem, 17vw, 4rem); min-height: 3.25rem; padding: 0 0.3rem; } .app-shell[data-room] .room-dock__due { position: absolute; right: 0.2rem; top: 0.1rem; }
+}
+@media (hover: none) { .room-peel:hover, .room-book:hover, .room-tome:hover, .room-stamp:hover svg, .room-dock__item:hover, .room-thing > :is(button, a):hover > * { transform: none; } }

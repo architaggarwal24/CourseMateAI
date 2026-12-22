@@ -12,7 +12,7 @@ import { useChampion } from "@/hooks/useChampion";
 import { useMyHero } from "@/hooks/useMyHero";
 import { useForge } from "@/hooks/useForge";
 import { useHeroStore } from "@/hooks/useHero";
-import { heroById, fighterLabel } from "@/lib/pixel/heroes";
+import { rosterName } from "@/lib/pixel/roster";
 import { ROUTES } from "@/lib/routes";
 
 /**
@@ -25,7 +25,7 @@ export default function UserMenu() {
   const router = useRouter();
   const level = useHUDStore((s) => s.level);
   const loadChampion = useChampion((s) => s.load);
-  const championName = useChampion((s) => fighterLabel(s.championId).name);
+  const championName = useChampion((s) => rosterName(s.championId));
   const xpInto = useHUDStore((s) => s.xpInto);
   const xpToNext = useHUDStore((s) => s.xpToNext);
 

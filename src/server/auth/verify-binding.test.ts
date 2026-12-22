@@ -64,7 +64,7 @@ describe("verifying an email", () => {
     expect(row?.v).toBe(0);                                                        // still unverified: the squatter can't sign in
 
     // the reset path proves the mailbox, replaces the password and ends every session
-    await auth.handler(victim.request("/api/auth/forget-password/email-otp", { body: { email: "newstudent@example.com" } }));
+    await auth.handler(victim.request("/api/auth/email-otp/request-password-reset", { body: { email: "newstudent@example.com" } }));
     const reset = await auth.handler(victim.request("/api/auth/email-otp/reset-password", {
       body: { email: "newstudent@example.com", otp: mail.lastCode(), password: "victim-new-pass-8" },
     }));

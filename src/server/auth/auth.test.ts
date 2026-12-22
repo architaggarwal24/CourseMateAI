@@ -72,7 +72,7 @@ describe("sign-up and sign-in", () => {
     const b = new Browser();
     await auth.handler(signUp(b, "r@example.com", { username: "resetter" }));
     await auth.handler(b.request("/api/auth/email-otp/verify-email", { body: { email: "r@example.com", otp: mail.lastCode(), password: "correct-horse-1" } }));
-    expect((await auth.handler(b.request("/api/auth/forget-password/email-otp", { body: { email: "r@example.com" } }))).status).toBe(200);
+    expect((await auth.handler(b.request("/api/auth/email-otp/request-password-reset", { body: { email: "r@example.com" } }))).status).toBe(200);
     const reset = await auth.handler(b.request("/api/auth/email-otp/reset-password", {
       body: { email: "r@example.com", otp: mail.lastCode(), password: "brand-new-pass-2" },
     }));
@@ -123,6 +123,27 @@ describe("two-step sign-in", () => {
   });
 });
 
+describe("reset codes", () => {
+  // Better Auth 1.7 deprecated /forget-password/email-otp; its replacement keeps the same throttle (3 a minute per IP)
+  it("the reset door is throttled to 3 a minute from one address", async () => {
+    const auth = testAuth(p.env.DB, fakeMailer(false));
+    const b = new Browser("198.51.100.77");
+    const codes = [];
+    for (let i = 0; i < 4; i++) codes.push((await auth.handler(b.request("/api/auth/email-otp/request-password-reset", { body: { email: `n${i}@example.com` } }))).status);
+    expect(codes).toEqual([200, 200, 200, 429]);
+  });
+
+  // The door Better Auth deprecated (codes are asked for at /email-otp/request-password-reset) is closed, however its
+  // path is written (audit run 17): it had its own throttle, so open it would be a second way to ask for codes
+  it("the deprecated reset door is closed, with a slash doubled or added, or the case changed", async () => {
+    const auth = testAuth(p.env.DB, fakeMailer(false));
+    for (const path of ["/api/auth/forget-password/email-otp", "/api/auth/forget-password/email-otp/", "/api/auth//forget-password/email-otp", "/api/auth/forget-password//email-otp", "/api/auth/Forget-Password/Email-OTP"]) {
+      const res = await auth.handler(new Browser("198.51.100.78").request(path, { body: { email: "x@example.com" } }));
+      expect(res.status, path).toBe(404);
+    }
+  });
+});
+
 describe("switched off", () => {
   it("the admin plugin's own endpoints and code-only sign-in", async () => {
     const auth = testAuth(p.env.DB, fakeMailer(false));
@@ -161,7 +182,7 @@ describe("credential stuffing defences", () => {
     expect(Number(paused.headers.get("retry-after"))).toBeGreaterThan(0);
     expect((await auth.handler(signInName("192.0.2.98", "victim", "correct-horse-1"))).status).toBe(429);
 
-    await auth.handler(new Browser("192.0.2.50").request("/api/auth/forget-password/email-otp", { body: { email: "victim@example.com" } }));
+    await auth.handler(new Browser("192.0.2.50").request("/api/auth/email-otp/request-password-reset", { body: { email: "victim@example.com" } }));
     const reset = await auth.handler(new Browser("192.0.2.50").request("/api/auth/email-otp/reset-password", {
       body: { email: "victim@example.com", otp: mail.lastCode(), password: "brand-new-pass-3" },
     }));
@@ -205,7 +226,7 @@ describe("how many codes go out", () => {
     const b = new Browser("192.0.2.200");
     await auth.handler(signUp(b, "inbox@example.com", { username: "inbox" }));          // code 1 (verification)
     for (let i = 0; i < 8; i++) {
-      const r = await auth.handler(new Browser(`192.0.2.${210 + i}`).request("/api/auth/forget-password/email-otp", { body: { email: "inbox@example.com" } }));
+      const r = await auth.handler(new Browser(`192.0.2.${210 + i}`).request("/api/auth/email-otp/request-password-reset", { body: { email: "inbox@example.com" } }));
       expect(r.status).toBe(200);
     }
     expect(mail.sent.filter((m) => m.to === "inbox@example.com")).toHaveLength(5);
@@ -235,7 +256,7 @@ describe("codes are sent after the reply", () => {
     const auth = testAuth(p.env.DB, slow, undefined, { runInBackground: (w) => { later.push(w); } });
     const before = mail.sent.length;
     const r = await Promise.race([
-      auth.handler(new Browser("192.0.2.241").request("/api/auth/forget-password/email-otp", { body: { email: "slow@example.com" } })),
+      auth.handler(new Browser("192.0.2.241").request("/api/auth/email-otp/request-password-reset", { body: { email: "slow@example.com" } })),
       new Promise<"blocked">((res) => setTimeout(() => res("blocked"), 2000)),
     ]);
     expect(r).not.toBe("blocked");

@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { sfx } from "@/lib/sound/chip";
+import { sfxLater as sfx } from "@/lib/sound/later";
 import type { World } from "@/lib/worlds";
 
 /**

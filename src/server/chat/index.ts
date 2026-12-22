@@ -15,7 +15,7 @@ import { logActivity } from "../study/core";
 import { onChatAnswered } from "../game/hooks";
 import { buildChatMessages, isConversation, isQuizRequest, isTutorMode, subjectLine, type Coverage, type TutorMode } from "./prompts";
 import { standaloneQuestion, type Rewrite, type Turn } from "./rewrite";
-import { pageLabel } from "@/lib/study/formats";
+import { formatOf, pageLabel, type DocFormat } from "@/lib/study/formats";
 import { attachmentNames, hasAttachments, readAttachments, type Attached } from "./attachments";
 
 export const MAX_QUESTION_CHARS = 2000;
@@ -50,7 +50,9 @@ export function sanitizeHistory(raw: unknown): Turn[] {
   });
 }
 
-export interface Citation { n: number; doc_id: string; doc_name: string | null; page: number | null; label: string; snippet: string; text: string }
+/** `doc_format`: what kind of file the document is, from the server's own record of it (the PDF viewer opens a PDF
+ *  and shows any other kind as its text; audit run 14's note: the browser no longer guesses from the name). */
+export interface Citation { n: number; doc_id: string; doc_name: string | null; doc_format: DocFormat | null; page: number | null; label: string; snippet: string; text: string }
 
 export interface Retrieval { passages: Passage[]; citations: Citation[]; sources: string[]; best: number | null }
 
@@ -71,7 +73,7 @@ export function toRetrieval(found: Passage[]): Retrieval {
     const text = p.text.split(/\s+/).join(" ");
     const label = pageLabel(p.documentName, p.page);
     return {
-      n: i + 1, doc_id: p.documentId, doc_name: p.documentName || null, page: p.page || null, label,
+      n: i + 1, doc_id: p.documentId, doc_name: p.documentName || null, doc_format: formatOf(p.documentName), page: p.page || null, label,
       snippet: text.slice(0, SNIPPET_CHARS) + (text.length > SNIPPET_CHARS ? "…" : ""), text: text.slice(0, QUOTE_CHARS),
     };
   });

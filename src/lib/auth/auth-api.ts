@@ -143,7 +143,7 @@ export async function verifyEmail(email: string, code: string, password?: string
 }
 
 export async function requestPasswordReset(email: string) {
-  return post("/forget-password/email-otp", { email: email.trim() });
+  return post("/email-otp/request-password-reset", { email: email.trim() });
 }
 
 export async function resetPassword(email: string, code: string, password: string) {

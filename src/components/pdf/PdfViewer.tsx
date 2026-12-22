@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, FileText, FileWarning, Lock, X } from "@/com
 import { Button, Skeleton } from "@/components/ui";
 import { citationText, type Citation } from "@/lib/study/citations";
 import { documentFileUrl, loadPdfJs, passageItems } from "@/lib/study/pdf";
-import { formatOf, pageWord } from "@/lib/study/formats";
+import { formatOf, isDocFormat, pageWord } from "@/lib/study/formats";
 import "./pdf.css";
 
 /** "page 4", "slide 4", "part 4". */
@@ -67,6 +67,9 @@ export default function PdfViewer({ citation, onClose }: { citation: Citation; o
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  // What kind of file it is: the server's word (one of the known kinds), else the file's name for answers saved before
+  // the server said (audit runs 14 and 20).
+  const docFormat = isDocFormat(citation.doc_format) ? citation.doc_format : formatOf(citation.doc_name ?? "");
   // open the document (again, if the plan just went up while it said "locked")
   const [tries, setTries] = useState(0);
   usePlanChanged(() => setTries((n) => n + 1), status === "locked");
@@ -74,8 +77,9 @@ export default function PdfViewer({ citation, onClose }: { citation: Citation; o
     let alive = true;
     setStatus("loading");
     if (!citation.doc_id) { setStatus("unavailable"); return; }
-    // Word, PowerPoint, Excel and text files keep only their text (lib/study/formats.ts): the passage is the view
-    const format = formatOf(citation.doc_name ?? "");
+    // Word, PowerPoint, Excel and text files keep only their text (lib/study/formats.ts): the passage is the view.
+    // The server says which kind the document is; an answer saved before it did falls back to the file's name.
+    const format = docFormat;
     if (format && format !== "pdf") { setStatus("text"); return; }
     openDocument(citation.doc_id).then((d) => {
       if (!alive) return;
@@ -88,7 +92,7 @@ export default function PdfViewer({ citation, onClose }: { citation: Citation; o
         : e instanceof FileError && (e.status === 404) ? "unavailable" : "error");
     });
     return () => { alive = false; };
-  }, [citation.doc_id, tries]);
+  }, [citation.doc_id, docFormat, tries]);
 
   // draw the page and find the passage on it
   useEffect(() => {

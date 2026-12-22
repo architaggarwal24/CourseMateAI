@@ -1,8 +1,9 @@
 // Page-linked citations in chat answers (backend services/context_service.py `citation`).
 import type { components } from "@/lib/api/generated/schema";
-import { pageWord } from "./formats";
+import { pageWord, type DocFormat } from "./formats";
 
-export type Citation = components["schemas"]["Citation"];
+/** A citation as the server sends it; `doc_format` is missing from answers saved before it was added. */
+export type Citation = components["schemas"]["Citation"] & { doc_format?: DocFormat | null };
 
 export const CITE_HREF = "#cite-";
 

@@ -255,7 +255,7 @@ A second copy of the app with its own Worker, database, file bucket and search i
 
 Staging is public on its `workers.dev` address while it is deployed, with no bot check and your AI key. Keep its AI budget low (Admin → AI), and when you're not testing, turn its address off: Workers & Pages → `coursemateai-staging` → Settings → Domains & Routes → `workers.dev` → Disable (or delete the Worker).
 
-Never point a test tool at production.
+Point a test tool at production only within a written scope, as `docs/pentagi-runbook.md` sets out (test accounts, no load, a Time Travel bookmark first).
 
 ## Payments (Stage 4.6)
 

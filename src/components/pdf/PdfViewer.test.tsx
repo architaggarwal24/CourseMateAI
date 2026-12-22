@@ -109,4 +109,14 @@ describe("page-linked citations", () => {
     expect(log).toEqual([]);
     expect(pdfjs.opened).toEqual([]);
   });
+
+  // audit run 14's note: the server says what kind of file it is (doc_format); the name is only a fallback for
+  // answers saved before the field existed
+  it("goes by the server's format, not by the file's name", async () => {
+    const log = server(() => json(500, {}));
+    render(<PdfViewer onClose={() => {}} citation={{ n: 1, doc_id: "d8", doc_name: "notes.pdf", doc_format: "docx", page: 2, label: "notes.pdf, part 2", snippet: "Cells", text: "Cells divide." } as never} />);
+    expect(await screen.findByText("This file is kept as its text, so the cited passage is shown here.")).toBeTruthy();
+    expect(log).toEqual([]);
+    expect(pdfjs.opened).toEqual([]);
+  });
 });

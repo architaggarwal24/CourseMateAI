@@ -68,6 +68,9 @@
 .today__focus { flex: none; min-height: 2.75rem; }
 .today__news { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
 .today__news:empty { display: none; }
+/* on a phone the Hero world's news is well below the first screen: the browser skips laying it out until it is near,
+   holding about its height meanwhile so the scrollbar doesn't jump (the Today speed pass) */
+@media (max-width: 899.98px) { .today__news { content-visibility: auto; contain-intrinsic-size: auto none auto 9rem; } }
 .today__news .bridge-teaser { margin: 0; }
 @media (max-width: 640px) {
   .today__hello { margin-bottom: var(--space-4); }

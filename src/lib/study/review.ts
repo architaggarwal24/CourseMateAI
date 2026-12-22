@@ -76,3 +76,22 @@ export function formatInterval(seconds: number): string {
   const y = d / 365;
   return `${y < 10 ? Math.round(y * 10) / 10 : Math.round(y)}y`;
 }
+
+/** The same, in words ("10 min", "5 hours", "4 days"): for a place with room for them. */
+export function spellInterval(seconds: number): string {
+  const m = seconds / 60, h = m / 60, d = h / 24;
+  const n = (v: number, one: string) => { const r = Math.round(v); return `${r} ${one}${r === 1 ? "" : "s"}`; };
+  if (m < 1) return "a moment";
+  if (h < 1) return `${Math.round(m)} min`;
+  if (d < 1) return n(h, "hour");
+  if (d < 31) return n(d, "day");
+  if (d < 365) return n(d / 30, "month");
+  return n(d / 365, "year");
+}
+
+/** "in 3h", "now", or null: when the next card is due. */
+export function nextDueText(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const secs = (new Date(iso).getTime() - Date.now()) / 1000;
+  return secs <= 0 ? "now" : `in ${formatInterval(secs)}`;
+}

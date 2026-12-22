@@ -16,7 +16,7 @@ afterEach(async () => { await p?.dispose(); });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const signUp = (b: Browser, email: string, password: string, username: string) =>
   b.request("/api/auth/sign-up/email", { body: { email, password, name: "Test Person", username } });
-const forgot = (b: Browser, email: string) => b.request("/api/auth/forget-password/email-otp", { body: { email } });
+const forgot = (b: Browser, email: string) => b.request("/api/auth/email-otp/request-password-reset", { body: { email } });
 
 describe("first verification under concurrency", () => {
   it("a codeless request for the same address can't swap its password in while the real one is checked", async () => {

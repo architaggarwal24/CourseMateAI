@@ -102,7 +102,7 @@ export const HEROES: HeroDef[] = [
   },
 ];
 
-export const DEFAULT_HERO = "kaien";
+export { DEFAULT_HERO } from "./roster";
 export const heroById = (id: string | null | undefined): HeroDef => HEROES.find((h) => h.id === id) ?? HEROES[0];
 /** A fighter's display name and title: one of the six champions, or "hero" (your hero). */
 export const fighterLabel = (id: string | null | undefined): { name: string; title: string } =>

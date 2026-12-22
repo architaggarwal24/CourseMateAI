@@ -10,7 +10,9 @@
   // default ("auto-trailing-slash") answers it with a 307 to /google<id>, which the check doesn't accept. The app's
   // own pages aren't static .html files, so nothing else changes.
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS", "html_handling": "none" },
-  "observability": { "enabled": true },
+  // Logs and traces, plus Issues (open beta): repeated exceptions and 5xx answers grouped into issues, with
+  // automations that notify a webhook or chat tool (docs/alerts.md).
+  "observability": { "enabled": true, "issues": { "enabled": true } },
   // Settings typed into the Cloudflare dashboard (OWNER_EMAIL, LLM_FAST, ...) survive a deploy.
   "keep_vars": true,
   // OpenNext calls the Worker itself for some requests.

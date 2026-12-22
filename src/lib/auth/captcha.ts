@@ -13,7 +13,7 @@ const TOKEN_TIMEOUT_MS = 60_000;
 /** The auth paths the server guards (src/server/auth/index.ts CAPTCHA_PATHS). */
 export const CAPTCHA_PATHS = new Set([
   "/sign-up/email", "/sign-in/email", "/sign-in/username",
-  "/forget-password/email-otp", "/email-otp/request-password-reset", "/request-password-reset",
+  "/email-otp/request-password-reset", "/request-password-reset",
   "/email-otp/send-verification-otp", "/send-verification-email",
 ]);
 

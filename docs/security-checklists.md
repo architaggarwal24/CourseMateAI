@@ -71,14 +71,14 @@ stages put most of these in place; this pass re-checked each against the current
 | 06 | Input handling and injection | Done | Validation at each route; Drizzle parameters; React escaping; a CSP that forbids framing, plugins and a changed base URL (no `script-src` yet: an open owner decision, since Next's inline scripts and Razorpay need nonces first) |
 | 07 | Secrets management | Done | Worker secrets only; nothing secret in the bundle (tests) |
 | 08 | Personal and sensitive data | Done | Export and delete in Account; log redaction; no PII to outside services beyond mail and payment |
-| 09 | Logging and monitoring | Owner | Workers Observability is on (`wrangler.jsonc`); add Cloudflare alerts for error spikes |
+| 09 | Logging and monitoring | Owner | Workers Observability and Issues are on (`wrangler.jsonc`); `docs/alerts.md` sets up the notifications |
 | 10 | Releases and rollbacks | Done (this pass) | `docs/releases.md`: checks, expand and contract, gradual deploys, rollback, rehearsal |
 | 11 | Backups and recovery | Owner | `docs/data-recovery.md` |
 | 12 | Load and capacity | Done | Workers scale on their own; per-user rate limits and AI budgets bound the cost; heavy work runs in the background |
 
 ## What is left for the owner
 
-1. Cloudflare notifications for Worker error spikes and D1 (control 17, area 09).
+1. Cloudflare notifications for incidents and Worker errors, as `docs/alerts.md` describes (control 17, area 09).
 2. The weekly export and one restore drill (controls 14, 16, 19, 20).
 3. Limit who can delete the database in the account's roles (control 07).
 4. Rehearse one rollback with `docs/releases.md`.

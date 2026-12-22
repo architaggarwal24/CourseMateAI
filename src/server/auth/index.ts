@@ -13,6 +13,7 @@ import { admin, captcha, emailOTP, twoFactor, username } from "better-auth/plugi
 import { and, eq, ne } from "drizzle-orm";
 import { getDb } from "../db";
 import * as schema from "../db/schema";
+import { authLogger } from "../log";
 import { codeMail, createMailer, type Mailer, type MailerEnv } from "./mailer";
 import { authGuards, checkFirstVerification, emailDailyCap, limitedMailer, pwnedCheck, type BreachCheck } from "./guards";
 import { hashPassword, iterationsFrom, verifyPassword } from "./password";
@@ -68,7 +69,7 @@ export function turnstileSiteKey(settings: AuthSettings): string | null {
  *  used up by a script from many addresses). */
 export const CAPTCHA_PATHS = [
   "/sign-up/email", "/sign-in/email", "/sign-in/username",
-  "/forget-password/email-otp", "/email-otp/request-password-reset", "/request-password-reset",
+  "/email-otp/request-password-reset", "/request-password-reset",
   // every other door that mails a code to an address an anonymous caller names (audit run 3)
   "/email-otp/send-verification-otp", "/send-verification-email",
 ];
@@ -162,6 +163,8 @@ export function authOptions(d1: D1Database, settings: AuthSettings, { origin, ma
 
   return {
     appName: "CourseMateAI",
+    // its log lines go through the scrubber (src/server/log.ts), like the rest of the server's (audit run 16)
+    logger: authLogger,
     baseURL,
     basePath: "/api/auth",
     secret: secretFrom(settings),
@@ -176,7 +179,8 @@ export function authOptions(d1: D1Database, settings: AuthSettings, { origin, ma
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] },
       ...(runInBackground ? { backgroundTasks: { handler: runInBackground } } : {}),
     },
-    disabledPaths: ["/sign-in/email-otp", ...ADMIN_PLUGIN_PATHS],
+    // also the reset-code door Better Auth 1.7 deprecated: the app asks at /email-otp/request-password-reset
+    disabledPaths: ["/sign-in/email-otp", "/forget-password/email-otp", ...ADMIN_PLUGIN_PATHS],
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
@@ -230,7 +234,7 @@ export function authOptions(d1: D1Database, settings: AuthSettings, { origin, ma
         "/email-otp/send-verification-otp": { window: 60, max: 3 },
         "/email-otp/verify-email": { window: 60, max: 10 },
         "/email-otp/reset-password": { window: 60, max: 5 },
-        "/forget-password/email-otp": { window: 60, max: 3 },
+        "/email-otp/request-password-reset": { window: 60, max: 3 },
         "/two-factor/send-otp": { window: 60, max: 3 },
         "/two-factor/verify-totp": { window: 60, max: 10 },
         "/two-factor/verify-otp": { window: 60, max: 10 },

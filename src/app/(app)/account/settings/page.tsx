@@ -16,6 +16,8 @@ import { loadMetadata, deleteSession } from "@/lib/study/sessions";
 import InstallApp from "@/components/pwa/InstallApp";
 import LiteSwitch from "@/components/account/LiteSwitch";
 import ThemeSwitch from "@/components/account/ThemeSwitch";
+import LookSwitch from "@/components/account/LookSwitch";
+import DeskSounds from "@/components/account/DeskSounds";
 import AccentSwitch from "@/components/account/AccentSwitch";
 import SectionIndex from "@/components/account/SectionIndex";
 import MyModel from "@/components/account/MyModel";
@@ -33,7 +35,8 @@ function loadAppearance() {
   } catch { return {}; }
 }
 function saveAppearance(prefs: { fontSize: string; reduceAnimations: boolean }) {
-  localStorage.setItem("cmai_appearance", JSON.stringify(prefs));
+  // merged into the record: the theme, accent, look and Lite mode live there too, and saving these two must not drop them
+  localStorage.setItem("cmai_appearance", JSON.stringify({ ...loadAppearance(), ...prefs }));
   applyAppearance(prefs);
 }
 function applyAppearance(prefs: { fontSize: string; reduceAnimations: boolean }) {
@@ -316,6 +319,10 @@ export default function SettingsPage() {
         </Section>
 
         <Section title="Appearance">
+          <FieldRow label="Look" hint="Lamplight is new: Today is ready, and the other screens follow. You can switch back any time.">
+            <div className="mt-1"><LookSwitch /></div>
+          </FieldRow>
+
           <FieldRow label="Theme" hint="System follows your device's light or dark setting. Changes apply at once.">
             <div className="mt-1"><ThemeSwitch /></div>
           </FieldRow>
@@ -341,6 +348,7 @@ export default function SettingsPage() {
             description="Disables pixel sparkles, screen shakes, and transitions" />
 
           <SoundSettings />
+          <DeskSounds />
 
           <Button block onClick={handleAppearanceSave} feedback={appearanceSaved.feedback}>
             <Save size={15} />Apply Appearance

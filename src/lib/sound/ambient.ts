@@ -1,8 +1,13 @@
 // Ambient sound for Study's focus mode (the two worlds, Stage 6): rain, a quiet library, or soft lo-fi chords. All of
 // it is made here (noise and oscillators), so there is nothing to download and nothing anyone else wrote.
-export type Ambient = "off" | "rain" | "library" | "lofi";
+// Fire and waves belong to Lamplight's radio (DESIGN.md); the focus bar keeps its own four.
+export type Ambient = "off" | "rain" | "library" | "lofi" | "fire" | "waves";
 export const AMBIENTS: { id: Ambient; label: string }[] = [
   { id: "off", label: "Silence" }, { id: "rain", label: "Rain" }, { id: "library", label: "Library" }, { id: "lofi", label: "Lo-fi" },
+];
+/** Lamplight's radio, in the order its knob turns. */
+export const STATIONS: { id: Ambient; label: string }[] = [
+  { id: "off", label: "Off" }, { id: "rain", label: "Rain" }, { id: "fire", label: "Fire" }, { id: "waves", label: "Waves" },
 ];
 
 let audio: AudioContext | null = null;
@@ -55,6 +60,7 @@ function start(kind: Exclude<Ambient, "off">): { kind: Ambient; stop: () => void
     hp.type = "highpass"; hp.frequency.value = lo; lp.type = "lowpass"; lp.frequency.value = hi; g.gain.value = v;
     n.connect(hp); hp.connect(lp); lp.connect(g); g.connect(out); n.start();
     stops.push(() => { try { n.stop(); } catch { /* already stopped */ } });
+    return g.gain;
   };
   if (kind === "rain") {
     bed("pink", 400, 7000, 0.22);
@@ -62,6 +68,18 @@ function start(kind: Exclude<Ambient, "off">): { kind: Ambient; stop: () => void
   } else if (kind === "library") {
     bed("brown", 40, 450, 0.3);
     timers.push(setInterval(() => { if (Math.random() < 0.15) blip(300 + Math.random() * 200, 0.25, 0.012, "triangle"); }, 4000));   // a page, a chair
+  } else if (kind === "fire") {
+    bed("brown", 60, 900, 0.42);                                    // the low roar
+    timers.push(setInterval(() => { if (Math.random() < 0.35) blip(900 + Math.random() * 2200, 0.02 + Math.random() * 0.04, 0.05 + Math.random() * 0.06, "square"); }, 180));
+  } else if (kind === "waves") {
+    const swell = bed("pink", 120, 1500, 0.06);                     // one wave in and out, about every nine seconds
+    const wave = () => {
+      const t = a.currentTime;
+      swell.cancelScheduledValues(t); swell.setValueAtTime(0.06, t);
+      swell.linearRampToValueAtTime(0.4, t + 3.6); swell.linearRampToValueAtTime(0.06, t + 8.6);
+    };
+    wave();
+    timers.push(setInterval(wave, 9000));
   } else {
     const chords = [[220, 277.2, 329.6], [196, 246.9, 293.7], [174.6, 220, 261.6], [196, 246.9, 311.1]];
     let i = 0;

@@ -1,30 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { BookMarked, BookOpen, CheckCircle, Coins, Flame, Hourglass, Plus, Repeat, ScrollText, Swords, Upload } from "@/components/ui/icons";
-import { useAuth } from "@/contexts/AuthContext";
-import { useReview } from "@/hooks/useReview";
-import { useHUDStore } from "@/hooks/useHUD";
-import { useCourses } from "@/hooks/useCourses";
-import { useDocumentUpload } from "@/hooks/useDocumentUpload";
-import { useFileDrop } from "@/hooks/useFileDrop";
+import { useToday } from "@/hooks/useToday";
 import DropOverlay from "@/components/shell/DropOverlay";
 import { DOCUMENT_ACCEPT, DOCUMENT_KINDS } from "@/lib/study/formats";
-import { toast } from "@/components/ui/Toast";
 import Meter from "@/components/ui/Meter";
-import { loadMetadata } from "@/lib/study/sessions";
-import { greeting, lastSession, reviewProgress, todaySummary, type LastSession } from "@/lib/study/today";
-import { ROUTES, type StudyTab } from "@/lib/routes";
+import { greeting, todaySummary } from "@/lib/study/today";
+import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import ChampionAvatar from "@/components/champion/ChampionAvatar";
 import PortalLink from "@/components/shell/PortalLink";
 import InsightMeter from "@/components/shell/InsightMeter";
 import { useFocusMode } from "@/hooks/useFocusMode";
-import { InvasionTeaser } from "@/components/play/BridgeCards";
-import { SeasonTeaser } from "@/components/play/SeasonBanner";
+import dynamic from "next/dynamic";
 import "./today.css";
+
+// News from the Hero world (the weekly invasion, the season) comes after the day's own work: its code (the pixel
+// engine) loads once the page is up, and the section below the first screen is not laid out until it is near
+// (today.css: content-visibility), so Review, Continue and the day's numbers paint first (the Today speed pass).
+const InvasionTeaser = dynamic(() => import("@/components/play/BridgeCards").then((m) => m.InvasionTeaser), { ssr: false });
+const SeasonTeaser = dynamic(() => import("@/components/play/SeasonBanner").then((m) => m.SeasonTeaser), { ssr: false });
 
 /** A card on the Today grid: a labelled region (Law of Common Region), one of them filled with the accent. */
 function Tile({ id, title, icon, emphasis, className, children }: {
@@ -39,48 +36,16 @@ function Tile({ id, title, icon, emphasis, className, children }: {
 }
 
 
-const firstName = (u: { full_name?: unknown; username?: unknown } | null) =>
-  String(u?.full_name || u?.username || "").trim().split(/\s+/)[0] || "there";
-
 /**
  * Today: the landing page. The next thing to do comes first and is the one card filled with the accent (the review,
  * with how far through today's cards you are); then where you left off, the streak, the day's quests, your hero, and
  * your PDFs. Everything comes from data the app already loads; nothing here costs an AI call.
  */
 export default function TodayView() {
-  const { user, loading } = useAuth();
-  const router = useRouter();
-  const stats = useReview((s) => s.stats);
-  const { level, coins, xpInto, xpToNext, streakDays, streakFreezes, quests } = useHUDStore();
-  // Study works inside courses (round 7): Today lists them, and a new PDF goes into the latest one.
-  const { courses, loaded: coursesLoaded, load: loadCourses } = useCourses();
-  useEffect(() => { if (user) loadCourses().catch(() => {}); }, [user, loadCourses]);
-  const latest = courses[0];
-  const upload = useDocumentUpload(undefined, latest?.id);
-  // A PDF dropped anywhere on Today, or pasted (Ctrl+V outside a text box), goes into the latest course, like the button
-  const addFiles = async (files: File[]) => {
-    if (!latest) { toast.info("Files go into a course. Create one first, then drop them in."); return; }
-    const docs = await upload.uploadMany(files);
-    if (docs.length === 1) router.push(ROUTES.studyTab("chat", undefined, docs[0].id));
-    else if (docs.length > 1) router.push(ROUTES.studyTab("overview", undefined, latest.id));
-  };
-  const { dragging } = useFileDrop((files) => void addFiles(files), { enabled: !!user && coursesLoaded });
-  const [session, setSession] = useState<LastSession | null>(null);
-
-  useEffect(() => { if (!loading && !user) router.replace(ROUTES.login); }, [loading, user, router]);
-  // Saved sessions live in this browser (localStorage): read after mount so the server render matches.
-  useEffect(() => { setSession(lastSession(loadMetadata())); }, []);
-
-  const review = reviewProgress(stats);
-  const questList = (quests ?? []) as { completed?: boolean | number }[];
-  const questsDone = questList.filter((q) => q.completed === true || q.completed === 1).length;
-  const questsLeft = questList.length - questsDone;
-  const now = useMemo(() => new Date(), []);
-  const xpPct = xpToNext > 0 ? Math.min(100, Math.round((xpInto / xpToNext) * 100)) : 0;
-
-  const continueHref = session
-    ? ROUTES.studyTab(session.type as StudyTab, session.id)
-    : latest ? ROUTES.studyTab("overview", undefined, latest.id) : null;
+  const {
+    name, now, review, hud, quests: questList, questsDone, questsLeft, xpPct, courses, coursesLoaded, latest, upload, addFiles, dragging, session, continueHref,
+  } = useToday();
+  const { level, coins, streakDays, streakFreezes } = hud;
 
   return (
     <div className="today">
@@ -92,7 +57,7 @@ export default function TodayView() {
           <svg className="study-book" viewBox="0 0 36 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
             <path d="M18 5 C13 2 7 2 2 4 V21 C7 19 13 19 18 22 C23 19 29 19 34 21 V4 C29 2 23 2 18 5 Z" /><path d="M18 5 V22" />
           </svg>
-          {greeting(now)}, {firstName(user)}
+          {greeting(now)}, {name}
         </h1>
         <p>{todaySummary({ due: review.locked ? 0 : review.due, questsLeft })}</p>
         </div>

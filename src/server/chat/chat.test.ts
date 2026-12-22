@@ -60,7 +60,7 @@ describe("POST /chat", () => {
     const id = await uploadPdf(b, "Bio.pdf", BIO);
     const r = await json(await chat.POST(b.request("/api/v1/chat", { body: { question: "How do mitochondria make ATP?", session_id: id } })));
     expect(r).toMatchObject({ mode: "chat", content: "Mitochondria make ATP [1].", blocked: false });
-    expect(r.citations[0]).toMatchObject({ n: 1, doc_id: id, doc_name: "Bio.pdf", page: 2, label: "Bio.pdf, p.2" });
+    expect(r.citations[0]).toMatchObject({ n: 1, doc_id: id, doc_name: "Bio.pdf", doc_format: "pdf", page: 2, label: "Bio.pdf, p.2" });
     expect(r.sources[0]).toBe("Bio.pdf, p.2");
     const prompt = llm.calls.at(-1)!.messages.at(-1)!.content;
     expect(prompt).toContain("[1] (Bio.pdf, p.2)");

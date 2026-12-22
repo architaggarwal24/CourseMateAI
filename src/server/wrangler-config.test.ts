@@ -1,6 +1,7 @@
 /** @vitest-environment node */
 // wrangler.jsonc names the bindings the code reads (env.DB, env.FILES). `wrangler d1 create` and
 // `wrangler r2 bucket create` offer to add entries of their own with other names: those are never used.
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { unstable_readConfig } from "wrangler";
@@ -49,5 +50,28 @@ describe("wrangler.jsonc", () => {
     expect(st.d1_databases?.find((d) => d.binding === "DB")?.database_id).not.toBe(config.d1_databases[0].database_id);
     expect(st.r2_buckets?.find((b) => b.binding === "FILES")?.bucket_name).not.toBe(config.r2_buckets[0].bucket_name);
     expect(st.vectorize?.find((v) => v.binding === "VECTORS")?.index_name).not.toBe(prodVec[0]?.index_name);
+  });
+
+  // Workers Issues (docs/alerts.md): errors are grouped so an automation can send them on
+  it("turns on Workers Issues with observability", () => {
+    const obs = (raw as unknown as { observability?: { enabled?: boolean; issues?: { enabled?: boolean } } }).observability;
+    expect(obs?.enabled).toBe(true);
+    expect(obs?.issues?.enabled).toBe(true);
+  });
+
+  // The runbooks once named the database "coursemateai", which no command finds: every `wrangler d1 <command> <name>`
+  // in the docs must name a database in this file (or the restore drill's throwaway copy).
+  it("the docs' wrangler d1 commands name a database this file has", () => {
+    const docs = fileURLToPath(new URL("../../docs/", import.meta.url));
+    const names = new Set(config.d1_databases.map((d) => (d as { database_name?: string }).database_name));
+    names.add("DB");
+    const bad: string[] = [];
+    for (const f of readdirSync(docs).filter((n) => n.endsWith(".md"))) {
+      const text = readFileSync(docs + f, "utf8");
+      for (const m of text.matchAll(/wrangler d1 (?:execute|export|time-travel (?:info|restore)|migrations apply) ([\w-]+)/g)) {
+        if (!names.has(m[1]) && !m[1].endsWith("-restore-test") && !m[1].endsWith("-staging")) bad.push(`${f}: ${m[0]}`);
+      }
+    }
+    expect(bad).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@
 // event with a unique key (store.recordRewardEvent), so nothing can be paid twice.
 import { STUDY_SHARE as HERO_STUDY_SHARE, addXp as addHeroXp, xpBoost as heroXpBoost } from "./build";
 import { addInsight } from "./insight";
-import { scrollEvent } from "./scrolls";
+import { scrollEvent } from "./scroll-events";
 import { bestiaryStats } from "./tome";
 import { and, eq, sql } from "drizzle-orm";
 import { HttpError } from "../http";

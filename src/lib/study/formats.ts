@@ -7,7 +7,10 @@
 //   xlsx   a page is a sheet (or part of a big one)  "Marks.xlsx · part 2"
 //   text   .txt, .md, .csv, in parts like Word       "Summary.md · part 1"
 //   image  a photo of a page, read by the AI (OCR)    "Board.jpg · photo"
-export type DocFormat = "pdf" | "docx" | "pptx" | "xlsx" | "text" | "image";
+export const DOC_FORMATS = ["pdf", "docx", "pptx", "xlsx", "text", "image"] as const;
+export type DocFormat = (typeof DOC_FORMATS)[number];
+/** One of the known kinds (a value read back from storage may be anything). */
+export const isDocFormat = (v: unknown): v is DocFormat => typeof v === "string" && (DOC_FORMATS as readonly string[]).includes(v);
 
 const BY_EXTENSION: Record<string, DocFormat> = {
   pdf: "pdf", docx: "docx", pptx: "pptx", xlsx: "xlsx", txt: "text", md: "text", markdown: "text", csv: "text",

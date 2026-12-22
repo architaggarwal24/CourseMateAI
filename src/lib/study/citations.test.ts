@@ -39,3 +39,12 @@ describe("finding the cited passage on a page", () => {
     expect(passageItems([], "anything")).toEqual([]);
   });
 });
+
+// audit run 20: a format read back from a saved answer is used only if it is one of the known kinds
+describe("isDocFormat", () => {
+  it("accepts the known kinds only", async () => {
+    const { isDocFormat } = await import("./formats");
+    expect(["pdf", "docx", "pptx", "xlsx", "text", "image"].every(isDocFormat)).toBe(true);
+    for (const v of ["PDF", "pdf ", "<script>", "", null, undefined, 1, {}]) expect(isDocFormat(v)).toBe(false);
+  });
+});

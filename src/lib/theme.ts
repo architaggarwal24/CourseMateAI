@@ -71,5 +71,5 @@ export function setAccent(a: Accent) {
   applyAccent(a);
 }
 
-/** Runs in <head> before the first paint: mode, accent, text size and Reduce animations. Dark when anything goes wrong. */
-export const THEME_SCRIPT = `(function(){var h=document.documentElement;try{var p=JSON.parse(localStorage.getItem('${KEY}')||'{}');var t=p.theme==='light'||p.theme==='dark'?p.theme:(window.matchMedia&&window.matchMedia('${DARK_QUERY}').matches===false?'light':'dark');h.dataset.mode=t;if(['teal','plum','forest','ember'].indexOf(p.accent)>-1)h.dataset.accent=p.accent;if(p.fontSize==='large')h.classList.add('text-lg-mode');if(p.reduceAnimations)h.classList.add('reduce-animations');}catch(e){h.dataset.mode='dark';try{localStorage.removeItem('${KEY}');}catch(e2){}}})();`;
+/** Runs in <head> before the first paint: mode, accent, look (lib/look.ts), text size and Reduce animations. Dark when anything goes wrong. */
+export const THEME_SCRIPT = `(function(){var h=document.documentElement;try{var p=JSON.parse(localStorage.getItem('${KEY}')||'{}');var t=p.theme==='light'||p.theme==='dark'?p.theme:(window.matchMedia&&window.matchMedia('${DARK_QUERY}').matches===false?'light':'dark');h.dataset.mode=t;if(['teal','plum','forest','ember'].indexOf(p.accent)>-1)h.dataset.accent=p.accent;if(p.look==='lamplight')h.dataset.look=p.look;if(p.fontSize==='large')h.classList.add('text-lg-mode');if(p.reduceAnimations)h.classList.add('reduce-animations');}catch(e){h.dataset.mode='dark';try{localStorage.removeItem('${KEY}');}catch(e2){}}})();`;

@@ -14,9 +14,13 @@ const PATTERNS: [RegExp, string | ((m: string, ...g: string[]) => string)][] = [
   [/\b[A-Fa-f0-9]{40,}\b/g, "[hex]"],
 ];
 
-/** The text with emails, keys, tokens and long secrets replaced by placeholders. */
+/**
+ * The text with emails, keys, tokens and long secrets replaced by placeholders. A failed query's parameters are cut
+ * first (Drizzle quotes them after "params:"): they can hold a session token or a student's own text, which no
+ * pattern can recognise (audit run 16).
+ */
 export function redact(text: string): string {
-  let out = text;
+  let out = text.replace(/\r?\n\s*params:[\s\S]*$/, " [params removed]");
   for (const [re, to] of PATTERNS) out = out.replace(re, to as never);
   return out;
 }
@@ -31,3 +35,12 @@ const scrub = (v: unknown): unknown => {
 export const warn = (...parts: unknown[]) => console.warn(...parts.map(scrub));
 export const error = (...parts: unknown[]) => console.error(...parts.map(scrub));
 export const info = (...parts: unknown[]) => console.log(...parts.map(scrub));
+
+/**
+ * Better Auth's logger (betterAuth({ logger })): its own errors, such as a session lookup that failed on a database
+ * error, go through the same scrubber instead of straight to console.error.
+ */
+export const authLogger: { level: "warn"; log: (level: "debug" | "info" | "warn" | "error", message: string, ...args: unknown[]) => void } = {
+  level: "warn",
+  log: (level, message, ...args) => (level === "error" ? error : level === "warn" ? warn : info)(`[better-auth] ${message}`, ...args),
+};

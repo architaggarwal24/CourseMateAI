@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { toast } from "@/components/ui/Toast";
 import { parseApiError, rawApi } from "@/lib/api";
-import { DEFAULT_HERO, HEROES } from "@/lib/pixel/heroes";
+import { DEFAULT_HERO, ROSTER as HEROES } from "@/lib/pixel/roster";
 
 /**
  * The player's pixel champion: THE avatar on every screen (header, menu, profile, shop, arena).

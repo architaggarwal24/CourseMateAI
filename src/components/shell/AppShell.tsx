@@ -8,23 +8,32 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import ThemeScope from "@/components/ui/ThemeScope";
 import { areaOf, ROUTES } from "@/lib/routes";
+import { ErrorBoundary } from "./ErrorBoundary";
 import NavSidebar from "./NavSidebar";
-import HeroSidebar from "./HeroSidebar";
 import PortalTransition from "./PortalTransition";
-import PauseMenu from "./PauseMenu";
-import HeroWorldFx from "./HeroWorldFx";
-import HealthyNudge from "./HealthyNudge";
 import FocusBar from "./FocusBar";
-import TermsGate from "@/components/legal/TermsGate";
+import { TERMS_VERSION } from "@/lib/legal";
 import { useFocusMode } from "@/hooks/useFocusMode";
+import { useLook } from "@/hooks/useLook";
+import { hasRoom } from "@/lib/look";
 import { rememberPage } from "@/lib/worlds";
 import BottomNav from "./BottomNav";
 import CommandPalette from "./CommandPaletteLoader";
 import dynamic from "next/dynamic";
-import CoinRain from "@/components/fx/CoinRain";
-import LoreTip from "@/components/fx/LoreTip";
-import AchievementBanner from "@/components/fx/AchievementBanner";
 
+// The Hero world's own frame (its panel with the champion and the chiptune, the pause menu, its music and nudges)
+// loads only when you are in the Hero world: a Study page's script carries none of it (the Today speed pass).
+const HeroSidebar = dynamic(() => import("./HeroSidebar"));
+const PauseMenu = dynamic(() => import("./PauseMenu"), { ssr: false });
+const HeroWorldFx = dynamic(() => import("./HeroWorldFx"), { ssr: false });
+const HealthyNudge = dynamic(() => import("./HealthyNudge"), { ssr: false });
+const LoreTip = dynamic(() => import("@/components/fx/LoreTip"), { ssr: false });
+// Lamplight's dock takes the side panel's and the tab bar's place on the screens that have a room (DESIGN.md)
+const RoomDock = dynamic(() => import("@/components/looks/room/RoomDock"), { ssr: false });
+// reward ceremonies and the Terms dialog: only ever shown after something happens, so they load after the page
+const CoinRain = dynamic(() => import("@/components/fx/CoinRain"), { ssr: false });
+const AchievementBanner = dynamic(() => import("@/components/fx/AchievementBanner"), { ssr: false });
+const TermsGate = dynamic(() => import("@/components/legal/TermsGate"), { ssr: false });
 // the level-up screen draws the champion (the pixel engine): loaded on its own, only for a signed-in player
 const LevelUpCeremony = dynamic(() => import("@/components/fx/LevelUpCeremony"), { ssr: false });
 // "you've been upgraded": a plan given by an admin, an invite code or a payment, shown once
@@ -46,8 +55,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const area = areaOf(usePathname());
   const play = area === "hero";
   const pathname = usePathname();
+  // `room`: this screen is drawn as Lamplight's room, which has its own dock and its own clock (the dial on the desk)
+  const roomy = hasRoom(pathname);
+  const room = useLook() === "lamplight" && roomy;
   // Study's focus mode (two worlds, Stage 6): only in Study; crossing into the Hero world ends it
-  const focusOn = useFocusMode((s) => s.on) && !play;
+  const focusOn = useFocusMode((s) => s.on) && !play && !room;
   useEffect(() => { if (play && useFocusMode.getState().on) useFocusMode.getState().exit(); }, [play]);
   // each world remembers the page you were on (the portal goes back there)
   useEffect(() => { rememberPage(play ? "hero" : "study", window.location.pathname + window.location.search); }, [pathname, play]);
@@ -67,6 +79,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   // The review queue's due count (the Study badge): once signed in, and again when the user comes back to the tab or
   // the network comes back (the badge stays as it was meanwhile).
+  // An account that still has to accept the current Terms sees only their dialog: the page behind it isn't rendered
+  // until they're accepted, so nothing can be used while the dialog's code loads (audit run 18).
+  const needsTerms = !!user && user.terms_version !== undefined && user.terms_version !== TERMS_VERSION;
   const signedIn = !!user;
   const loadReview = () => { void useReview.getState().load(); };
   useEffect(() => { if (signedIn) loadReview(); }, [signedIn]);
@@ -74,9 +89,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <ThemeScope theme={play ? "play" : "study"}>
-    <div className="app-shell" data-area={area ?? undefined} data-world={play ? "hero" : "study"} data-focus={focusOn || undefined}>
+    <div className="app-shell" data-area={area ?? undefined} data-world={play ? "hero" : "study"} data-room={roomy || undefined} data-focus={focusOn || undefined}>
       {focusOn && <FocusBar />}
-      {play ? <HeroSidebar /> : <NavSidebar />}
+      {play ? <ErrorBoundary quiet><HeroSidebar /></ErrorBoundary> : room ? <ErrorBoundary fallback={<div className="contents"><NavSidebar /><BottomNav /></div>}><RoomDock /></ErrorBoundary> : <NavSidebar />}
       <main id="main-content" tabIndex={-1} className="app-main" data-theme={play ? "play" : undefined}>
         {authLoading && !signedOut && !play ? (
           // Study: the page's shape while you're recognised (a heading and three cards), not a spinner in the middle
@@ -94,21 +109,30 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               {play && !signedOut && <LoreTip />}
             </div>
           </div>
+        ) : needsTerms ? (
+          <div className="app-skeleton" role="status" aria-label="Loading the Terms" aria-busy="true">
+            <span className="app-skeleton__title" aria-hidden="true" />
+            <span className="app-skeleton__line" aria-hidden="true" />
+          </div>
         ) : children}
       </main>
-      <BottomNav />
+      {!room && <BottomNav />}
       <CommandPalette />
       <PortalTransition world={play ? "hero" : "study"} />
-      {play && user && <PauseMenu />}
-      {play && <HeroWorldFx />}
-      {play && user && <HealthyNudge />}
-      {/* reward ceremonies, from anywhere in the app (Stage R3) */}
-      <CoinRain />
-      <AchievementBanner />
-      {user && <LevelUpCeremony />}
-      {user && <UpgradeCeremony />}
-      {/* the Terms / Privacy Policy, accepted once (legal and trust pass) */}
-      <TermsGate />
+      {/* the extras load on their own; one that fails to download is simply missing (audit run 18) */}
+      <ErrorBoundary quiet>
+        {play && user && <PauseMenu />}
+        {play && <HeroWorldFx />}
+        {play && user && <HealthyNudge />}
+        {/* reward ceremonies, from anywhere in the app (Stage R3) */}
+        <CoinRain />
+        <AchievementBanner />
+        {user && <LevelUpCeremony />}
+        {user && <UpgradeCeremony />}
+      </ErrorBoundary>
+      {/* the Terms / Privacy Policy, accepted once (legal and trust pass): its code loads only for an account that
+          still has to accept them */}
+      {needsTerms && <TermsGate />}
     </div>
     </ThemeScope>
   );

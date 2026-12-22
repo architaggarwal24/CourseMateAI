@@ -25,6 +25,10 @@ const ALLOWED = [
 // (paths compared with forward slashes: on Windows `relative` gives components\bestiary\book.css)
 const PAINTED = (file: string) => file.replace(/\\/g, "/").endsWith("components/bestiary/book.css");
 
+// Lamplight is a lit room, not Ink: its stylesheet paints light, wood and one pane of glass on purpose (DESIGN.md). Its
+// own rules are in components/looks/room/room.test.ts. Nothing outside that folder may do any of it.
+const ROOM = (file: string) => file.replace(/\\/g, "/").startsWith("components/looks/room/");
+
 // The one light layer (redesign Stage 1, "Ink, lit"): only through var(--light-*), and only in these files. Add a file
 // here when a screen earns it; the light itself is defined once in tokens.css.
 const LIT = ["app/globals.css"];
@@ -40,7 +44,7 @@ describe("flat Ink surfaces", () => {
     expect(globals).toMatch(/\.lit\s*\{[^}]*background-image:\s*var\(--light-soft\)/);
   });
 
-  it.each(ALL.filter((f) => !PAINTED(f.file)).map((f) => [f.file, f.text]))("%s paints no gradients", (_file, text) => {
+  it.each(ALL.filter((f) => !PAINTED(f.file) && !ROOM(f.file)).map((f) => [f.file, f.text]))("%s paints no gradients", (_file, text) => {
     let t = text as string;
     for (const re of ALLOWED) t = t.replace(re, "");
     expect(t).not.toMatch(/(?:linear|radial|conic)-gradient\(/);
@@ -50,7 +54,7 @@ describe("flat Ink surfaces", () => {
   // in Lite mode and where the browser cannot blur. src/test/signs.test.ts pins that it is the only one.
   const DOCK = (file: string, text: string) => slash(file) !== "components/landing/landing.css" ? text
     : text.replace(/[^{}]*\.lp-dock[^{}]*\{[^{}]*\}/g, "").replace(/@supports not \(\(backdrop-filter[^{]*/g, "");
-  it.each(ALL.map((f) => [f.file, f.text]))("%s blurs nothing behind it", (file, text) => {
+  it.each(ALL.filter((f) => !ROOM(f.file)).map((f) => [f.file, f.text]))("%s blurs nothing behind it", (file, text) => {
     expect(DOCK(file as string, text as string)).not.toMatch(/backdrop-filter|\bbackdrop-blur/);
   });
   // A blurred shadow in a colour is a glow. Rings (no blur) and plain dark shadows are fine; the pixel arena scene

@@ -62,8 +62,8 @@ describe("Turnstile on the auth routes", () => {
     expect((await auth.handler(req("/api/auth/sign-in/email", { email: SIGN_UP.email, password: SIGN_UP.password }))).status).toBe(400);
     expect((await auth.handler(req("/api/auth/sign-in/email", { email: SIGN_UP.email, password: SIGN_UP.password }, "good"))).status).toBe(200);
     expect((await auth.handler(req("/api/auth/sign-in/username", { username: "botperson", password: SIGN_UP.password }))).status).toBe(400);
-    expect((await auth.handler(req("/api/auth/forget-password/email-otp", { email: SIGN_UP.email }))).status).toBe(400);
-    expect((await auth.handler(req("/api/auth/forget-password/email-otp", { email: SIGN_UP.email }, "good"))).status).toBe(200);
+    expect((await auth.handler(req("/api/auth/email-otp/request-password-reset", { email: SIGN_UP.email }))).status).toBe(400);
+    expect((await auth.handler(req("/api/auth/email-otp/request-password-reset", { email: SIGN_UP.email }, "good"))).status).toBe(200);
     // every other door that mails a code to a named address asks too (audit run 3)
     expect((await auth.handler(req("/api/auth/email-otp/send-verification-otp", { email: SIGN_UP.email, type: "email-verification" }))).status).toBe(400);
     expect((await auth.handler(req("/api/auth/email-otp/send-verification-otp", { email: SIGN_UP.email, type: "email-verification" }, "good"))).status).toBe(200);

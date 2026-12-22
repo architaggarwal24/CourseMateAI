@@ -9,8 +9,9 @@ import { describe, expect, it } from "vitest";
 
 const SRC = path.resolve(__dirname, "..");
 
-// Known cycles whose files only call each other's functions later, never at load time. Keep this list short.
-const ALLOWED = new Set(["server/game/progression.ts -> server/game/scrolls.ts"]);
+// Known cycles whose files only call each other's functions later, never at load time. None are left (the untangle
+// passes broke the last one, progression and the quest scrolls); a new one needs a reason here.
+const ALLOWED = new Set<string>([]);
 
 function serverFiles(dir: string, out: string[] = []): string[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

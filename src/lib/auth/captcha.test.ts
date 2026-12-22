@@ -43,7 +43,7 @@ describe("Turnstile tokens on auth requests", () => {
     await verifyEmail("a@example.com", "123456");                     // not guarded
     expect(calls.map((c) => [c.url, c.headers["x-captcha-response"]])).toEqual([
       ["/api/auth/sign-in/email", "token-1"],
-      ["/api/auth/forget-password/email-otp", "token-2"],
+      ["/api/auth/email-otp/request-password-reset", "token-2"],
       ["/api/auth/email-otp/send-verification-otp", "token-3"],
       ["/api/auth/email-otp/verify-email", undefined],
     ]);

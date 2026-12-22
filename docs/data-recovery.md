@@ -21,21 +21,21 @@ Every move to the Trash, restore, deletion for good, expiry after 30 days and ac
 `deletion_log` (kept a year; an account's line has no name or email):
 
 ```
-npx wrangler d1 execute coursemateai --remote --command "SELECT at, user_id, actor_id, action, kind, item_name FROM deletion_log ORDER BY id DESC LIMIT 50"
+npx wrangler d1 execute coursemate --remote --command "SELECT at, user_id, actor_id, action, kind, item_name FROM deletion_log ORDER BY id DESC LIMIT 50"
 ```
 
 A spike of `purged` or `trashed` lines from one user in a few minutes is worth a look.
 
 ## Before a risky change (a migration that drops or rewrites data)
 
-1. Note the current Time Travel bookmark: `npx wrangler d1 time-travel info coursemateai`
-2. Export: `npx wrangler d1 export coursemateai --remote --output backups/before-<change>.sql`
+1. Note the current Time Travel bookmark: `npx wrangler d1 time-travel info coursemate`
+2. Export: `npx wrangler d1 export coursemate --remote --output backups/before-<change>.sql`
 3. Run the migration on a copy first (below), then for real.
 
 ## Weekly backup (off Cloudflare)
 
 ```
-npx wrangler d1 export coursemateai --remote --output backups/coursemateai-$(date +%F).sql
+npx wrangler d1 export coursemate --remote --output backups/coursemateai-$(date +%F).sql
 ```
 
 Keep the files on your own disk or a drive the app can't reach. They contain personal data: don't commit them
@@ -46,7 +46,7 @@ Keep the files on your own disk or a drive the app can't reach. They contain per
 Only after deciding the live data is wrong; everything written after the chosen moment is lost.
 
 ```
-npx wrangler d1 time-travel restore coursemateai --timestamp=<ISO time before the incident>
+npx wrangler d1 time-travel restore coursemate --timestamp=<ISO time before the incident>
 ```
 
 The command prints a bookmark for the state it replaced: write it down, it is the way back if the restore was the
@@ -58,7 +58,7 @@ mistake.
 2. Load the newest export into it:
    `npx wrangler d1 execute coursemateai-restore-test --remote --file backups/<newest>.sql`
 3. Point a local copy at it: in `.dev.vars`, nothing changes; in a copy of `wrangler.jsonc`, set the `DB` binding's
-   `database_name` / `database_id` to the test database, then `npm run preview` with that config.
+   `database_name` / `database_id` to the test database, then `npm run cf:preview` with that config.
 4. Check the app works with the restored data (control 20):
    - sign in with your own account; your level, coins and streak are right
    - Study: your courses and PDFs are listed; a chat answers with citations

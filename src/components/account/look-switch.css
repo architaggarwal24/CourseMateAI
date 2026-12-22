@@ -1,0 +1,22 @@
+/* The look picker (Settings, Appearance). Each preview is a small drawing of its look, in that look's own colours. */
+.look-switch {
+  --lk-page: #fafafa; --lk-rail: #e4e6ea; --lk-accent: #2038a8; --lk-card: #ffffff; --lk-line: #d4d7dd; --lk-text: #14161b;
+  --lk-wall: #26346b; --lk-desk: #7b4a2a; --lk-sky: #35458c; --lk-frame: #e9dcc2; --lk-cord: #0b1226; --lk-lamp: #e2573c;
+  --lk-paper: #fff6df; --lk-ink: #1a2340; --lk-note: #ffe27a;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: var(--space-3); max-width: 26rem;
+}
+.look-switch__opt {
+  display: grid; gap: 2px; padding: var(--space-2); text-align: left; cursor: pointer; color: var(--color-text); font: inherit;
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-elevated);
+  transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease);
+}
+.look-switch__opt:hover { background: var(--color-elevated-hover); border-color: var(--color-border-strong); }
+.look-switch__opt[aria-checked="true"] { border-color: var(--color-accent-text); box-shadow: inset 0 0 0 1px var(--color-accent-text); }
+.look-switch__opt svg { width: 100%; height: auto; margin-bottom: var(--space-1); border-radius: var(--radius-sm); }
+.look-switch__name { font-size: 0.9rem; font-weight: 600; }
+.look-switch__text { font-size: 0.8rem; color: var(--color-muted); }
+.lk-page { fill: var(--lk-page); } .lk-rail { fill: var(--lk-rail); } .lk-accent { fill: var(--lk-accent); }
+.lk-card { fill: var(--lk-card); stroke: var(--lk-line); } .lk-text { stroke: var(--lk-text); stroke-width: 4; }
+.lk-wall { fill: var(--lk-wall); } .lk-desk { fill: var(--lk-desk); } .lk-window { fill: var(--lk-sky); stroke: var(--lk-frame); stroke-width: 3; }
+.lk-cord { stroke: var(--lk-cord); stroke-width: 2; } .lk-lamp { fill: var(--lk-lamp); } .lk-paper { fill: var(--lk-paper); }
+.lk-ink { stroke: var(--lk-ink); stroke-width: 3; } .lk-note { fill: var(--lk-note); }

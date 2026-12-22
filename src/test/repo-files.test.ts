@@ -52,7 +52,7 @@ describe("the project layout", () => {
   });
 
   it("only app-wide modules sit at the top of src/lib; the rest are in a feature folder", () => {
-    const appWide = ["keys", "legal", "lite", "monitoring", "pwa", "routes", "sidebar", "site", "site-url", "theme", "undo", "utils", "worlds"];
+    const appWide = ["keys", "legal", "lite", "look", "monitoring", "pwa", "routes", "sidebar", "site", "site-url", "theme", "undo", "utils", "worlds"];
     const extra = topLevel("src/lib").map((n) => n.replace(/(\.test)?\.tsx?$/, "")).filter((n) => !appWide.includes(n));
     expect(extra, "a new module belongs in a feature folder (or, if it is truly app-wide, in this list)").toEqual([]);
   });
@@ -74,5 +74,19 @@ describe("the project layout", () => {
       return !kebab.test(base);
     });
     expect(bad).toEqual([]);
+  });
+});
+
+// Audit run 16: a runbook told the owner to run `npm run preview`, which does not exist. Every `npm run <script>` in
+// the docs and the README must be a script in package.json.
+describe("the docs' npm commands", () => {
+  it("every `npm run <script>` they name exists", () => {
+    const scripts = Object.keys((JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { scripts: Record<string, string> }).scripts);
+    const files = [join(root, "README.md"), ...readdirSync(join(root, "docs")).filter((n) => n.endsWith(".md")).map((n) => join(root, "docs", n))];
+    const missing: string[] = [];
+    for (const f of files) {
+      for (const m of readFileSync(f, "utf8").matchAll(/npm run ([a-z0-9:-]+)/g)) if (!scripts.includes(m[1])) missing.push(`${f.slice(root.length)}: ${m[0]}`);
+    }
+    expect(missing).toEqual([]);
   });
 });

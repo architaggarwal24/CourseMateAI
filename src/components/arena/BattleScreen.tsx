@@ -12,7 +12,7 @@ import { type useArenaBattle } from "@/hooks/useArenaBattle";
 import { shortcutBlocked } from "@/lib/keys";
 import { DIFFICULTY_LABEL, MOVE_INFO, type Battle, type Outcome } from "@/lib/arena/types";
 import { bossById } from "@/lib/pixel/bosses";
-import { MECHANIC_FX, type Beat, type IntentTint, type MechanicEffect } from "@/lib/pixel/fight";
+import { MECHANIC_FX, type Beat, type IntentTint, type MechanicEffect } from "@/lib/pixel/fight-beats";
 import FocusPips from "./FocusPips";
 import Hearts from "./Hearts";
 import Intent from "./Intent";
