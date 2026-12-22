@@ -15,5 +15,7 @@ export default defineConfig({
     // Room before a test is called stuck. The server tests boot a local Workers runtime and walk whole flows; on a
     // laptop that is busy with something else they can take 3x longer than usual (15 s was too tight on Windows).
     testTimeout: 30_000,
+    // The same room for the steps around a test: a server file's first beforeEach starts that runtime (10 s by default).
+    hookTimeout: 30_000,
   },
 });
