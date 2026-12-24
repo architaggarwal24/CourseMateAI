@@ -50,7 +50,7 @@ export default function LookSwitch() {
   // The studio's code comes with the press (it belongs to the rooms, which Current never downloads), and it opens on
   // Today, where the whole room is on show.
   const openStudio = () => {
-    void import("@/components/looks/room/studio").then((m) => { m.useStudio.getState().show(); router.push(ROUTES.today); })
+    void import("@/components/looks/room/studio-store").then((m) => { m.useStudio.getState().show(); router.push(ROUTES.today); })
       .catch(() => toast.error("The studio didn't load. Check your connection, then try again."));
   };
   const choose = (value: Look) => { if (value !== look) withViewTransition(() => setLook(value)); };

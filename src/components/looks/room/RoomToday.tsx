@@ -21,7 +21,7 @@ import Decor from "./Decor";
 import ReviewDeck from "./ReviewDeck";
 import Room, { Paper } from "./Room";
 import { CatThing, ChampionThing, DialThing, MugThing, PlantThing, RadioThing } from "./Things";
-import { useStudio } from "./studio";
+import { useStudio } from "./studio-store";
 import { useRoom, useSky } from "./useRoom";
 
 // news from the Hero world: after the day's own work, and its code (the pixel engine) after the page

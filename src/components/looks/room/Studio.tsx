@@ -9,7 +9,7 @@ import {
 import { ROUTES } from "@/lib/routes";
 import { deskSound } from "@/lib/sound/desk";
 import { LampHead, Sticker, Window } from "./art";
-import { STUDIO_TABS, useStudio, type StudioTab } from "./studio";
+import { STUDIO_TABS, useStudio, type StudioTab } from "./studio-store";
 import { useRoom } from "./useRoom";
 import "./studio.css";
 

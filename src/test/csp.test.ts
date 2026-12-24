@@ -67,6 +67,6 @@ describe("script rules", () => {
     const { scripts } = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { scripts: Record<string, string> };
     expect(scripts["cf:build"]).toBe("opennextjs-cloudflare build && node scripts/csp.mjs --pages");
     for (const name of ["cf:preview", "cf:deploy", "cf:deploy:staging"]) expect(scripts[name], name).toMatch(/^npm run cf:build && /);
-    expect(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")).toMatch(/run: npm run cf:build\n/);
+    expect(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")).toMatch(/run: npm run cf:build\r?\n/);
   });
 });

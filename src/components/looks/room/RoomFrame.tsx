@@ -6,7 +6,7 @@ import { useFocusMode } from "@/hooks/useFocusMode";
 import Dress from "./Dress";
 import Lamp, { useLamp } from "./Lamp";
 import RoomDock from "./RoomDock";
-import { useStudio } from "./studio";
+import { useStudio } from "./studio-store";
 import { useRoom, useSky } from "./useRoom";
 import "./room.css";
 

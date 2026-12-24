@@ -12,7 +12,7 @@ import { deskSound } from "@/lib/sound/desk";
 import { cn } from "@/lib/utils";
 import { readRoom, type Thing as ThingId } from "@/lib/looks/room";
 import { Cat, Dial, Mug, Plant, Radio } from "./art";
-import { useStudio } from "./studio";
+import { useStudio } from "./studio-store";
 import { useRoom } from "./useRoom";
 
 const ChampionFigure = dynamic(() => import("./ChampionFigure"), { ssr: false });

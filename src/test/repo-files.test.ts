@@ -36,6 +36,18 @@ describe("the repository", () => {
     expect(paths.filter((p) => !p.startsWith(".next/") && existsSync(join(root, p)))).toEqual([]);
   });
 
+  // Studio.tsx and studio.ts lived side by side: fine on Linux, but Windows reads both imports as one file and the type
+  // check fails there.
+  it("no two modules in a folder differ only by a capital letter", () => {
+    const seen = new Map<string, string>(), clash: string[] = [];
+    for (const f of ["src", "e2e", "scripts"].flatMap(filesIn).filter((f) => /\.(tsx?|m?js)$/.test(f))) {
+      const key = f.replace(/\.\w+$/, "").toLowerCase(), other = seen.get(key);
+      if (other && other.replace(/\.\w+$/, "") !== f.replace(/\.\w+$/, "")) clash.push(`${other} and ${f}`);
+      seen.set(key, f);
+    }
+    expect(clash).toEqual([]);
+  });
+
 });
 
 /** Every file under `dir` (relative to the repo root), recursively. */

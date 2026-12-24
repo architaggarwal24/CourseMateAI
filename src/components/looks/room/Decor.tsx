@@ -5,7 +5,7 @@ import { MAX_CHALK, MAX_POINTS, type Chalk, type RoomConfig } from "@/lib/looks/
 import { deskSound } from "@/lib/sound/desk";
 import { cn } from "@/lib/utils";
 import { Sticker } from "./art";
-import { useStudio } from "./studio";
+import { useStudio } from "./studio-store";
 
 const line = (p: number[]) => { let d = ""; for (let i = 0; i < p.length; i += 2) d += `${i ? "L" : "M"}${p[i]} ${p[i + 1]}`; return d; };
 const round = (n: number) => Math.round(n * 100) / 100;
