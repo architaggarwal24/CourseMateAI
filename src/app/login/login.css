@@ -4,7 +4,8 @@
 @media (min-width: 1024px) { .login { grid-template-columns: 1.15fr 1fr; padding-inline: max(var(--safe-left), calc((100% - 84rem) / 2)) max(var(--safe-right), calc((100% - 84rem) / 2)); } }
 .login__room { position: absolute; z-index: -1; inset: 0; overflow: hidden; background: linear-gradient(var(--room-wall) calc(var(--edge) - 0.9rem), color-mix(in oklab, var(--room-wall) 72%, var(--lamp-black)) 0 var(--edge), color-mix(in oklab, var(--room-desk) 80%, var(--lamp-white)) 0 calc(var(--edge) + 5px), transparent 0); }
 .login__room > i { position: absolute; inset: 0; background: radial-gradient(56rem 44rem at 62% 42%, color-mix(in srgb, var(--room-light) 40%, transparent), color-mix(in srgb, var(--room-light) 13%, transparent) 44%, transparent 74%), color-mix(in srgb, var(--lamp-night) 38%, transparent); }
-.login__lamp { position: absolute; z-index: 1; left: 50%; top: -0.6rem; display: none; rotate: -20deg; transform-origin: 50% 0; } .login__lamp svg { display: block; width: 7rem; height: auto; }
+/* the lamp hangs beside the form's sheet, never over its heading: on a narrow laptop it moves left with the sheet's edge */
+.login__lamp { position: absolute; z-index: 1; left: min(50%, calc(76.75vw - 23.5rem)); top: -0.6rem; display: none; rotate: -20deg; transform-origin: 50% 0; } .login__lamp svg { display: block; width: 7rem; height: auto; }
 .login__lamp .room-lamp__bulb { fill: color-mix(in oklab, var(--room-light) 45%, var(--lamp-white)); }
 
 .login__showcase { display: none; position: relative; padding: 2rem 3rem 2rem 4vw; }
