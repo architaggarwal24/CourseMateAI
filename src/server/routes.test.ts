@@ -1,5 +1,6 @@
 /** @vitest-environment node */
 // The Worker's account, plan and admin routes end to end on a local D1 (Stage 4.1).
+import { TERMS_VERSION } from "@/lib/legal";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as authRoute from "@/app/api/auth/[...all]/route";
 import * as me from "@/app/api/v1/auth/me/route";
@@ -49,7 +50,7 @@ const params = <T,>(v: T) => ({ params: Promise.resolve(v) });
 /** Sign up and verify through the real handler: a signed-in browser. */
 async function person(email: string, username: string): Promise<Browser> {
   const b = new Browser(`198.51.100.${ip++}`);
-  const r = await authRoute.POST(b.request("/api/auth/sign-up/email", { body: { email, password: "correct-horse-1", name: username.toUpperCase(), username } }));
+  const r = await authRoute.POST(b.request("/api/auth/sign-up/email", { body: { email, password: "correct-horse-1", name: username.toUpperCase(), username, termsVersion: TERMS_VERSION } }));
   expect(r.status).toBe(200);
   // verifying proves the mailbox only (security audit run 1): then sign in with the password
   await authRoute.POST(b.request("/api/auth/email-otp/verify-email", { body: { email, otp: mail.lastCode(email), password: "correct-horse-1" } }));

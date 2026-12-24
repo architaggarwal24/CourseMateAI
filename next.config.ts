@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import { LEGACY_REDIRECTS, STUDY_TAB_PATH_SOURCE, STUDY_UNKNOWN_TAB_SOURCE } from "./src/lib/routes";
+import { SESSION_COOKIES } from "./src/lib/auth/session-cookie";
 import { hostRedirects, parseSiteUrl } from "./src/lib/site-url";
 
 // The canonical address (src/lib/site.ts): a production build stops here, with a clear message, when
@@ -25,6 +26,9 @@ const nextConfig: NextConfig = {
   // The old top-level pages now live under /study, /hero and /account (src/lib/routes.ts). The query string is kept.
   async redirects() {
     return [
+      // "/" is the landing page for visitors; with a session cookie it goes straight on to Today (the app checks the
+      // session itself and sends a stale one to the login page). Here rather than in the page, so the page is static.
+      ...SESSION_COOKIES.map((key) => ({ source: "/", has: [{ type: "cookie" as const, key }], destination: "/today", permanent: false })),
       // SEO stage 2: after a move to a new domain, the old address (workers.dev) sends every path there for good.
       // Nothing happens while NEXT_PUBLIC_SITE_URL is still the workers.dev address (docs/domain-move.md).
       ...hostRedirects(parseSiteUrl(process.env.NEXT_PUBLIC_SITE_URL, false)),
@@ -35,8 +39,9 @@ const nextConfig: NextConfig = {
       { source: STUDY_UNKNOWN_TAB_SOURCE, destination: "/study", permanent: false },
     ];
   },
-  // Security headers on every page (the API sets its own, stricter ones). No script-src rules: Next's own inline
-  // scripts and Razorpay Checkout must run; framing and plugins are what this shuts. HSTS is the HTTPS front end's.
+  // Security headers on every page (the API sets its own, stricter ones). The script rules are added to each page after
+  // the build (scripts/csp.mjs), which knows its inline scripts; framing and plugins are shut here. HSTS is the HTTPS
+  // front end's.
   async headers() {
     const common = [
       { key: "X-Content-Type-Options", value: "nosniff" },

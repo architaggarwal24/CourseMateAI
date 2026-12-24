@@ -2,7 +2,7 @@
 
 > Paste this file at the start of a new chat. It covers how the owner works, what the app is, what has been built,
 > and what's left (the top 5 first). Deep detail lives in the code comments and the other files in `docs/`.
-> Last updated: 15 Nov 2026 (after the SEO pass: stages 1, 3 and 4 built, stage 2 prepared).
+> Last updated: 24 Dec 2026 (after the redesign: three looks, the night-desk public site, script rules, browser tests in CI).
 
 ---
 
@@ -35,8 +35,10 @@ code on GitHub, deployed by GitHub Actions on every push to `main`.
 - Don't work around blocked fetches or proxies.
 
 **Taste:**
-- Study: flat, calm "Ink" look (no gradients, glass, blur or glow), sentence case. The highlighter is the one
-  signature detail.
+- Study has three looks a student picks in Settings: Current (the flat, calm "Ink" look, frozen as it is), Lamplight (the
+  night room; new students start here) and Custom (the studio). `DESIGN.md` is the source of truth. Sentence case
+  everywhere.
+- The public site is the same night desk (`components/landing/night.css`).
 - Hero: pixel-art JRPG look, always dark. The pixel art is loved; keep it.
 - **IP rule:** original characters only, never known ones, even when the owner's references show them.
 - The owner invokes skills such as `/caveman`, `/superpowers-workflow`, `/ui-ux-pro-max`, `/unslop`, `/llm-council`.
@@ -71,7 +73,7 @@ aspirants, and college students anywhere). Live at <https://coursemateai.archita
   routed per plan and job (fast / strong / premium / small, set in Admin), with fallbacks, metering and a daily
   spend cap.
 - **Tests:** vitest (1,865 tests in 167 files, `src/**` only) and Playwright (29 specs) with axe, against a mocked
-  API (`e2e/fixtures/api.ts`).
+  API (`e2e/fixtures/api.ts`). The specs run in the Current look; `E2E_LOOK=lamplight` runs them in the room.
 - **Layout:** `src/app` routes only (thin); `src/server/<feature>` the Worker; `src/components/<feature>`;
   `src/lib/<feature>` browser logic and public-site content; `src/hooks`; `e2e`; `migrations`; `docs`. Components
   PascalCase, hooks `useX.ts`, the rest kebab-case; tests sit beside their file.
@@ -99,6 +101,7 @@ aspirants, and college students anywhere). Live at <https://coursemateai.archita
 | 13 Nov | Import-cycle fix | documents → trash → courses → documents made every API route 500; `import-cycles.test.ts` now forbids cycles. |
 | 13 Nov | Hero UI pass | Only the best item per stat counts (`lib/game/bonuses.ts`), Profile page (`/adventurer`), item preview on the left panel, filter bars, pixel loader. |
 | 14–15 Nov | SEO pass | See below. |
+| Dec | Redesign | Lamplight, Custom and its studio next to the frozen Current look; the public site as a night desk (`DESIGN.md`). Terms checked on the server, a hash-based CSP (`scripts/csp.mjs`), browser tests on GitHub. |
 
 **The SEO pass (research doc: "CourseMateAI SEO Research and Plan", a Claude Doc):**
 1. **Technical (done):** `siteJsonLd` (Organization, WebSite, WebApplication with INR offers), `lastModified` on every

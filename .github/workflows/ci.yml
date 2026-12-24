@@ -2,7 +2,7 @@ name: CI
 
 # Your machine checks before a push (.githooks/pre-push: types, and the tests touched since origin/main; the full
 # set with npm run check). A push to main deploys straight away;
-# the tests also run here, side by side, as a safety net: a red X means something slipped through.
+# the tests, and the browser tests, also run here, side by side, as a safety net: a red X means something slipped through.
 # Commits that only touch docs or .md files run nothing.
 on:
   push:
@@ -45,6 +45,51 @@ jobs:
           restore-keys: tsc-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run typecheck
       - run: npm test
+
+  # The browser tests (Playwright): every screen on a desktop and a small phone, in light and dark, with the API mocked,
+  # so they need no secrets. In three parts side by side. Like the unit tests, they don't hold up the deploy.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    concurrency:
+      group: browser-${{ github.ref }}-${{ matrix.part }}
+      cancel-in-progress: true
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore node_modules
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.deps.outputs.cache-hit != 'true'
+        run: npm ci
+      - name: Restore the browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      # builds the app, serves it and runs this part (playwright.config.ts)
+      - run: npx playwright test --shard=${{ matrix.part }}/3
+      - name: Keep what a failed test saw
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-tests-${{ matrix.part }}
+          path: test-results
+          retention-days: 7
 
   # Every push to main goes live on Cloudflare Workers (docs/deploy-cloudflare.md), without waiting for the tests.
   # The build itself still type-checks, so a commit that doesn't compile is never deployed.
@@ -104,7 +149,7 @@ jobs:
           restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       # Migrations first: they only ever add, so the version still serving keeps working while the new one uploads.
       - name: Build the Worker
-        run: npx opennextjs-cloudflare build
+        run: npm run cf:build
       - name: Migrate the database
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -115,6 +160,10 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx opennextjs-cloudflare deploy
+      # Pages are served as they were built, and each names its own inline scripts in its Content-Security-Policy
+      # (scripts/csp.mjs). A red X here means a live page doesn't: roll back (docs/deploy-cloudflare.md).
+      - name: The live pages run their own scripts
+        run: sleep 10 && node scripts/csp.mjs --live "$NEXT_PUBLIC_SITE_URL"
       # Tell Bing (and the engines that share IndexNow) which public pages are live. Never fails the deploy.
       - name: Ping IndexNow
         continue-on-error: true

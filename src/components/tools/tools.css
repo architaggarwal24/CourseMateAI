@@ -54,7 +54,7 @@
 .tool-summary__terms { display: grid; gap: var(--space-2); margin: 0; }
 .tool-summary__terms dt { font-weight: 600; color: var(--color-text); }
 .tool-summary__terms dd { margin: 0; color: var(--color-text-secondary); }
-.tool-summary__takeaway { margin: 0; padding: var(--space-3); border-left: 3px solid var(--color-accent-text); background: var(--color-surface); }
+.tool-summary__takeaway { margin: 0; padding: var(--space-3) var(--space-4); border-radius: 3px; background: var(--highlighter); color: var(--color-text); }
 
 .tool-steps { display: grid; gap: var(--space-2); margin: 0; padding-left: 1.25rem; color: var(--color-text-secondary); line-height: 1.6; }
 
@@ -87,3 +87,14 @@
 .chapter-card__a { margin: 0; color: var(--color-text-secondary); }
 @media (max-width: 640px) { .chapter-card { grid-template-columns: 1fr; gap: var(--space-1); } }
 .chapter-nav { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); }
+
+/* on the public site's sheet of paper (landing/night.css): no box in a box, cards that lie on the page, boxes to tick */
+.sheet .tool { padding: var(--space-5) 0; border: 0; border-top: 1.5px solid var(--color-border); border-radius: 0; background: none; }
+.sheet .tool__next { border: 0; border-radius: var(--room-radius-paper); background: var(--room-note); box-shadow: var(--shadow-md); }
+.sheet .tool-card { border: 0; border-radius: var(--room-radius-paper); background: color-mix(in oklab, var(--room-paper) 55%, var(--lamp-white)); box-shadow: var(--shadow-md); transition: transform var(--motion-base) var(--room-spring); }
+.sheet .tool-card:hover { transform: translateY(-3px) rotate(-0.5deg); } .sheet .tool-card[aria-pressed="true"] { background: var(--room-note); }
+.sheet .tool-card__text { font-size: 1.1rem; } .sheet :is(.tool-card__side, .tool-card__hint, .tool__note, .tool__left, .tool__next-text, .plan__what, .plan__date, .tool-quiz__why, .chapter-meta, .chapter-draft) { font-size: 0.94rem; }
+.sheet .tool-quiz__opt { border: 0; border-bottom: 1.5px solid var(--color-border); border-radius: 0; background: none; } .sheet .tool-quiz__opt:hover:not(:disabled) { background: var(--room-wash); }
+.sheet .tool-quiz__opt[data-state="right"] { background: color-mix(in srgb, var(--room-good) 14%, transparent); } .sheet .tool-quiz__opt[data-state="wrong"] { text-decoration: line-through; }
+.sheet .plan__day { border: 0; border-bottom: 1.5px solid var(--color-border); border-radius: 0; background: none; padding-inline: 0; } .sheet .plan__day[data-mock] { background: var(--room-wash); padding-inline: 0.6rem; }
+.sheet .chapter-card { border: 0; border-bottom: 1.5px solid var(--color-border); border-radius: 0; background: none; padding-inline: 0; }

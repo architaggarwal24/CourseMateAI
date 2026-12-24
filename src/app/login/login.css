@@ -1,76 +1,38 @@
-/* Login: a split screen. Left, the product shown in floating glass previews over the aurora; right, the form. */
-.login {
-  position: relative; isolation: isolate;
-  min-height: 100dvh;
-  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-  display: grid;
-  grid-template-columns: 1fr;
-  background: var(--color-surface);
-  overflow-x: hidden;
-}
-@media (min-width: 1024px) { .login { grid-template-columns: 1.15fr 1fr; } }
-.login__backdrop { position: absolute; inset: 0; z-index: -1; }
+/* Login: the same night desk as the rest of the public site (components/landing/night.css). On a wide screen what the app
+ * does is on the wall and the desk to the left; the form is a sheet of paper on the right, and all there is on a phone. */
+.login { --edge: 46svh; position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
+@media (min-width: 1024px) { .login { grid-template-columns: 1.15fr 1fr; padding-inline: max(var(--safe-left), calc((100% - 84rem) / 2)) max(var(--safe-right), calc((100% - 84rem) / 2)); } }
+.login__room { position: absolute; z-index: -1; inset: 0; overflow: hidden; background: linear-gradient(var(--room-wall) calc(var(--edge) - 0.9rem), color-mix(in oklab, var(--room-wall) 72%, var(--lamp-black)) 0 var(--edge), color-mix(in oklab, var(--room-desk) 80%, var(--lamp-white)) 0 calc(var(--edge) + 5px), transparent 0); }
+.login__room > i { position: absolute; inset: 0; background: radial-gradient(56rem 44rem at 62% 42%, color-mix(in srgb, var(--room-light) 40%, transparent), color-mix(in srgb, var(--room-light) 13%, transparent) 44%, transparent 74%), color-mix(in srgb, var(--lamp-night) 38%, transparent); }
+.login__lamp { position: absolute; z-index: 1; left: 50%; top: -0.6rem; display: none; rotate: -20deg; transform-origin: 50% 0; } .login__lamp svg { display: block; width: 7rem; height: auto; }
+.login__lamp .room-lamp__bulb { fill: color-mix(in oklab, var(--room-light) 45%, var(--lamp-white)); }
 
-.login__showcase { display: none; position: relative; padding: var(--space-7) var(--space-7) var(--space-6); }
-@media (min-width: 1024px) { .login__showcase { display: flex; flex-direction: column; } }
-.login__brand { display: flex; align-items: center; gap: var(--space-3); }
+.login__showcase { display: none; position: relative; padding: 2rem 3rem 2rem 4vw; }
+@media (min-width: 1024px) { .login__showcase { display: flex; flex-direction: column; } .login__lamp { display: block; } }
+.login__brand .brand, .login__brand .brand__ai { color: inherit; } .login__brand .brand-mark__dot { fill: var(--room-badge); }
+.login__pitch { max-width: 32rem; margin-top: clamp(1.6rem, 6svh, 4rem); min-height: calc(var(--edge) - 12rem); }
+.login__headline { margin: 0; font-size: clamp(2.4rem, 3.9vw, 3.4rem); font-weight: 600; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+.login__lede { margin: 1rem 0 0; max-width: 27rem; font-size: 1.1rem; }
+.login__desk { position: relative; flex: 1; min-height: 19rem; margin-top: 2.6rem; }
+.login__ask { position: absolute; left: 1rem; top: 0; width: 13rem; margin: 0; padding: 1.2rem 1.2rem 2.2rem; rotate: -2deg; font-size: 1.12rem; line-height: 1.35; }
+.login__answer { position: absolute; left: 11.5rem; top: 3.6rem; width: min(21rem, calc(100% - 11.5rem)); padding: 1.7rem 1.6rem 1.4rem; rotate: 1.2deg; font-size: 1.12rem; line-height: 1.5; } .login__answer p { margin: 0; } .login__source { margin-top: 0.9rem !important; font-size: 0.94rem; color: var(--room-ink-soft); }
+.login__answer .landing-cite { display: inline-block; padding: 0 0.3rem; border-radius: 2px; background: var(--room-marker); font-size: 0.86rem; font-weight: 600; }
+.login__stamp { position: absolute; left: 4.4rem; top: 11rem; width: 4rem; rotate: -8deg; } .login__stamp svg { display: block; width: 100%; height: auto; }
 
-.login__pitch { margin-top: auto; max-width: 34rem; }
-.login__headline { margin: 0; font-size: clamp(2.4rem, 4vw, 3.6rem); font-weight: 750; line-height: 1.05; letter-spacing: -0.04em; }
-.login__lede { margin: var(--space-4) 0 var(--space-5); color: var(--color-text-secondary); font-size: 1.05rem; line-height: 1.6; max-width: 30rem; }
-.login__features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
-.login__features li { display: flex; align-items: center; gap: var(--space-3); color: var(--color-text-secondary); font-size: 0.92rem; }
-.login__feature-icon {
-  display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 10px; flex: none;
-  color: var(--color-accent-text); background: var(--surface-tint); border: 1px solid var(--color-border-strong);
-}
-
-.login__previews { position: relative; height: 15rem; margin-top: var(--space-6); }
-.login__preview {
-  position: absolute;
-  display: grid; gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-lg);
-  background: var(--color-elevated);
-  border: 1px solid var(--color-border-strong);
-  box-shadow: var(--shadow-lg);
-font-size: 0.8rem;
-  animation: float 7s ease-in-out infinite;
-}
-.login__preview--chat { left: 0; top: 0; width: 19rem; }
-.login__preview--quiz { left: 17rem; top: 5.5rem; width: 15rem; animation-delay: -2.5s; }
-.login__preview--xp { left: 3rem; top: 10.5rem; display: flex; align-items: center; gap: var(--space-2); color: var(--color-reward); animation-delay: -4s; box-shadow: var(--shadow-lg); }
-.login__preview--xp span { color: var(--color-muted); }
-.login__bubble { padding: 0.45rem 0.7rem; border-radius: 12px; max-width: 90%; }
-.login__bubble--you { justify-self: end; background: var(--color-accent); color: var(--color-on-accent); border-bottom-right-radius: 4px; }
-.login__bubble--ai { display: inline-flex; align-items: center; gap: 0.35rem; background: var(--surface-tint); border: 1px solid var(--color-border); color: var(--color-text-secondary); border-top-left-radius: 4px; }
-.login__bubble--ai svg { color: var(--color-accent-text); }
-.login__preview-label { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--color-muted); font-size: 0.72rem; }
-.login__opt { padding: 0.4rem 0.6rem; border-radius: 10px; border: 1px solid var(--color-border-strong); color: var(--color-text-secondary); }
-.login__opt--ok { border-color: var(--color-success-text); background: color-mix(in srgb, var(--color-success) 18%, transparent); color: var(--color-text); box-shadow: none; }
-
-.login__panel { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: var(--space-6) var(--space-4); }
-.login__card {
-  width: 100%; max-width: 26rem;
-  padding: var(--space-6);
-  border-radius: var(--radius-xl);
-  background: var(--color-raised);
-  border: 1px solid var(--color-border-strong);
-  box-shadow: var(--shadow-lg);
-}
-.login__card-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-5); }
-.login__title { margin: 0; font-size: 1rem; font-weight: 700; letter-spacing: -0.02em; }
+.login__panel { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100svh; padding: 2.4rem 1rem; }
+.login__card { width: 100%; max-width: 27rem; padding: 2rem clamp(1.3rem, 6vw, 2.2rem); }
+.login__card-head { display: flex; align-items: center; margin-bottom: 1.4rem; } .login__title { margin: 0; font-size: 1rem; }
 @media (min-width: 1024px) { .login__card-head { display: none; } }
-.login__welcome { margin: 0; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; }
-.login__sub { margin: 0.25rem 0 var(--space-5); color: var(--color-muted); font-size: 0.9rem; }
-
-@media (prefers-reduced-motion: reduce) { .login__preview { animation: none; } }
+.login__welcome { margin: 0; font-size: 1.9rem; font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; }
+.login__sub { margin: 0.3rem 0 1.4rem; }
+.login__card .text-xs { font-size: 0.9rem; } .login__card .text-sm { font-size: 1rem; }
+.login__card a:not(.ui-btn), .login__panel > p a { text-underline-offset: 0.2em; }
 
 /* Sign-up step 2: the server's own AI, or your own provider key (Stage 4a) */
 .signup-ai { margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .signup-ai__opt {
   display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); min-height: 44px; cursor: pointer;
-  border-radius: var(--radius-lg); border: 1px solid var(--color-border); background: var(--color-elevated);
+  border-radius: var(--room-radius-paper); border: 1.5px solid var(--color-border); background: none;
 }
 .signup-ai__opt:has(input:checked) { border-color: var(--color-accent-text); }
 .signup-ai__opt input { margin-top: 3px; accent-color: var(--color-accent); }
@@ -78,6 +40,3 @@ font-size: 0.8rem;
 .signup-ai__opt > span > span { font-size: 0.75rem; color: var(--color-muted); }
 @media (max-width: 420px) { .signup-ai { grid-template-columns: 1fr; } }
 
-/* the entrance (fx-rise in components/fx/fx.css): the lede fades in late and in place, the card rises a little */
-.login__lede.fx-rise { --fx-delay: 500ms; --fx-dur: 800ms; --fx-y: 0px; }
-.login__card.fx-rise { --fx-y: 18px; }

@@ -14,8 +14,8 @@ import PortalTransition from "./PortalTransition";
 import FocusBar from "./FocusBar";
 import { TERMS_VERSION } from "@/lib/legal";
 import { useFocusMode } from "@/hooks/useFocusMode";
-import { useLook } from "@/hooks/useLook";
-import { hasRoom } from "@/lib/look";
+import { useInRoom, useLook } from "@/hooks/useLook";
+import { applyLook, hasRoom, LOOK_EVENT } from "@/lib/look";
 import { rememberPage } from "@/lib/worlds";
 import BottomNav from "./BottomNav";
 import CommandPalette from "./CommandPaletteLoader";
@@ -28,8 +28,9 @@ const PauseMenu = dynamic(() => import("./PauseMenu"), { ssr: false });
 const HeroWorldFx = dynamic(() => import("./HeroWorldFx"), { ssr: false });
 const HealthyNudge = dynamic(() => import("./HealthyNudge"), { ssr: false });
 const LoreTip = dynamic(() => import("@/components/fx/LoreTip"), { ssr: false });
-// Lamplight's dock takes the side panel's and the tab bar's place on the screens that have a room (DESIGN.md)
-const RoomDock = dynamic(() => import("@/components/looks/room/RoomDock"), { ssr: false });
+// What a room look puts around the screens it dresses (DESIGN.md): its clothes, desk, light and dock. Only for those who
+// picked one, and only in the browser: the Current look downloads none of it and the Worker carries none of it.
+const RoomFrame = dynamic(() => import("@/components/looks/room/RoomFrame"), { ssr: false });
 // reward ceremonies and the Terms dialog: only ever shown after something happens, so they load after the page
 const CoinRain = dynamic(() => import("@/components/fx/CoinRain"), { ssr: false });
 const AchievementBanner = dynamic(() => import("@/components/fx/AchievementBanner"), { ssr: false });
@@ -40,6 +41,12 @@ const LevelUpCeremony = dynamic(() => import("@/components/fx/LevelUpCeremony"),
 const UpgradeCeremony = dynamic(() => import("@/components/fx/UpgradeCeremony"), { ssr: false });
 import "./shell.css";
 import "./worlds.css";
+
+/** A room look that couldn't load (a lost connection): the app carries on in the Current look, for this visit. */
+function BackToCurrent() {
+  useEffect(() => { applyLook("current"); window.dispatchEvent(new CustomEvent(LOOK_EVENT, { detail: "current" })); }, []);
+  return null;
+}
 
 /**
  * The frame around Study, Hero and Account: the sidebar on desktop (it collapses to an icon rail), a tab bar along the
@@ -55,11 +62,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const area = areaOf(usePathname());
   const play = area === "hero";
   const pathname = usePathname();
-  // `room`: this screen is drawn as Lamplight's room, which has its own dock and its own clock (the dial on the desk)
-  const roomy = hasRoom(pathname);
-  const room = useLook() === "lamplight" && roomy;
+  // a room look dresses Study, Today and Account; in a `room` its dock takes the side panel's and the tab bar's place
+  const roomy = hasRoom(pathname), dressed = useLook() !== "current" && roomy, today = pathname === ROUTES.today;
+  const room = useInRoom() && dressed;
   // Study's focus mode (two worlds, Stage 6): only in Study; crossing into the Hero world ends it
-  const focusOn = useFocusMode((s) => s.on) && !play && !room;
+  const focusOn = useFocusMode((s) => s.on) && !play && !(room && today);      // Today's room has its own clock: the dial on the desk
   useEffect(() => { if (play && useFocusMode.getState().on) useFocusMode.getState().exit(); }, [play]);
   // each world remembers the page you were on (the portal goes back there)
   useEffect(() => { rememberPage(play ? "hero" : "study", window.location.pathname + window.location.search); }, [pathname, play]);
@@ -82,16 +89,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // An account that still has to accept the current Terms sees only their dialog: the page behind it isn't rendered
   // until they're accepted, so nothing can be used while the dialog's code loads (audit run 18).
   const needsTerms = !!user && user.terms_version !== undefined && user.terms_version !== TERMS_VERSION;
-  const signedIn = !!user;
+  const signedIn = !!user && !needsTerms;           // (the server refuses everything else until they're accepted, too)
   const loadReview = () => { void useReview.getState().load(); };
   useEffect(() => { if (signedIn) loadReview(); }, [signedIn]);
   useRevalidate(loadReview, signedIn);
 
   return (
     <ThemeScope theme={play ? "play" : "study"}>
-    <div className="app-shell" data-area={area ?? undefined} data-world={play ? "hero" : "study"} data-room={roomy || undefined} data-focus={focusOn || undefined}>
+    <div className="app-shell" data-area={area ?? undefined} data-world={play ? "hero" : "study"} data-room={roomy ? (today ? "today" : "work") : undefined} data-focus={focusOn || undefined}>
       {focusOn && <FocusBar />}
-      {play ? <ErrorBoundary quiet><HeroSidebar /></ErrorBoundary> : room ? <ErrorBoundary fallback={<div className="contents"><NavSidebar /><BottomNav /></div>}><RoomDock /></ErrorBoundary> : <NavSidebar />}
+      {dressed && <ErrorBoundary fallback={<BackToCurrent />}><RoomFrame room={room} scene={!today} /></ErrorBoundary>}
+      {play ? <ErrorBoundary quiet><HeroSidebar /></ErrorBoundary> : !room && <NavSidebar />}
       <main id="main-content" tabIndex={-1} className="app-main" data-theme={play ? "play" : undefined}>
         {authLoading && !signedOut && !play ? (
           // Study: the page's shape while you're recognised (a heading and three cards), not a spinner in the middle

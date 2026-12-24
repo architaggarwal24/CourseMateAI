@@ -1,11 +1,7 @@
 // The Better Auth session cookie's names (cookiePrefix "coursemate"; on https Better Auth adds the __Secure- prefix).
-// Only its presence is checked, to send a visitor to the right page first: it proves nothing, and every API route
+// Only its presence is checked (next.config.ts), to send a visitor to the right page first: it proves nothing, and every API route
 // still checks the session itself.
 export const SESSION_COOKIES = ["__Secure-coursemate.session_token", "coursemate.session_token"] as const;
-
-export function hasSessionCookie(get: (name: string) => { value?: string } | undefined): boolean {
-  return SESSION_COOKIES.some((n) => !!get(n)?.value);
-}
 
 /**
  * Where to go after signing in: an internal path from ?next= (an app page), else Today. Anything else is ignored: an

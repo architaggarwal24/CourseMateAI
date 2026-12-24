@@ -37,10 +37,10 @@ export default async function ChapterSetPage({ params }: P) {
     { "@type": "ListItem", position: 2, name: `${s.board} Class ${s.grade} ${s.subject}`, item: absoluteUrl(setPath(s)) },
   ] };
   return (
-    <div className="landing">
+    <div className="landing night">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(crumbs) }} />
       <SiteHeader links={SITE_LINKS} />
-      <main id="main-content" tabIndex={-1} className="outline-none">
+      <main id="main-content" tabIndex={-1} className="outline-none sheet">
         <section className="landing-section feature-hero" aria-labelledby="set-h1">
           <h1 id="set-h1" className="landing-hero__title tool-h1">{s.board} Class {s.grade} {s.subject}</h1>
           <p className="landing-hero__lede">Each chapter in plain words: a short summary, flashcards to revise with and a practice quiz. Follows the <a href={s.syllabus.url} rel="noopener">{s.syllabus.name}</a>.</p>

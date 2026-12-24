@@ -29,10 +29,10 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
     { "@type": "ListItem", position: 3, name: t.name, item: absoluteUrl(toolPath(t.slug)) },
   ] };
   return (
-    <div className="landing">
+    <div className="landing night">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(crumbs) }} />
       <SiteHeader links={SITE_LINKS} />
-      <main id="main-content" tabIndex={-1} className="outline-none">
+      <main id="main-content" tabIndex={-1} className="outline-none sheet">
         <section className="landing-section landing-section--narrow tool-top" aria-labelledby="tool-h1">
           <nav aria-label="Breadcrumb" className="feature-crumbs">
             <ol><li><Link href="/">Home</Link></li><li><Link href={TOOLS_HUB.path}>Free tools</Link></li><li aria-current="page">{t.name}</li></ol>

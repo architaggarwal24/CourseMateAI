@@ -8,6 +8,7 @@ import { ArrowDown, ArrowUp, Check, Copy, FileText, HelpCircle, History, Lightbu
 import { motion } from "motion/react";
 import { POP, REVEAL, SPRING } from "@/components/fx/motion";
 import { useEnter } from "@/components/fx/useEnter";
+import { useRoomKit } from "@/components/looks/kit";
 import HistoryPanel from "../history/HistoryPanel";
 import ChatMarkdown from "./ChatMarkdown";
 import AiLabel from "@/components/study/AiLabel";
@@ -306,6 +307,7 @@ export default function ChatView({ documentId, restoreSessionId }: { documentId?
     void sendMessage(failure.question, base, failure.attachments ?? []);
   };
 
+  const kit = useRoomKit(), screen = useRef<HTMLDivElement>(null);        // a room look's bell and highlighters
   const handleSend = () => {
     if (attach.reading) { toast.info("Still reading your files: send in a moment."); return; }
     const q = input.trim() || (attach.items.length ? "Please look at what I attached." : "");
@@ -313,6 +315,7 @@ export default function ChatView({ documentId, restoreSessionId }: { documentId?
     const files = attach.items;
     setInput("");
     attach.clear();
+    kit?.deskSound("bell");
     void sendMessage(q, messages, files);
   };
 
@@ -363,7 +366,7 @@ export default function ChatView({ documentId, restoreSessionId }: { documentId?
   const waitingForFirstToken = loading && last?.role === "assistant" && last.content === "";
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div ref={screen} className="flex h-full overflow-hidden">
       {/* History panel */}
       {showHistory && (
         <HistoryPanel
@@ -555,8 +558,8 @@ export default function ChatView({ documentId, restoreSessionId }: { documentId?
               className="resize-none"
               style={{ maxHeight: MAX_INPUT_PX }}
             />
-            <Button type="submit" variant="primary" icon disabled={(!input.trim() && !attach.items.length) || loading} loading={loading} aria-label="Send">
-              {!loading && <ArrowUp size={18} strokeWidth={2.5} />}
+            <Button type="submit" variant={kit ? "ghost" : "primary"} icon className={kit ? "room-ring" : undefined} disabled={(!input.trim() && !attach.items.length) || loading} loading={loading} aria-label="Send">
+              {!loading && (kit ? <kit.BellFace /> : <ArrowUp size={18} strokeWidth={2.5} />)}
             </Button>
           </form>
           <p className="mx-auto mt-2 w-full max-w-[72ch] text-center text-xs text-fg-muted"><kbd className="kbd">Enter</kbd> to send, <kbd className="kbd">Shift</kbd>+<kbd className="kbd">Enter</kbd> new line</p>
@@ -564,6 +567,7 @@ export default function ChatView({ documentId, restoreSessionId }: { documentId?
       </div>
 
       {openCitation && <PdfViewer citation={openCitation} onClose={closeCitation} />}
+      {kit && <kit.Pens root={screen} within=".chat-ai__body, .pdf-panel__quote" documentId={documentId} onExplain={loading ? undefined : (q) => void sendMessage(q)} />}
       <DropOverlay show={dragging} title="Drop to attach to your question" hint="Pictures, PDF, Word, PowerPoint, Excel or text. Up to 5 files." />
     </div>
   );

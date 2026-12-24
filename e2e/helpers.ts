@@ -77,3 +77,25 @@ export async function pickTool(page: Page, name: string) {
   }
   await page.getByRole("navigation", { name: "Study tools" }).getByRole("link", { name: new RegExp(`^${name}`) }).click();
 }
+
+/** The controls on the page that a finger could miss: smaller than 44x44px. */
+export async function tooSmall(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const selector = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=link], [role=checkbox], [role=switch], [tabindex]:not([tabindex="-1"])';
+    const out: string[] = [];
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
+      const style = getComputedStyle(el);
+      const box = el.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0 || style.visibility === "hidden" || style.display === "none") continue;
+      if (el.closest("[aria-hidden='true']") || el.classList.contains("skip-link")) continue;
+      if (style.display === "inline" && el.tagName === "A") continue;                // a link inside a sentence
+      if (el.tagName === "DIV" && el.scrollHeight > el.clientHeight) continue;         // a focusable scroll region, not a control
+      // A checkbox / switch / radio is hit through its label: the label counts.
+      const hit = el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio") && el.labels?.[0] ? el.labels[0].getBoundingClientRect() : box;
+      if (hit.width < 44 - 0.5 || hit.height < 44 - 0.5) {
+        out.push(`<${el.tagName.toLowerCase()} class="${String(el.className).slice(0, 60)}"> ${Math.round(hit.width)}x${Math.round(hit.height)} "${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 30)}"`);
+      }
+    }
+    return out;
+  });
+}

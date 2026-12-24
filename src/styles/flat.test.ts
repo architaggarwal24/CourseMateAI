@@ -26,8 +26,11 @@ const ALLOWED = [
 const PAINTED = (file: string) => file.replace(/\\/g, "/").endsWith("components/bestiary/book.css");
 
 // Lamplight is a lit room, not Ink: its stylesheet paints light, wood and one pane of glass on purpose (DESIGN.md). Its
-// own rules are in components/looks/room/room.test.ts. Nothing outside that folder may do any of it.
-const ROOM = (file: string) => file.replace(/\\/g, "/").startsWith("components/looks/room/");
+// own rules are in components/looks/room/room.test.ts. Nothing outside that folder and the public site may do any of it.
+// The public site is the same night desk (components/landing/night.css): the landing page and login paint its wall, wood
+// and lamplight too.
+const NIGHT = ["components/landing/night.css", "components/landing/landing.css", "app/login/login.css"];
+const ROOM = (file: string) => file.replace(/\\/g, "/").startsWith("components/looks/room/") || NIGHT.includes(file.replace(/\\/g, "/"));
 
 // The one light layer (redesign Stage 1, "Ink, lit"): only through var(--light-*), and only in these files. Add a file
 // here when a screen earns it; the light itself is defined once in tokens.css.
@@ -50,12 +53,9 @@ describe("flat Ink surfaces", () => {
     expect(t).not.toMatch(/(?:linear|radial|conic)-gradient\(/);
     expect(t.replace(/var\(--gradient-arena-stars\)/g, "")).not.toMatch(/var\(--gradient-/);
   });
-  // The one exception is the landing hero's small dock (the product-page brief asks for frosted glass); it turns solid
-  // in Lite mode and where the browser cannot blur. src/test/signs.test.ts pins that it is the only one.
-  const DOCK = (file: string, text: string) => slash(file) !== "components/landing/landing.css" ? text
-    : text.replace(/[^{}]*\.lp-dock[^{}]*\{[^{}]*\}/g, "").replace(/@supports not \(\(backdrop-filter[^{]*/g, "");
-  it.each(ALL.filter((f) => !ROOM(f.file)).map((f) => [f.file, f.text]))("%s blurs nothing behind it", (file, text) => {
-    expect(DOCK(file as string, text as string)).not.toMatch(/backdrop-filter|\bbackdrop-blur/);
+  // (The landing hero's small dock is glass too; src/test/signs.test.ts pins that it is the only thing there that is.)
+  it.each(ALL.filter((f) => !ROOM(f.file)).map((f) => [f.file, f.text]))("%s blurs nothing behind it", (_file, text) => {
+    expect(text as string).not.toMatch(/backdrop-filter|\bbackdrop-blur/);
   });
   // A blurred shadow in a colour is a glow. Rings (no blur) and plain dark shadows are fine; the pixel arena scene
   // (pixel.css, the moon) keeps its own.

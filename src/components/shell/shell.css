@@ -260,15 +260,19 @@ color: var(--color-text); font-family: var(--font-sans);
 @media (max-width: 767px) { .app-skeleton { padding: var(--space-5) var(--space-4); } }
 @media (prefers-reduced-motion: reduce) { .app-skeleton { animation: none; opacity: 1; } }
 
-/* ── Lamplight (DESIGN.md) ─────────────────────────────────────────────────────────────────────────────────────── *
- * The room's own styles load with the room (components/looks/room). Until then these few rules paint its wall and desk
- * and keep the Current frame out of sight, so a reload never flashes the other look. data-look is on <html> before the
- * first paint; data-room marks the screens that have a room (lib/look.ts hasRoom). */
-html[data-look="lamplight"] .app-shell[data-room] {
-  --look-wall: #26346b; --look-desk: #7b4a2a; --look-wall-h: 16.75rem;
-  padding: 0; background: var(--look-wall);
-}
-html[data-look="lamplight"] .app-shell[data-room]::before { content: ""; position: absolute; inset: var(--look-wall-h) 0 0; background: var(--look-desk); }
-html[data-look="lamplight"] .app-shell[data-room] > :is(.side, .bottom) { display: none; }
-html[data-look="lamplight"] .app-shell[data-room] .app-skeleton > span:not(.sr-only) { visibility: hidden; }
-@media (max-width: 600px) { html[data-look="lamplight"] .app-shell[data-room] { --look-wall-h: 22.25rem; } }
+/* ── The room looks (DESIGN.md) ────────────────────────────────────────────────────────────────────────────────── *
+ * A room's own styles load with the room (components/looks/room). Until then these few rules paint its wall and desk
+ * and keep the usual frame out of sight, so a reload never flashes another look. data-look and data-frame are on <html>
+ * before the first paint (a Custom room's two colours too); data-room marks the screens that a look dresses (lib/look.ts
+ * hasRoom), and data-dressed says that the clothes are on. */
+html[data-look] .app-shell[data-room] { --lamplight-wall: #26346b; --lamplight-desk: #7b4a2a; background: var(--look-wall, var(--lamplight-wall)); }
+html[data-look] .app-shell[data-room="today"] { --look-wall-h: 16.75rem; }
+html[data-look] .app-shell[data-room="work"] { --look-wall-h: calc(4.9rem + var(--safe-top)); }
+html[data-look]:not([data-dressed]) .app-shell[data-room] > .app-main { animation: look-late 1ms linear 5s both; }   /* shown anyway if the clothes never come */
+@keyframes look-late { from { visibility: hidden; } to { visibility: visible; } }
+html[data-frame="room"] .app-shell[data-room] { padding: 0; }
+html[data-frame="room"] .app-shell[data-room]::before { content: ""; position: absolute; inset: var(--look-wall-h) 0 0; background: var(--look-desk, var(--lamplight-desk)); }
+html[data-frame="room"] .app-shell[data-room] > :is(.side, .bottom) { display: none; }
+html[data-frame="room"] .app-shell[data-room="today"] .app-skeleton > span:not(.sr-only) { visibility: hidden; }
+@media (max-width: 600px) { html[data-look] .app-shell[data-room="today"] { --look-wall-h: 22.25rem; } html[data-look] .app-shell[data-room="work"] { --look-wall-h: calc(4.1rem + var(--safe-top)); } }
+@media (max-height: 760px) { html[data-look] .app-shell[data-room="work"] { --look-wall-h: calc(4rem + var(--safe-top)); } }

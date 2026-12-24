@@ -11,17 +11,9 @@ import { deskSound } from "@/lib/sound/desk";
 import { nextDueText, RATINGS, spellInterval, type Rating } from "@/lib/study/review";
 import { Stamp } from "./art";
 import { Paper } from "./Room";
+import { INK, move, stampCard, unstamp } from "./stamping";
 
-/** Each grade's ink, by rating. */
-const INK: Record<Rating, string> = { 1: "var(--lamp-red-ink)", 2: "var(--lamp-ochre)", 3: "var(--lamp-green)", 4: "var(--lamp-blue)" };
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
-
-/** The browser's own animation, or nothing under reduced motion. Resolves when it ends. */
-function move(el: Element | null | undefined, frames: Keyframe[], opts: KeyframeAnimationOptions): Promise<unknown> {
-  if (!el || typeof el.animate !== "function" || reducedMotion()) return Promise.resolve();
-  return el.animate(frames, { easing: "cubic-bezier(.4,0,.3,1)", ...opts }).finished.catch(() => {});
-}
-const pause = (ms: number) => new Promise((r) => setTimeout(r, reducedMotion() ? 0 : ms));
 
 function Card({ title, under = 0, busy, children }: { title: string; under?: number; busy?: boolean; children: ReactNode }) {
   return (
@@ -134,37 +126,15 @@ function Dealt() {
     box.current?.querySelector(".room-stamps")?.scrollIntoView?.({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
   }, [revealed]);
 
-  /** The stamp flies to the card's corner and lands, you read the mark, the card slides away. */
-  const stamp = async (r: Rating) => {
-    const el = card(), handle = box.current?.querySelector(`[data-rating="${r}"] svg`);
-    let dx = 0, dy = 0;
-    if (el && handle) {
-      const a = handle.getBoundingClientRect(), b = el.getBoundingClientRect();
-      dx = b.right - b.width * 0.2 - a.left - a.width / 2; dy = b.top + b.height * 0.24 - a.top;
-      await move(handle, [
-        { transform: "none", easing: "cubic-bezier(.3,0,.6,1)" },
-        { transform: `translate(${dx * 0.62}px,${dy - 40}px) scale(1.25)`, offset: 0.7, easing: "cubic-bezier(.6,0,1,.6)" },
-        { transform: `translate(${dx}px,${dy}px) scale(1.12)` },
-      ], { duration: 250, fill: "forwards" });
-    }
-    deskSound("stamp");
-    setStamped(r);
-    void move(el, [{ transform: "none" }, { transform: "translateY(5px) scale(.992)" }, { transform: "none" }], { duration: 110 });
-    void move(handle, [{ transform: `translate(${dx}px,${dy}px) scale(1.12)` }, { transform: `translate(${dx * 0.9}px,${dy - 46}px) scale(1.15)`, opacity: 0 }], { duration: 110, fill: "forwards" });
-    await pause(310);
-    deskSound("paper");
-    const way = { 1: -1, 2: -0.6, 3: 0.6, 4: 1 }[r];
-    await move(el, [{ transform: "none", opacity: 1 }, { transform: `translate(${way * 520}px,${r < 3 ? 150 : -170}px) rotate(${way * 16}deg)`, opacity: 0 }], { duration: 240, easing: "cubic-bezier(.7,0,.84,0)", fill: "forwards" });
-  };
   const choose = async (r: Rating) => {
     if (!revealed || busy || stamped) return;
     moveFocus.current = !!box.current?.contains(document.activeElement);
     const last = (stats?.due ?? 0) <= 1;
-    const saved = await grade(r, stamp(r));
+    const saved = await grade(r, stampCard(card(), box.current?.querySelector(`[data-rating="${r}"] svg`), r, () => setStamped(r)));
     setStamped(null);
     if (saved) { setTally((t) => ({ ...t, [r]: t[r] + 1 })); if (last) deskSound("done"); return; }
     // not saved: the card comes back as it was (the reason is in the toast)
-    box.current?.querySelectorAll(".room-card, .room-stamps svg").forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+    unstamp(box.current);
     void move(card(), [{ transform: "translateX(40px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
   };
 

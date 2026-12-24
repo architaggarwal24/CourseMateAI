@@ -6,6 +6,7 @@ import { getDb, type Db } from "./db";
 import { user as userTable } from "./db/schema";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getEnv } from "./env";
+import { TERMS_VERSION } from "@/lib/legal";
 import { HttpError } from "./http";
 
 let testMailer: Mailer | null = null;
@@ -92,9 +93,27 @@ export async function currentUser(req: Request, ctx: RequestContext): Promise<Cu
   return { id: row.id, row, owner, admin: owner || row.role === "admin" };
 }
 
+/**
+ * What an account can still do before it has accepted the current Terms and Privacy Policy (lib/legal.ts): see who it
+ * is, accept them, sign out, take its data out, stop paying and leave. Everything else that needs an account is refused
+ * here, for every route that asks for one, so the box in the app (TermsGate) can't be walked around by calling the API.
+ */
+export const WITHOUT_TERMS: ReadonlySet<string> = new Set(["auth/me", "auth/logout", "auth/delete-account", "account/terms", "account/export", "billing", "billing/cancel"]);
+const apiPath = (req: Request) => new URL(req.url).pathname.replace(/^\/api\/v1\//, "").replace(/\/+$/, "");
+
+async function assertTerms(req: Request, ctx: RequestContext, u: CurrentUser): Promise<void> {
+  if (u.row.termsVersion === TERMS_VERSION || WITHOUT_TERMS.has(apiPath(req))) return;
+  // the session may be a few minutes old: ask the table before saying no to somebody who has just accepted
+  const now = await ctx.db.select({ v: userTable.termsVersion }).from(userTable).where(eq(userTable.id, u.id)).get();
+  if (now?.v === TERMS_VERSION) return;
+  throw new HttpError(403, "terms_required", "Please accept the Terms of Service and Privacy Policy to continue. Reload the page to see them.", null, { terms_current: TERMS_VERSION });
+}
+
+/** The signed-in account, or an answer that says why not: 401 signed out, 403 the current Terms not accepted yet. */
 export async function requireUser(req: Request, ctx: RequestContext): Promise<CurrentUser> {
   const u = await currentUser(req, ctx);
   if (!u) throw new HttpError(401, "unauthenticated", "Please log in to continue.", "relogin");
+  await assertTerms(req, ctx, u);
   return u;
 }
 

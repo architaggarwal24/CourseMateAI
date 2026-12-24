@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { SPRING } from "@/components/fx/motion";
 import { CalendarClock, CheckCircle2, FileText, Layers, Repeat, Trash2 } from "@/components/ui/icons";
+import { useRoomKit } from "@/components/looks/kit";
 import StudyToolbar from "@/components/study/StudyToolbar";
 import UpgradeCard from "@/components/study/UpgradeCard";
 import { Badge, Button, ButtonLink, Card, EmptyState, Meter, Skeleton } from "@/components/ui";
@@ -11,7 +12,7 @@ import { useReview } from "@/hooks/useReview";
 import { useReviewSession } from "@/hooks/useReviewSession";
 import { shortcutBlocked } from "@/lib/keys";
 import { ROUTES } from "@/lib/routes";
-import { RATINGS, SOURCE_LABEL, formatInterval, nextDueText } from "@/lib/study/review";
+import { RATINGS, SOURCE_LABEL, formatInterval, nextDueText, type Rating } from "@/lib/study/review";
 import "./review.css";
 
 const STATE_LABEL: Record<string, string> = { new: "New", learning: "Learning", review: "Review", relearning: "Relearning" };
@@ -26,10 +27,20 @@ export default function ReviewView({ documentId }: { documentId?: string }) {
   const stats = useReview((s) => s.stats);
   const [thisDocOnly, setThisDocOnly] = useState(false);
   const cardRef = useRef<HTMLElement>(null);
-  const { phase, items, item, revealed, busy, done, lockInfo, load, reveal, grade, remove } = useReviewSession({
+  const { phase, items, item, revealed, busy, done, lockInfo, load, reveal, grade: save, remove } = useReviewSession({
     scope: thisDocOnly ? documentId : undefined,
     onAdvance: () => requestAnimationFrame(() => cardRef.current?.focus({ preventScroll: true })),
   });
+  // In a room look the grade is a rubber stamp: it lands on the card and the card slides away while the grade is saved.
+  const kit = useRoomKit(), screen = useRef<HTMLDivElement>(null);
+  const [stamped, setStamped] = useState<Rating | null>(null);
+  const grade = async (r: Rating) => {
+    if (!kit || !revealed || busy || stamped) { if (!kit) await save(r); return; }
+    const saved = await save(r, kit.stampCard(cardRef.current, screen.current?.querySelector(`[data-rating="${r}"] svg`), r, () => setStamped(r)));
+    setStamped(null);
+    if (!saved) kit.unstamp(screen.current);
+  };
+  useLayoutEffect(() => { kit?.unstamp(screen.current); }, [item, kit]);       // the next card may be the same element
   // Keyboard first: the card takes the focus when the review starts (so Space is the card's, not the tab link's).
   useEffect(() => { if (phase === "reviewing") cardRef.current?.focus({ preventScroll: true }); }, [phase]);
 
@@ -129,7 +140,7 @@ export default function ReviewView({ documentId }: { documentId?: string }) {
 
   const sourceLabel = SOURCE_LABEL[item.source] ?? item.source;
   return (
-    <div className="ws-pane flex flex-col h-full overflow-hidden">
+    <div ref={screen} className="ws-pane flex flex-col h-full overflow-hidden">
       {toolbar}
       <Meter label="Review progress" value={done} max={done + (stats?.due ?? items.length)}
              valueText={`${done} reviewed, ${stats?.due ?? items.length} to go`} className="mx-6 shrink-0" />
@@ -167,9 +178,10 @@ export default function ReviewView({ documentId }: { documentId?: string }) {
             ) : (
               <p className="review-card__hint"><kbd className="kbd">Space</kbd> or tap to show the answer</p>
             )}
+            {kit && stamped && <kit.Mark rating={stamped} />}
           </motion.section>
 
-          {revealed ? (
+          {revealed && kit ? <kit.Stamps item={item} busy={busy} used={stamped} onStamp={(r) => void grade(r)} /> : revealed ? (
             <div className="review-grades" role="group" aria-label="How well did you know it?">
               {RATINGS.map((r) => (
                 <Button key={r.rating} variant={r.rating === 3 ? "primary" : r.rating === 1 ? "danger" : "secondary"}
@@ -182,7 +194,7 @@ export default function ReviewView({ documentId }: { documentId?: string }) {
               ))}
             </div>
           ) : (
-            <Button variant="primary" className="mt-6" onClick={reveal} aria-keyshortcuts="Space">Show answer</Button>
+            <Button variant="primary" className="mt-6" onClick={() => { kit?.deskSound("paper"); reveal(); }} aria-keyshortcuts="Space">Show answer</Button>
           )}
 
           <div className="mt-5 flex items-center gap-3 text-xs text-fg-muted">

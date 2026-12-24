@@ -16,10 +16,10 @@ export default function ToolsHub() {
     { "@type": "ListItem", position: 2, name: "Free tools", item: absoluteUrl(TOOLS_HUB.path) },
   ] };
   return (
-    <div className="landing">
+    <div className="landing night">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(crumbs) }} />
       <SiteHeader links={SITE_LINKS} />
-      <main id="main-content" tabIndex={-1} className="outline-none">
+      <main id="main-content" tabIndex={-1} className="outline-none sheet">
         <section className="landing-section feature-hero" aria-labelledby="tools-h1">
           <h1 id="tools-h1" className="landing-hero__title tool-h1">{TOOLS_HUB.h1}</h1>
           <p className="landing-hero__lede">Each one does a single study job right here, free and without an account. Paste your notes, or plan your revision.</p>

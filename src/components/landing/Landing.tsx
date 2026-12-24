@@ -1,11 +1,12 @@
-// The landing page (logged-out visitors at "/"), built as a product page: the name edge to edge with the product over
-// it, specs pinned to the corners and one dock for the controls; then a one-sentence thesis, a sticky dissection of
-// the product, one full-bleed close-up, two close-ups that each carry one number from the code, a hairline spec
-// table with footnoted measurements, the one review (only when a real one is set) and a plain way in above the
-// wordmark. One background, one type family, two text colours (ink and muted), no section dividers.
+// The landing page (logged-out visitors at "/"): Lamplight's night desk (DESIGN.md, section 10) with the product standing
+// on it. The name is on the wall edge to edge, a lamp hangs over the phone, specs sit in the corners and one dock holds
+// the controls; then a one-sentence thesis on a taped sheet, a sticky dissection of the product, one full-bleed close-up,
+// two prints that each carry one number from the code, a printed spec sheet with footnoted measurements, the one review
+// (only when a real one is set) and the price on a sticky note above the wordmark.
 import { MEASURED } from "@/lib/landing/measured";
 import { REVIEW } from "@/lib/landing/review";
 import { HEROES } from "@/lib/pixel/heroes";
+import { Dial, Plant, Radio } from "@/components/looks/room/art";
 import { SiteFooter, SiteHeader } from "./SiteChrome";
 import HeroStage from "./HeroStage";
 import Dissection from "./Dissection";
@@ -52,7 +53,7 @@ export default function Landing({ plans, game }: { plans: LandingPlan[]; game: G
   ];
 
   return (
-    <div className="lp">
+    <div className="lp night">
       <SiteHeader links={[
         { href: "#how", label: "How it works" }, { href: "#game", label: "The game" }, { href: "/features", label: "Features" },
         { href: "/tools", label: "Free tools" }, { href: "#plans", label: "Plans" },
@@ -60,6 +61,10 @@ export default function Landing({ plans, game }: { plans: LandingPlan[]; game: G
 
       <main id="main-content" tabIndex={-1} className="outline-none">
         <section className="lp-hero" aria-labelledby="landing-title">
+          <div className="lp-hero__room" aria-hidden="true"><i /><span className="lp-hero__pool" /></div>
+          <div className="lp-hero__thing lp-hero__thing--plant" aria-hidden="true"><Plant bloom /></div>
+          <div className="lp-hero__thing lp-hero__thing--dial" aria-hidden="true"><Dial minutes={25} /></div>
+          <div className="lp-hero__thing lp-hero__thing--radio" aria-hidden="true"><Radio station={0} /></div>
           <h1 id="landing-title" className="lp-hero__name">CourseMateAI</h1>
           <div className="lp-hero__corners">
             <p className="lp-corner lp-corner--tl">Your PDFs, turned into a tutor that shows the page it read.</p>
@@ -71,7 +76,7 @@ export default function Landing({ plans, game }: { plans: LandingPlan[]; game: G
         </section>
 
         <section className="lp-thesis" aria-label="What it does">
-          <p className="lp-thesis__text">
+          <p className="lp-thesis__text sheet sheet--taped">
             Upload a chapter, and CourseMateAI turns it into <span className="lp-mark">answers that cite their page</span>, questions from your own notes,
             and a creature made of what you got wrong.
           </p>
@@ -84,19 +89,19 @@ export default function Landing({ plans, game }: { plans: LandingPlan[]; game: G
 
         <figure className="lp-macro">
           {/* eslint-disable-next-line @next/next/no-img-element -- a fixed picture from /public */}
-          <img src="/landing/macro-answer.webp" width={2301} height={330} loading="lazy" decoding="async" className="lp-macro__img"
+          <img src="/landing/macro-answer.webp" width={2301} height={308} loading="lazy" decoding="async" className="lp-macro__img"
             alt="A tutor answer, enlarged: mitochondria turn glucose into ATP, with the page it came from marked 1, and muscle cells carry the most mitochondria, marked 2." />
           <figcaption className="lp-macro__caption">A tutor answer about Cell Biology.pdf, citing pages 12 and 14, at three times screen size.</figcaption>
         </figure>
 
         <section className="lp-section lp-split lp-split--7-5" aria-labelledby="review-title">
           {/* eslint-disable-next-line @next/next/no-img-element -- a fixed picture from /public */}
-          <img src="/landing/review-card.webp" width={1580} height={790} loading="lazy" decoding="async" className="lp-split__img"
-            alt="A review card: which organelle makes most of the cell's ATP, answered Mitochondria, with four grades below it: Again in 1 minute, Hard in 6 minutes, Good in 10 minutes, Easy in 8 days." />
+          <div className="lp-split__print sheet"><img src="/landing/review-card.webp" width={1580} height={790} loading="lazy" decoding="async" className="lp-split__img"
+            alt="A review card: which organelle makes most of the cell's ATP, answered Mitochondria, with four rubber stamps below it: Again in 1 minute, Hard in 6 minutes, Good in 10 minutes, Easy in 8 days." /></div>
           <div className="lp-split__text">
             <p className="lp-metric">4</p>
-            <h2 id="review-title" className="lp-split__title">grades on every review card</h2>
-            <p className="lp-split__body">Each grade sets when the card comes back. Again brings it back in a minute; Easy, days later.</p>
+            <h2 id="review-title" className="lp-split__title">stamps for every review card</h2>
+            <p className="lp-split__body">Each stamp sets when the card comes back. Again brings it back in a minute; Easy, days later.</p>
           </div>
         </section>
 
@@ -107,11 +112,12 @@ export default function Landing({ plans, game }: { plans: LandingPlan[]; game: G
             <p className="lp-split__body">The Bestiary opens tier by tier, {count(game.tiers)} in all, as you beat what is already on its pages.</p>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element -- a fixed picture from /public */}
-          <img src="/landing/bestiary.webp" width={1492} height={960} loading="lazy" decoding="async" className="lp-split__img"
-            alt="The Bestiary, an old book open at its contents: tier one, beasts of the wilds, with the Minotaur, Cyclops, Oni and Kitsune; the other tiers still sealed." />
+          <div className="lp-split__print sheet"><img src="/landing/bestiary.webp" width={1492} height={960} loading="lazy" decoding="async" className="lp-split__img"
+            alt="The Bestiary, an old book open at its contents: tier one, beasts of the wilds, with the Minotaur, Cyclops, Oni and Kitsune; the other tiers still sealed." /></div>
         </section>
 
         <section id="plans" className="lp-section lp-specs" aria-labelledby="specs-title">
+          <div className="lp-specs__sheet sheet">
           <h2 id="specs-title" className="lp-specs__title">Specifications</h2>
           <table className="lp-specs__table">
             <tbody>
@@ -124,14 +130,17 @@ export default function Landing({ plans, game }: { plans: LandingPlan[]; game: G
             <li>{MEASURED.usable.how}</li>
             <li>{MEASURED.lcp.how}</li>
           </ol>
+          </div>
         </section>
 
         {REVIEW && (
           <section className="lp-section lp-review" aria-label="What a student said">
+            <div className="lp-review__sheet sheet sheet--note sheet--taped">
             <blockquote className="lp-review__quote">
               <p><span className="lp-review__mark" aria-hidden="true">“</span>{REVIEW.quote}</p>
             </blockquote>
             <p className="lp-review__by">{REVIEW.name}{REVIEW.detail ? `, ${REVIEW.detail}` : ""}</p>
+            </div>
           </section>
         )}
 

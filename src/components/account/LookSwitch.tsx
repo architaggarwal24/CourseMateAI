@@ -1,8 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useRef, type KeyboardEvent } from "react";
+import { Button, toast } from "@/components/ui";
 import { useLook } from "@/hooks/useLook";
 import { setLook, type Look } from "@/lib/look";
+import { ROUTES } from "@/lib/routes";
 import { withViewTransition } from "@/components/fx/view-transition";
 import "./look-switch.css";
 
@@ -22,10 +25,18 @@ const PREVIEW: Record<Look, React.ReactNode> = {
       <path className="lk-paper" d="M14 30l46-2 2 34-46 2z" /><path className="lk-ink" d="M22 40h24M22 47h18" /><path className="lk-note" d="M76 42h22v26H76z" />
     </svg>
   ),
+  custom: (
+    <svg viewBox="0 0 120 76" aria-hidden="true">
+      <path className="lk-wall2" d="M0 0h120v34H0z" /><path className="lk-desk2" d="M0 34h120v42H0z" />
+      <path className="lk-window2" d="M16 6h28v20H16z" /><path className="lk-cord" d="M66 0v8" /><circle className="lk-globe" cx="66" cy="16" r="9" />
+      <path className="lk-paper2" d="M20 32h46v34H20z" /><path className="lk-ink" d="M28 42h24M28 49h18" /><path className="lk-key2" d="M78 52h26v11H78z" />
+    </svg>
+  ),
 };
 const OPTIONS: { value: Look; label: string; text: string }[] = [
   { value: "current", label: "Current", text: "The app as it is" },
   { value: "lamplight", label: "Lamplight", text: "A desk at night" },
+  { value: "custom", label: "Custom", text: "Build your own" },
 ];
 
 /**
@@ -34,7 +45,14 @@ const OPTIONS: { value: Look; label: string; text: string }[] = [
  */
 export default function LookSwitch() {
   const look = useLook();
+  const router = useRouter();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  // The studio's code comes with the press (it belongs to the rooms, which Current never downloads), and it opens on
+  // Today, where the whole room is on show.
+  const openStudio = () => {
+    void import("@/components/looks/room/studio").then((m) => { m.useStudio.getState().show(); router.push(ROUTES.today); })
+      .catch(() => toast.error("The studio didn't load. Check your connection, then try again."));
+  };
   const choose = (value: Look) => { if (value !== look) withViewTransition(() => setLook(value)); };
   const onKey = (e: KeyboardEvent, i: number) => {
     const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
@@ -45,6 +63,7 @@ export default function LookSwitch() {
     refs.current[next]?.focus();
   };
   return (
+    <div className="look-switch__box">
     <div role="radiogroup" aria-label="Look" className="look-switch">
       {OPTIONS.map(({ value, label, text }, i) => (
         <button key={value} ref={(el) => { refs.current[i] = el; }} type="button" role="radio" aria-checked={look === value}
@@ -54,6 +73,8 @@ export default function LookSwitch() {
           <span className="look-switch__text">{text}</span>
         </button>
       ))}
+    </div>
+    <Button size="sm" onClick={openStudio}>{look === "custom" ? "Change your room" : "Build a room"}</Button>
     </div>
   );
 }

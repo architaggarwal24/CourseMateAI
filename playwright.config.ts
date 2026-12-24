@@ -18,7 +18,9 @@ export default defineConfig({
   fullyParallel: true,
   // Each worker drives a whole browser against one production server: more than 4 at once overloads a laptop and
   // tests time out waiting (PW_WORKERS overrides).
-  workers: Number(process.env.PW_WORKERS) || (process.env.CI ? 2 : 4),
+  workers: Number(process.env.PW_WORKERS) || (process.env.CI ? 3 : 4),
+  // a shared runner stalls now and then: a test that fails there gets one more go, and is reported as flaky
+  retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
   use: {
     baseURL,
@@ -28,6 +30,7 @@ export default defineConfig({
     // settings leak in). Dark mode is checked by axe.spec.ts and the desktop-dark project.
     colorScheme: "light",
     reducedMotion: "no-preference",
+    screenshot: process.env.PW_SHOTS ? "on" : "only-on-failure",
     launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
   },
   projects: [

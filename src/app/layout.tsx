@@ -1,3 +1,4 @@
+import { literata } from "@/fonts/looks";
 import type { Metadata, Viewport } from "next";
 import { PageEffects } from "@/components/shell/PageEffects";
 import { ErrorBoundary } from "@/components/shell/ErrorBoundary";
@@ -38,7 +39,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-mode="dark" className={`${onest.variable} ${wordmark.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    <html lang="en" data-mode="dark" className={`${onest.variable} ${wordmark.variable} ${geistMono.variable} ${literata.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + SIDEBAR_SCRIPT + LITE_SCRIPT }} />
       </head>

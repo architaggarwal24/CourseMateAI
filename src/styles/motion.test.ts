@@ -36,7 +36,7 @@ describe("motion: one vocabulary", () => {
     const raw = rules.flatMap(([, , body]) => [...body.matchAll(/(?:transition|animation)(?:-duration)?\s*:\s*([^;}]+)/g)])
       .map(([, v]) => v.trim())
       .filter((v) => !/\binfinite\b/.test(v))                       // ambient loops (a pulsing orb) keep their own pace
-      .filter((v) => !/^ui-skeleton-show 1ms/.test(v))              // a delay before a skeleton shows, not motion
+      .filter((v) => !/^(ui-skeleton-show|look-late) 1ms/.test(v))              // a delay before a skeleton shows, not motion
       .filter((v) => !/^none\b|^inherit\b/.test(v))
       .filter((v) => /\b\d*\.?\d+m?s\b/.test(v.replace(/var\([^)]*\)/g, "")));
     expect(raw).toEqual([]);

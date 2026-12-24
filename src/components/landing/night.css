@@ -1,0 +1,73 @@
+/* The public site is Lamplight's night desk, for every visitor (DESIGN.md, section 10): a wall with the header on it, a
+ * walnut desk, and everything to read on paper. Same tokens as the room (components/looks/room/tokens.css). Used by the
+ * landing page, the feature, tool, chapter and policy pages, login and the offline page. Drawn with CSS only. */
+.night {
+  color-scheme: dark; min-height: 100dvh; overflow-x: clip; padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: var(--room-desk-grain), var(--room-desk); color: var(--lamp-white); font-family: var(--room-font); line-height: 1.6;
+  --shade: color-mix(in srgb, var(--lamp-night) 34%, transparent);
+  --color-surface: var(--room-wall); --color-text: var(--lamp-white); --color-text-secondary: color-mix(in srgb, var(--lamp-white) 90%, var(--room-wall)); --color-muted: var(--color-text-secondary);
+  --color-accent: var(--room-badge); --color-accent-text: var(--room-badge); --color-on-accent: var(--room-on-badge); --color-border: color-mix(in srgb, var(--lamp-white) 30%, transparent); --color-border-subtle: color-mix(in srgb, var(--lamp-white) 18%, transparent); --color-border-strong: color-mix(in srgb, var(--lamp-white) 50%, transparent);
+  --surface-tint: color-mix(in srgb, var(--lamp-white) 12%, transparent); --highlighter: var(--room-marker);
+  --font-sans: var(--room-font); --font-display: var(--room-font); --heading-tracking: -0.015em; --focus-ring-color: var(--room-focus); --focus-ring-width: 3px; --focus-ring-offset: 3px; --radius-md: 7px; --radius-lg: 7px; --radius-sm: 4px;
+}
+/* the dark around the lamp: laid over the wood, under everything */
+.night { box-shadow: inset 0 0 0 100vmax var(--shade); }
+.night :where(h1, h2, h3) { font-family: var(--room-font); }
+
+/* a paper on the desk */
+.night .sheet { position: relative; border-radius: var(--room-radius-paper); background: var(--room-lines), var(--room-paper); color: var(--room-ink); box-shadow: var(--room-shadow-contact), 0 26px 34px -14px var(--room-shadow-cast), 0 8px 18px var(--room-shadow-cast); }
+.night .sheet--ruled { --room-lines: repeating-linear-gradient(transparent 0 31px, color-mix(in srgb, var(--lamp-blue) 22%, transparent) 31px 32px); }
+.night .sheet--note { background: var(--room-note); }
+.night .sheet--taped::before { content: ""; position: absolute; left: 50%; top: -0.8rem; width: 5.6rem; height: 1.6rem; translate: -50%; rotate: -2deg; background: color-mix(in srgb, var(--room-note) 78%, transparent); }
+
+/* buttons are keys, fields are lines to write on: the room's own (skin.css), for a page without the room */
+.night .ui-btn { min-height: 2.75rem; padding-inline: 1.1rem; border: 0; border-radius: var(--room-radius-key); font-size: 1rem; corner-shape: round; }
+.night .ui-btn--sm { min-height: 2.5rem; font-size: 0.97rem; } .night .ui-btn--lg { min-height: 3.1rem; font-size: 1.08rem; }
+@media (pointer: coarse), (max-width: 767px) { .night .ui-btn--sm { min-height: 2.75rem; } }
+.night .ui-btn:is(.ui-btn--primary, .ui-btn--secondary) {
+  --face: var(--color-accent); --rise: 4px; --btn-lift: calc(var(--rise) * -1); background: var(--face); color: var(--color-on-accent);
+  box-shadow: 0 var(--rise) 0 color-mix(in oklab, var(--face) 68%, var(--lamp-black)), 0 calc(var(--rise) + 4px) 8px -2px color-mix(in srgb, var(--lamp-black) 42%, transparent), inset 0 1px color-mix(in srgb, var(--lamp-white) 33%, transparent);
+  transition: transform var(--motion-press) ease-out, box-shadow var(--motion-press) ease-out, background-color var(--motion-fast) ease-out;
+}
+.night .ui-btn--secondary { --face: var(--room-paper) !important; color: var(--room-ink) !important; }
+.night .ui-btn:is(.ui-btn--primary, .ui-btn--secondary):hover:not(:disabled) { --rise: 6px; background: color-mix(in oklab, var(--face) 88%, var(--lamp-white)); }
+.night .ui-btn:is(.ui-btn--primary, .ui-btn--secondary):is(:active, [aria-busy="true"]):not(:disabled) { --rise: 1px; --btn-scale: 1; }
+.night .ui-btn--ghost { color: inherit; } .night .ui-btn--ghost:hover:not(:disabled) { background: var(--surface-tint); color: inherit; }
+.night .ui-control { min-height: 2.9rem; border: 0; border-bottom: 2px solid var(--color-border-strong); border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--room-ink) 5%, var(--room-paper)); font-size: 1rem; corner-shape: round; }
+.night .ui-control:focus-visible { border-color: var(--room-ink); background: color-mix(in srgb, var(--lamp-white) 55%, var(--room-paper)); box-shadow: none; }
+/* on a date field's calendar button the field has the focus, but not :focus-visible */
+.night input[type="date"]:focus-within { outline: var(--focus-ring-width) solid var(--focus-ring-color); }
+.night .ui-control[aria-invalid="true"] { border-color: var(--room-danger); box-shadow: none; }
+.night :is(.ui-field__label, .ui-field__hint, .ui-field__error) { font-size: 0.94rem; }
+.night .ui-check__input { border: 1.6px solid var(--room-ink); border-radius: 3px; background: none; }
+.night .ui-check__input:checked { background: none; border-color: var(--room-ink); } .night .ui-check__input:checked::after { left: 0.28rem; top: -0.32rem; width: 0.42rem; height: 0.95rem; border-color: var(--room-danger); border-width: 0 3px 3px 0; }
+.night .ui-skeleton { background: var(--room-wash); }
+
+/* the header, on the wall; its lower edge is the skirting board */
+.landing-nav {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--space-4); max-width: none; margin: 0;
+  padding: calc(var(--safe-top) + 0.7rem) max(var(--space-4), calc((100% - 72rem) / 2)) 0.7rem; background: var(--room-wall);
+}
+.night:not(.lp) .landing-nav { box-shadow: inset 0 -0.45rem color-mix(in oklab, var(--room-wall) 72%, var(--lamp-black)), 0 8px 14px -6px var(--room-shadow-cast); padding-bottom: 1.15rem; }
+.landing-nav__brand { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: none; }
+.landing-nav .brand, .landing-nav .brand__ai { color: inherit; } .landing-nav .brand-mark__dot { fill: var(--room-badge); }
+.landing-nav__links { display: none; gap: 1.6rem; margin: 0 auto; font-size: 1rem; }
+.landing-nav__links a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; text-decoration: underline 1.5px transparent; text-underline-offset: 0.35em; transition: text-decoration-color var(--motion-fast) ease-out; }
+.landing-nav__links a:hover { text-decoration-color: var(--room-badge); }
+.landing-nav__cta { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+@media (min-width: 900px) { .landing-nav__links { display: flex; } .landing-nav__cta { margin-left: 0; } }
+@media (max-width: 420px) { .landing-nav { gap: 0.3rem; padding-inline: 0.85rem; } .landing-nav__cta { gap: 0; } .landing-nav .ui-btn { padding-inline: 0.7rem; font-size: 0.94rem; } .landing-nav .brand { gap: 0.4rem; font-size: 1.05rem; } }
+
+/* the footer: the wall again, the name edge to edge, then one line of small links. No link columns. */
+.landing-foot { margin-top: clamp(4rem, 9vw, 8rem); padding: clamp(2.5rem, 6vw, 5rem) 4vw 1.25rem; overflow: hidden; background: var(--room-wall); box-shadow: inset 0 0.6rem color-mix(in oklab, var(--room-wall) 72%, var(--lamp-black)), inset 0 0 0 100vmax var(--shade); }
+.landing-foot__mark { display: block; margin: 0; font-family: var(--font-brand); font-weight: 700; font-size: calc(92vw / 6.05); line-height: 0.86; letter-spacing: -0.045em; white-space: nowrap; text-align: center; color: color-mix(in srgb, var(--lamp-white) 92%, var(--room-wall)); user-select: none; }
+.landing-foot__line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-5); margin: var(--space-5) 0 0; padding: 0; list-style: none; font-size: 0.97rem; }
+.landing-foot__line a { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; min-width: 2.75rem; color: inherit; text-decoration: none; }
+.landing-foot__line a:hover { text-decoration: underline; text-underline-offset: 0.3em; }
+.landing-foot__line li:last-child { margin-left: auto; }
+
+/* the offline page of the installed app: the lamp is out */
+.night.offline { --shade: color-mix(in srgb, var(--lamp-night) 66%, transparent); display: grid; place-items: center; padding: 1.75rem; }
+.offline__card { display: grid; justify-items: start; gap: 0.9rem; max-width: 27rem; padding: 2rem 2rem 1.9rem; rotate: -0.8deg; }
+.offline__card h1 { margin: 0; font-size: 1.9rem; font-weight: 600; line-height: 1.15; } .offline__card p { margin: 0 0 0.5rem; }
+.offline__icon { color: var(--room-ink-soft); }

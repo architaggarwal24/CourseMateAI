@@ -1,7 +1,7 @@
 "use client";
 
 // The landing page's dissection: the product stays pinned on one side while three short chapters scroll past on the
-// other; the chapter being read outlines its part of the product with a 1px line and a leader across to its text
+// other; the chapter being read outlines its part of the product with a line and a leader across to its text
 // (--r: how far the part's right edge sits from the phone's, which sets the leader's length in landing.css). Only the
 // chapter number changes on
 // scroll (an IntersectionObserver); the outline simply appears, so reduced motion and Lite mode need nothing special.
@@ -13,9 +13,9 @@ export interface Chapter { title: string; text: string }
 
 /** Where each chapter's part sits on the phone picture, in percent of the phone (the 390 x 844 screen). */
 export const PARTS = [
-  { label: "the answer's sources", left: 17, top: 49.8, width: 47, height: 10.2 },
-  { label: "the Quiz me mode", left: 51.5, top: 74.4, width: 22.5, height: 4.6 },
-  { label: "the champion", left: 70, top: -21, width: 38, height: 21 },
+  { label: "the answer's sources", left: 3, top: 50.3, width: 70, height: 11.2 },
+  { label: "the Quiz me mode", left: 61.5, top: 75.9, width: 27.4, height: 5.2 },
+  { label: "the champion", left: 58, top: -21, width: 38, height: 21 },
 ] as const;
 
 export default function Dissection({ chapters }: { chapters: Chapter[] }) {
@@ -48,8 +48,10 @@ export default function Dissection({ chapters }: { chapters: Chapter[] }) {
       <ol className="lp-dissect__chapters">
         {chapters.map((c, i) => (
           <li key={c.title} className="lp-dissect__chapter" data-chapter={i} aria-current={i === active ? "step" : undefined}>
-            <h3 className="lp-dissect__title">{c.title}</h3>
-            <p className="lp-dissect__text">{c.text}</p>
+            <div className="lp-dissect__card sheet">
+              <h3 className="lp-dissect__title">{c.title}</h3>
+              <p className="lp-dissect__text">{c.text}</p>
+            </div>
           </li>
         ))}
       </ol>

@@ -358,3 +358,10 @@ html[data-sidebar="collapsed"] :is(.hscene__arena, .hscene__torch, .hscene__orb)
 }
 /* the Study world: thin, quiet bars in the theme's own colours */
 .app-main:not([data-theme="play"]) { scrollbar-color: var(--color-scroll-thumb) transparent; }
+
+/* ── The Hero world beside a room look (DESIGN.md, section 10) ────────────────────────────────────────────────────── *
+ * The pixels stay as they are. Only the frame lines up with the room: this is the night outside its window, the same sky
+ * blues, and the way home is lit like the lamp. */
+html[data-look] .app-shell[data-world="hero"] { --paint-night: #0c1236; --portal-color: #ffd98c; }
+html[data-look] .app-shell[data-world="hero"] :is(.hside, .bottom[data-world="hero"]) { --portal-color: #ffd98c; }
+html[data-look] .app-shell[data-world="hero"], html[data-look] .app-shell[data-world="hero"] [data-theme="play"] { --color-surface: #0c1236; --color-surface-sunken: #080c28; --color-elevated: #18205a; --color-elevated-hover: #222c74; --color-raised: #1d2666; --color-highlight: #ffd98c; --color-highlight-text: #ffd98c; --color-reward: #ffcf4d; }

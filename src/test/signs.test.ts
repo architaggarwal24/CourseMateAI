@@ -19,6 +19,7 @@ const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^
 const CODE = files(SRC, /\.(tsx?|json)$/).map((p) => ({ file: slash(p), text: strip(readFileSync(p, "utf8")) }));
 const CSS = files(SRC, /\.css$/).map((p) => ({ file: slash(p), text: strip(readFileSync(p, "utf8")) }));
 const LANDING = CSS.find((f) => f.file === "components/landing/landing.css")!.text;
+const NIGHT = CSS.find((f) => f.file === "components/landing/night.css")!.text;
 
 const hits = (list: { file: string; text: string }[], re: RegExp) =>
   list.flatMap((f) => [...f.text.matchAll(re)].map((m) => `${f.file}: ${m[0].trim().slice(0, 80)}`));
@@ -62,6 +63,9 @@ describe("the landing page's stylesheet", () => {
   it("has no uppercase eyebrows", () => {
     expect(LANDING).not.toMatch(/text-transform:\s*uppercase/);
   });
+  it("holds no raw colour: the desk's tokens colour the public site", () => {
+    expect((LANDING + NIGHT).match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) ?? []).toEqual([]);
+  });
   it("draws no coloured bar on a left edge", () => {
     expect(LANDING).not.toMatch(/border-left(?:-color)?:/);
   });
@@ -74,9 +78,9 @@ describe("the landing page's stylesheet", () => {
     expect(blurs).toEqual([".lp-dock"]);
     expect(LANDING).toMatch(/html\.lite \.lp-dock \{[^}]*backdrop-filter: none/);
   });
-  it("moves only the hero's product, and only with motion allowed and outside Lite mode", () => {
+  it("moves only the lamp's light, once, and only with motion allowed and outside Lite mode", () => {
     const animated = [...LANDING.matchAll(/([^{}]+)\{[^{}]*\banimation:/g)].map((m) => m[1].trim());
     expect(animated.length).toBeGreaterThan(0);
-    for (const sel of animated) expect(sel).toMatch(/^html:not\(\.lite\):not\(\.reduce-animations\) \.lp-product--float/);
+    for (const sel of animated) expect(sel).toMatch(/^html:not\(\.lite\):not\(\.reduce-animations\) \.lp-hero__pool$/);
   });
 });

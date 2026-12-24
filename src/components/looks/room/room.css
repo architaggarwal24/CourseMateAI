@@ -1,8 +1,7 @@
 /* Lamplight's room (DESIGN.md). Everything reads the tokens in tokens.css; the room measures itself (container queries),
  * so it is right at any window size. Stacking: wall and desk 0, pool of light 1, things on the wall 2 to 3, papers 4,
  * veil 20, greeting and lamp 21 to 22, dock 30. */
-.room { position: relative; flex: 1; min-height: 0; isolation: isolate; container: room / size; overflow: hidden; background: var(--room-wall); color: var(--room-ink); font: 400 var(--room-text) / 1.5 var(--room-font); --wall: 4.9rem; }
-.room[data-tall] { --wall: 16.75rem; }
+.room { position: relative; flex: 1; min-height: 0; isolation: isolate; container: room / size; overflow: hidden; background: var(--room-wall); color: var(--room-ink); font: 400 var(--room-text) / 1.5 var(--room-font); --wall: 16.75rem; }
 .room :is(h1, h2, p, ul) { margin: 0; padding: 0; }
 .room :is(h1, h2) { font-family: inherit; }
 .room ul { list-style: none; }
@@ -13,7 +12,7 @@
   position: relative; min-height: 100%; overflow: clip; padding-bottom: calc(7.5rem + var(--safe-bottom, 0px)); }
 .room__wall, .room__desk { position: absolute; left: 0; right: 0; }
 .room__wall { top: 0; height: var(--wall); background: var(--room-wall); }
-.room__wall::after { content: ""; position: absolute; inset: auto 0 0; height: 1rem; background: color-mix(in oklab, var(--room-wall) 72%, var(--lamp-black)); }
+.room__wall::after { content: ""; position: absolute; inset: auto 0 0; height: min(1rem, calc(var(--wall) * 0.12)); background: color-mix(in oklab, var(--room-wall) 72%, var(--lamp-black)); }
 .room__desk { top: var(--wall); bottom: 0; background: var(--room-desk-grain), var(--room-desk); box-shadow: inset 0 5px color-mix(in srgb, var(--lamp-white) 17%, transparent), inset 0 24px 26px -16px color-mix(in srgb, var(--lamp-black) 40%, transparent); }
 
 /* ── light: two textures moved by the compositor (light.ts) ── */
@@ -27,7 +26,7 @@
 .room-hello { position: relative; z-index: 21; min-height: calc(var(--wall) - 1rem); padding: 1.6rem calc(var(--gut) + var(--pad)) 0; color: var(--room-on-wall); pointer-events: none; }
 .room-hello .brand { color: inherit; } .room-hello .brand__ai, .room-hello .brand-mark__dot { color: inherit; fill: currentColor; }
 .room-hello h1 { max-width: calc(var(--inner) * 0.42); margin-top: 1.5rem; font-size: clamp(2rem, 4.1cqw, 3.1rem); font-weight: 600; line-height: 1.05; letter-spacing: -0.015em; overflow-wrap: anywhere; }
-.room[data-tall] .room-hello h1 { margin-top: 2.3rem; }
+.room .room-hello h1 { margin-top: 2.3rem; }
 .room-hello h1 > span { display: inline-block; }
 .room-hello p { max-width: min(52ch, var(--inner) * 0.4); margin-top: 0.55rem; text-wrap: balance; font-size: 1.06rem; line-height: 1.4; }
 .room-window { position: absolute; z-index: 2; left: calc(var(--gut) + var(--inner) * 0.57); top: 1.6rem; width: 14.6rem; }
@@ -63,8 +62,9 @@
 .room-lamp__chain:hover { transform: translateY(5px); } .room-lamp__chain:active { transform: translateY(18px); }
 
 /* ── things along the desk's back edge ── */
-.room-things { position: absolute; z-index: 3; left: calc(var(--gut) + var(--inner) * 0.52); right: calc(var(--gut) + var(--inner) * 0.025); top: calc(var(--wall) + 1.75rem); height: 0; }
-.room-thing { position: absolute; left: calc((var(--at) + 0.5) * 25%); bottom: 0; display: grid; justify-items: center; translate: -50% 0; }
+.room-things { position: absolute; z-index: 3; left: calc(var(--gut) + var(--inner) * 0.52); right: calc(var(--gut) + var(--inner) * 0.025); top: calc(var(--wall) + 1.75rem); height: 0; display: grid; grid-template-rows: 0; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); align-items: end; }
+.room-things > * { align-self: end; justify-self: center; }
+.room-thing { display: grid; justify-items: center; translate: calc(var(--mx, 0) * 1cqw) calc(var(--my, 0) * 0.5rem); }
 .room-thing > :is(button, a) { display: block; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: var(--room-radius-key); }
 .room-thing svg { overflow: visible; }
 .room-thing > :is(button, a) > * { transform-origin: 50% 100%; transition: transform var(--motion-base) var(--room-spring); }
@@ -81,12 +81,23 @@
 @keyframes room-eq { from { transform: scaleY(0.25); } }
 .room-dial { border-radius: 50%; cursor: grab; touch-action: none; transition: transform var(--motion-base) var(--room-spring); }
 .room-dial:hover { transform: scale(1.04); } .room-dial[data-turning], .room-dial:active { cursor: grabbing; transform: none; }
+.room-steam { animation: room-steam 2.6s ease-in-out infinite alternate; } @keyframes room-steam { from { transform: translateY(3px); opacity: 0.5; } to { transform: translateY(-3px); } }
+.room-sill { position: absolute; right: 6%; bottom: 0.65rem; width: 6.2rem; padding: 0; border: 0; background: none; cursor: pointer; } .room-sill svg { width: 100%; height: auto; }
+.room-shelf .room-sill { position: static; flex: 0 0 4.4rem; margin: 0 -1.2rem 0 auto; align-self: flex-end; } .room:has(.room-shelf) .room-window .room-sill { display: none; }
+.room-thing[data-arrange] { cursor: grab; touch-action: none; outline: 2px dashed color-mix(in srgb, var(--room-on-desk) 45%, transparent); outline-offset: 4px; border-radius: var(--room-radius-key); } .room-thing[data-arrange]:active { cursor: grabbing; }
+/* stickers and chalk: over everything on the desk, and out of the hand's way unless the studio is open */
+.room-decor { position: absolute; z-index: 19; left: 0; top: 0; width: 100cqw; height: 50rem; pointer-events: none; }
+.room-decor__chalk { position: absolute; inset: 0; width: 100%; height: 100%; } .room-decor__chalk path { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: 0.85; }
+.room-sticker { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); padding: 0; border: 0; background: none; translate: -50% -50%; rotate: var(--turn); scale: var(--size); } .room-sticker svg { overflow: visible; filter: drop-shadow(0 2px 2px color-mix(in srgb, var(--lamp-black) 35%, transparent)); }
+.room-decor--open .room-sticker { pointer-events: auto; cursor: grab; touch-action: none; border-radius: 12px; } .room-decor--open .room-sticker[aria-pressed="true"] { outline: 2px dashed var(--room-focus); outline-offset: 4px; }
+.room-decor[data-chalk] { pointer-events: auto; cursor: crosshair; touch-action: none; }
+.room-dock__radio svg { width: 2.6rem; height: auto; }
 .room-champion { width: 5.6rem; height: 7.7rem; } .room-champion > * { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
 
 /* ── paper ── */
 .room-paper { position: relative; z-index: 4; color: var(--room-ink); rotate: var(--tilt, 0deg); }
 .room-paper__shadow { position: absolute; inset: 12px; border-radius: 6px; background: var(--room-shadow-cast); box-shadow: 0 0 16px 10px var(--room-shadow-cast); }
-.room-paper__sheet { position: relative; height: 100%; border-radius: var(--room-radius-paper); background: var(--room-paper); box-shadow: var(--room-shadow-contact); }
+.room-paper__sheet { position: relative; height: 100%; border-radius: var(--room-radius-paper); background: var(--room-lines), var(--room-paper); box-shadow: var(--room-shadow-contact); }
 .room-meta { font-size: var(--room-text-small); font-weight: 400; line-height: 1.35; color: var(--room-ink-soft); letter-spacing: 0; }
 .room-p { max-width: 62ch; margin-top: 0.6rem; line-height: 1.6; }
 .room-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.1rem; }
@@ -94,19 +105,12 @@
 .room-link:hover { text-decoration-thickness: 2px; }
 .room-lines { display: grid; gap: 0.95rem; margin-top: 1.3rem; } .room-lines i { height: 0.8rem; border-radius: 2px; background: var(--room-wash); } .room-lines i:last-child { width: 58%; }
 
-/* key buttons: a face on a 5px side; hovering lifts it, pressing sends it down */
+/* buttons: how they look and press is skin.css's */
 .room-btn {
-  --face: var(--room-accent); --rise: 5px;
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem; min-height: 3rem; margin-top: 5px; padding: 0.4rem 1.25rem; border: 0; border-radius: var(--room-radius-key);
-  background: var(--face); color: var(--room-on-accent); font-size: 1rem; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer;
-  box-shadow: 0 var(--rise) 0 color-mix(in oklab, var(--face) 68%, var(--lamp-black)), 0 calc(var(--rise) + 5px) 10px -2px color-mix(in srgb, var(--lamp-black) 45%, transparent), inset 0 1px color-mix(in srgb, var(--lamp-white) 33%, transparent);
-  transform: translateY(calc(var(--rise) * -1));
-  transition: transform var(--motion-press) ease-out, box-shadow var(--motion-press) ease-out, background-color var(--motion-fast) ease-out;
+  color: var(--room-on-accent); font-size: 1rem; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer;
 }
-.room-btn:hover { --rise: 7px; background: color-mix(in oklab, var(--face) 88%, var(--lamp-white)); }
-.room-btn:active, .room-btn[aria-busy="true"] { --rise: 1px; }
 .room-btn:disabled { cursor: progress; opacity: 0.75; }
-.room-btn--paper { --face: var(--room-paper); color: var(--room-ink); }
 
 /* ── the review card ── */
 .room-today { position: relative; display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); align-items: start; gap: 0 clamp(1.6rem, 4.4cqw, 4.1rem); max-width: 81rem; margin-inline: auto; padding: 0 var(--pad); }
@@ -154,7 +158,7 @@
 
 /* ── further down the desk ── */
 .room-lower { position: relative; z-index: 4; display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); align-items: start; gap: 2rem clamp(1.6rem, 4.4cqw, 4.1rem); max-width: 81rem; margin: 3.6rem auto 0; padding: 0 var(--pad); }
-.room-courses { color: var(--lamp-white); } .room-courses h2 { margin-bottom: 0.8rem; font-size: 1.5rem; font-weight: 600; line-height: 1.2; }
+.room-courses { color: var(--room-on-desk); } .room-courses h2 { margin-bottom: 0.8rem; font-size: 1.5rem; font-weight: 600; line-height: 1.2; }
 .room-courses .room-row { margin-top: 1.3rem; } .room-courses__hint { max-width: 50ch; margin-top: 0.6rem !important; font-size: 0.94rem; line-height: 1.45; }
 .room-stack { display: grid; justify-items: start; }
 .room-stack li { width: 100%; }
@@ -191,19 +195,19 @@
 html.lite .app-shell[data-room] > .room-dock { background: var(--room-glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (prefers-reduced-transparency: reduce) { .app-shell[data-room] > .room-dock { background: var(--room-glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .app-shell[data-room] > .room-dock { background: var(--room-glass-solid); } }
-html.lite :is(.room-rain, .room-eq rect) { animation: none; }
+html.lite :is(.room-rain, .room-eq rect, .room-steam) { animation: none; }
 
 /* toasts, while the room is up: the same glass, over the dock */
-html[data-look="lamplight"] body:has(.room) .ui-toasts { inset: auto auto calc(6rem + var(--safe-bottom, 0px)) 50%; width: min(26rem, calc(100% - 2rem)); translate: -50%; }
-html[data-look="lamplight"] body:has(.room) .ui-toast {
+html[data-frame="room"][data-dressed] body .ui-toasts { inset: auto auto calc(6rem + var(--safe-bottom, 0px)) 50%; width: min(26rem, calc(100% - 2rem)); translate: -50%; }
+html[data-frame="room"][data-dressed] body .ui-toast {
   color-scheme: dark; --color-text: var(--lamp-white); --color-muted: color-mix(in srgb, var(--lamp-white) 82%, transparent); --color-accent-text: var(--room-badge); --color-success-text: var(--room-badge); --color-danger-text: var(--lamp-red-pale);
   --color-elevated: transparent; --color-elevated-hover: color-mix(in srgb, var(--lamp-white) 12%, transparent); --color-border: color-mix(in srgb, var(--lamp-white) 40%, transparent); --surface-tint: var(--color-elevated-hover);
   border: 0; border-radius: var(--room-radius-pill); background: var(--room-glass-fill); -webkit-backdrop-filter: blur(var(--room-glass-blur)) saturate(160%); backdrop-filter: blur(var(--room-glass-blur)) saturate(160%);
   box-shadow: var(--room-glass-edge), var(--room-glass-shadow); font-family: var(--room-font);
 }
-html[data-look="lamplight"] body:has(.room) .ui-toast::before { display: none; }
-html.lite[data-look="lamplight"] body:has(.room) .ui-toast { background: var(--room-glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
-@media (prefers-reduced-transparency: reduce) { html[data-look="lamplight"] body:has(.room) .ui-toast { background: var(--room-glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+html[data-frame="room"][data-dressed] body .ui-toast::before { display: none; }
+html.lite[data-frame="room"][data-dressed] body .ui-toast { background: var(--room-glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (prefers-reduced-transparency: reduce) { html[data-frame="room"][data-dressed] body .ui-toast { background: var(--room-glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
 /* ── the day's first light: the card comes in when the lamp does (Room.tsx) ── */
 .room .room-card { transition: transform var(--motion-slow) var(--room-ease); }
@@ -226,8 +230,10 @@ html.lite[data-look="lamplight"] body:has(.room) .ui-toast { background: var(--r
 @container room (max-width: 600px) {
   .room__scene { --wall: 22.25rem; }
   .room-hello { min-height: calc(var(--wall) + 3.4rem); padding-top: calc(1.4rem + var(--safe-top, 0px)); }
-  .room[data-tall] .room-hello h1 { max-width: 62cqw; margin-top: 1.15rem; font-size: clamp(1.4rem, 7.6cqw, 1.85rem); } .room-hello p { max-width: 14.5rem; font-size: 1rem; }
-  .room-window { left: 1.25rem; top: auto; margin-top: calc(var(--wall) - 9.6rem); width: 11rem; } .room-shelf { display: none; }
+  .room .room-hello h1 { max-width: 62cqw; margin-top: 1.15rem; font-size: clamp(1.4rem, 7.6cqw, 1.85rem); } .room-hello p { max-width: 14.5rem; font-size: 1rem; }
+  .room-window { left: 1.25rem; top: auto; margin-top: calc(var(--wall) - 9.6rem); width: 11rem; } .room-shelf { display: none; } .room:has(.room-shelf) .room-window .room-sill { display: block; }
+  /* the things on the desk stand in front of the window here, so the cat has a plank of its own beside it */
+  .room-window .room-sill { left: calc(100% + 1.9rem); right: auto; bottom: 5rem; border-bottom: 0.45rem solid var(--lamp-wood); }
   .room-lamp { left: 62%; scale: 0.86; }
   .room-things { left: 0.4rem; right: 0.4rem; } .room-tag__wide { display: none; } .room-tag__short { display: inline; }
   .room-today, .room-lower { padding-inline: 1rem; } .room-news { padding-inline: 1rem; }

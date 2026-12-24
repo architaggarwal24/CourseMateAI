@@ -4,9 +4,12 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Brain, Eye, EyeOff, GraduationCap, Layers, MessageSquare, Swords, Trophy } from '@/components/ui/icons';
+import { Eye, EyeOff } from '@/components/ui/icons';
 import { Magnetic } from '@/components/fx';
+import '@/components/looks/room/tokens.css';
+import '@/components/landing/night.css';
 import './login.css';
+import { LampHead, Stamp } from '@/components/looks/room/art';
 import SignupFlow from '@/components/auth/SignupFlow';
 import SocialButtons from '@/components/auth/SocialButtons';
 import { providerErrorMessage, type SocialProvider } from '@/lib/auth/auth-api';
@@ -91,9 +94,11 @@ export default function LoginPage() {
   const backToLogin = () => { setMode('login'); setError(''); };
 
   return (
-    <main id="main-content" tabIndex={-1} className="login outline-none">
+    <main id="main-content" tabIndex={-1} className="login night outline-none">
 
       {/* Left: what CourseMateAI is, shown rather than told (wide screens only) */}
+      <div className="login__room" aria-hidden="true"><i /></div>
+      <div className="login__lamp" aria-hidden="true"><LampHead /></div>
       <section className="login__showcase" aria-label="About CourseMateAI">
         <div className="login__brand"><Link href={ROUTES.home} aria-label="CourseMateAI home" className="inline-flex"><Logo size={30} /></Link></div>
 
@@ -102,39 +107,22 @@ export default function LoginPage() {
           <p className="login__lede">
             Upload a PDF and ask it anything. Turn it into quizzes, flashcards and notes, then take what you learned into a boss fight.
           </p>
-          <ul className="login__features">
-            {[
-              { icon: <MessageSquare size={16} />, text: "Answers that show the page they came from" },
-              { icon: <Brain size={16} />, text: "Quizzes and flashcards from your own notes" },
-              { icon: <Swords size={16} />, text: "Boss fights built from what you got wrong" },
-            ].map((f) => (
-              <li key={f.text}>
-                <span className="login__feature-icon" aria-hidden="true">{f.icon}</span>{f.text}
-              </li>
-            ))}
-          </ul>
         </div>
 
-        {/* floating previews of the product */}
-        <div className="login__previews" aria-hidden="true">
-          <div className="login__preview login__preview--chat">
-            <span className="login__bubble login__bubble--you">What does the mitochondrion do?</span>
-            <span className="login__bubble login__bubble--ai"><GraduationCap size={12} /> It makes most of the cell&apos;s ATP…</span>
+        {/* a question, its answer and a review card, lying on the desk */}
+        <div className="login__desk" aria-hidden="true">
+          <p className="login__ask sheet sheet--note">What does the mitochondrion do?</p>
+          <div className="login__answer sheet sheet--taped">
+            <p>It makes most of the cell&apos;s ATP <span className="landing-cite">p. 12</span>, on the folds of its inner membrane.</p>
+            <p className="login__source">Cell Biology.pdf, page 12</p>
           </div>
-          <div className="login__preview login__preview--quiz">
-            <span className="login__preview-label"><Layers size={12} /> Quiz, 3 of 5</span>
-            <span className="login__opt login__opt--ok">Mitochondria</span>
-            <span className="login__opt">Golgi apparatus</span>
-          </div>
-          <div className="login__preview login__preview--xp">
-            <Trophy size={16} /> <strong>+45 XP</strong> <span>Level 7</span>
-          </div>
+          <span className="login__stamp"><Stamp color="var(--lamp-green)" /></span>
         </div>
       </section>
 
       {/* Right: the form */}
       <section className="login__panel">
-        <div className="login__card">
+        <div className="login__card sheet">
           <div className="login__card-head">
             <h1 className="login__title"><Logo size={24} /></h1>
           </div>

@@ -1,6 +1,7 @@
 /** @vitest-environment node */
 // Documents, search and courses on the Worker (Stage 4.2), end to end on a local D1 + R2, with Workers AI and
 // Vectorize stood in by src/server/test/search-fakes.ts.
+import { TERMS_VERSION } from "@/lib/legal";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as authRoute from "@/app/api/auth/[...all]/route";
 import * as me from "@/app/api/v1/auth/me/route";
@@ -53,7 +54,7 @@ const params = <T,>(v: T) => ({ params: Promise.resolve(v) });
 
 async function person(email: string, username: string): Promise<Browser> {
   const b = new Browser(`198.51.100.${ip++}`);
-  await authRoute.POST(b.request("/api/auth/sign-up/email", { body: { email, password: "correct-horse-1", name: username, username } }));
+  await authRoute.POST(b.request("/api/auth/sign-up/email", { body: { email, password: "correct-horse-1", name: username, username, termsVersion: TERMS_VERSION } }));
   // verifying proves the mailbox only (security audit run 1): then sign in with the password
   await authRoute.POST(b.request("/api/auth/email-otp/verify-email", { body: { email, otp: mail.lastCode(email), password: "correct-horse-1" } }));
   b.keep(await authRoute.POST(b.request("/api/auth/sign-in/email", { body: { email, password: "correct-horse-1" } })));
@@ -226,8 +227,8 @@ describe("uploading", () => {
     for (const n of ["a", "b"]) await uploadPdf(b, `${n}.pdf`);
     const starts = await Promise.all(["1", "2", "3", "4", "5"].map((n) =>
       upload.POST(b.request("/api/v1/upload", { body: { filename: `${n}.pdf`, size: 100, pages: 1, file_hash: n.repeat(64) } }))));
-    expect(starts.filter((r) => r.status === 200).length).toBeLessThanOrEqual(1);
-    for (const r of starts) if (r.status !== 200) expect((await json(r)).error.code).toBe("plan_limit");
+    expect(starts.filter((r) => r.ok).length).toBeLessThanOrEqual(1);        // (a new upload answers 202)
+    for (const r of starts) if (!r.ok) expect((await json(r)).error.code).toBe("plan_limit");
     const u = await json(await usage.GET(b.request("/api/v1/account/usage")));
     expect(u.used.documents).toBeLessThanOrEqual(3);
   });

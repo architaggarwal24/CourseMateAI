@@ -3,7 +3,7 @@
 // and with the "Study sounds" switch in Settings. A browser plays nothing before the first tap or key press.
 import { reducedMotion } from "@/components/fx/motion";
 
-export type DeskSound = "lamp" | "paper" | "pen" | "tick" | "stamp" | "bell" | "done" | "drop";
+export type DeskSound = "lamp" | "paper" | "pen" | "tick" | "stamp" | "bell" | "done" | "drop" | "purr";
 const KEY = "cmai_appearance";
 export const DESK_SOUND_EVENT = "cmai:desk-sounds";
 
@@ -54,6 +54,7 @@ const PLAY: Record<DeskSound, (a: AudioContext, t: number) => void> = {
   stamp: (a, t) => { rustle(a, t, 0.07, 220, 0.8, 0.95); rustle(a, t, 0.02, 1500, 1, 0.25); },
   bell: (a, t) => { tone(a, t, 1568, 1.3, 0.09); tone(a, t, 3140, 0.7, 0.035); tone(a, t, 4186, 0.4, 0.02); },
   done: (a, t) => { tone(a, t, 523, 0.3, 0.07); tone(a, t + 0.09, 784, 0.42, 0.07); },
+  purr: (a, t) => { for (let i = 0; i < 14; i++) rustle(a, t + i * 0.055, 0.04, 95, 1.2, 0.7); },
   drop: (a, t) => { tone(a, t, 880, 0.12, 0.06); tone(a, t + 0.07, 1250, 0.12, 0.05); },
 };
 

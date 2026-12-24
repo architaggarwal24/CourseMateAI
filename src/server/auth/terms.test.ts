@@ -7,7 +7,9 @@ import * as me from "@/app/api/v1/auth/me/route";
 import * as terms from "@/app/api/v1/account/terms/route";
 import * as exportRoute from "@/app/api/v1/account/export/route";
 import { TERMS_VERSION } from "@/lib/legal";
-import { setMailerForTests } from "../context";
+import * as courses from "@/app/api/v1/courses/route";
+import * as usage from "@/app/api/v1/account/usage/route";
+import { setMailerForTests, WITHOUT_TERMS } from "../context";
 import { setEnvForTests } from "../env";
 import { Browser, fakeMailer, json, SETTINGS } from "../test/auth-helpers";
 import { localPlatform, type LocalPlatform } from "../test/platform";
@@ -94,5 +96,24 @@ describe("a copy of your data (launch checklist 13)", () => {
     expect(data).not.toHaveProperty("session");
     expect((await exportRoute.GET(new Browser().request("/api/v1/account/export"))).status).toBe(401);
     void other;
+  });
+
+  it("until then the server refuses everything an account is for, whatever the app shows; the ways out stay open", async () => {
+    const b = await person("around@example.com", "around");
+    const refused = async (r: Promise<Response>) => { const res = await r; expect(res.status).toBe(403); expect((await json(res)).error.code).toBe("terms_required"); };
+    await refused(courses.GET(b.request("/api/v1/courses")));
+    await refused(courses.POST(b.request("/api/v1/courses", { body: { name: "Biology" } })));
+    await refused(usage.GET(b.request("/api/v1/account/usage")));
+    // a path that only looks like one that is allowed is still refused
+    await refused(courses.GET(b.request("/api/v1/courses?next=/api/v1/account/terms")));
+    // seeing who you are, taking your data out, accepting and leaving
+    expect((await me.GET(b.request("/api/v1/auth/me"))).status).toBe(200);
+    expect((await exportRoute.GET(b.request("/api/v1/account/export"))).status).toBe(200);
+    expect((await terms.POST(b.request("/api/v1/account/terms", { body: { version: TERMS_VERSION } }))).status).toBe(200);
+    expect((await courses.GET(b.request("/api/v1/courses"))).status).toBe(200);
+  });
+
+  it("the doors left open are exactly the ones an account needs before it accepts", () => {
+    expect([...WITHOUT_TERMS].sort()).toEqual(["account/export", "account/terms", "auth/delete-account", "auth/logout", "auth/me", "billing", "billing/cancel"]);
   });
 });

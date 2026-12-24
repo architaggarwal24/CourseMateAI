@@ -282,6 +282,14 @@ The webhook URL is `https://<address>/api/v1/billing/webhook`. Migration `0007_b
 - **Never indexed:** the app (`/today`, `/study`, `/hero`, `/account`), `/login`, `/offline` and `/api/*`. They carry `noindex` in the page and an `X-Robots-Tag` header. `robots.txt` skips only `/api/`: blocking the app pages would stop crawlers from seeing their noindex, and sign-in is what keeps them private.
 - **Check after a deploy:** `https://<site>/robots.txt`, `https://<site>/sitemap.xml`, `https://<site>/opengraph-image.png` (all 200), and that the Cloudflare dashboard has no bot challenge on those paths (Security → Bots).
 
+## Pages, their cache and the script rules (CSP)
+
+- Every page is built once and served as built, from the Worker's static files (`open-next.config.ts`). No page is rendered per visit.
+- After `next build`, `scripts/csp.mjs` writes a Content-Security-Policy for each page. It names the page's own inline scripts by their hash, our own script files, Cloudflare's bot check and Razorpay's checkout. The browser refuses any other script.
+- `npm run cf:build` also puts the built pages among the static files. Always build with it (`cf:deploy` and the deploy job do). Without those pages the Worker renders every page again, with inline scripts no policy names, and the browser refuses them.
+- The deploy job checks ten live pages at the end ("The live pages run their own scripts"). If that step is red, roll back (`docs/releases.md`). By hand: `node scripts/csp.mjs --live https://<site>`.
+- A new outside script (analytics, a widget) needs its address in `SCRIPT_HOSTS` in `scripts/csp.mjs`, or it won't load.
+
 ## Working on it locally
 
 | Command (in the project folder) | What it does |

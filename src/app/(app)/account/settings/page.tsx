@@ -16,6 +16,7 @@ import { loadMetadata, deleteSession } from "@/lib/study/sessions";
 import InstallApp from "@/components/pwa/InstallApp";
 import LiteSwitch from "@/components/account/LiteSwitch";
 import ThemeSwitch from "@/components/account/ThemeSwitch";
+import { useLook } from "@/hooks/useLook";
 import LookSwitch from "@/components/account/LookSwitch";
 import DeskSounds from "@/components/account/DeskSounds";
 import AccentSwitch from "@/components/account/AccentSwitch";
@@ -74,6 +75,7 @@ function RevealButton({ shown, onToggle, label }: { shown: boolean; onToggle: ()
 
 export default function SettingsPage() {
   const { user, logout, loading: authLoading } = useAuth();
+  const look = useLook();
   const router = useRouter();
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -319,10 +321,11 @@ export default function SettingsPage() {
         </Section>
 
         <Section title="Appearance">
-          <FieldRow label="Look" hint="Lamplight is new: Today is ready, and the other screens follow. You can switch back any time.">
+          <FieldRow label="Look" hint="Current keeps its light and dark themes. Lamplight and Custom are rooms, with a light of their own. Switch any time.">
             <div className="mt-1"><LookSwitch /></div>
           </FieldRow>
 
+          {look === "current" && (<>
           <FieldRow label="Theme" hint="System follows your device's light or dark setting. Changes apply at once.">
             <div className="mt-1"><ThemeSwitch /></div>
           </FieldRow>
@@ -330,6 +333,7 @@ export default function SettingsPage() {
           <FieldRow label="Accent colour" hint="Study's own colour. The Hero world keeps its pixel palette.">
             <div className="mt-1"><AccentSwitch /></div>
           </FieldRow>
+          </>)}
 
           <FieldRow label="Font Size">
             <div className="flex gap-2 mt-1">

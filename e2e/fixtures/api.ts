@@ -123,6 +123,8 @@ const INVITES = [
 
 /** Installs the mock. Returns the list of GET paths nothing answered, so a test can say a new call needs a fixture. */
 export async function mockApi(page: Page, { signedIn = true, advanced = true, documents = [DOCUMENT], ceremony, buyable, planNotice }: MockOptions = {}) {
+  // The specs describe the Current look unless they say otherwise; E2E_LOOK=lamplight runs them all in a room.
+  await page.addInitScript((look) => { if (!localStorage.getItem("cmai_appearance")) localStorage.setItem("cmai_appearance", JSON.stringify({ look })); }, process.env.E2E_LOOK ?? "current");
   const unanswered: string[] = [];
   const binned: { id: string; kind: string; name: string; [k: string]: unknown }[] = [
     { id: "course-old", kind: "course", name: "Old chemistry", deleted_at: "2026-11-01T10:00:00.000Z", expires_at: "2026-12-01T10:00:00.000Z", days_left: 3, documents: 2 },

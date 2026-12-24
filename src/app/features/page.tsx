@@ -15,10 +15,10 @@ export default function FeaturesPage() {
     { "@type": "ListItem", position: 2, name: "Features", item: absoluteUrl(FEATURES_HUB.path) },
   ] };
   return (
-    <div className="landing">
+    <div className="landing night">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(crumbs) }} />
       <SiteHeader links={SITE_LINKS} />
-      <main id="main-content" tabIndex={-1} className="outline-none">
+      <main id="main-content" tabIndex={-1} className="outline-none sheet">
         <section className="landing-section feature-hero" aria-labelledby="features-h1">
           <nav aria-label="Breadcrumb" className="feature-crumbs"><ol><li><Link href="/">Home</Link></li><li aria-current="page">Features</li></ol></nav>
           <h1 id="features-h1" className="landing-h2 feature-h1">{FEATURES_HUB.h1}</h1>

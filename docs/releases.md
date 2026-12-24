@@ -7,7 +7,7 @@ command quoted here; the CLI changes.
 ## Before a release
 
 1. Run every suite on the exact tree you will ship: `npm run check` (type check and unit tests),
-   `npx playwright test`, then `npm run cf:build`. CI (`.github/workflows/ci.yml`) runs the checks on every push. A red suite stops the release.
+   `npx playwright test`, then `npm run cf:build`. CI (`.github/workflows/ci.yml`) runs the checks and the browser tests on every push. A red suite stops the release.
 2. Check the Worker size: `npx wrangler deploy --dry-run` must stay under the plan's limit (3 MB gzip on the free
    plan).
 3. New settings: every variable the new code reads must already be set in production (`npx wrangler secret list`).
@@ -37,6 +37,7 @@ Each step is safe to roll back, because the previous code still finds what it ex
 Workers keep every uploaded version. A cautious release uploads first and sends part of the traffic:
 
 ```
+npm run cf:build
 npx wrangler versions upload                     # the new version, not yet serving
 npx wrangler versions deploy <new>@10% <old>@90% # one visitor in ten
 ```

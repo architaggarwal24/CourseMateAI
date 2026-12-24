@@ -2,11 +2,12 @@
 
 // The landing hero's product and its one dock. The product is the app on a phone (a picture of the real Study screen)
 // with a champion from the Hero area standing on its top edge; the dock holds every control the hero has: the champion
-// swatches, the price and one button. The champion is drawn still: the only motion in the hero is the product's slow
-// float and one light sweep (landing.css), and neither runs under reduced motion or in Lite mode.
+// swatches, the price and one button. The champion is drawn still. The one moment is the lamp above it, which comes on as
+// the page opens (landing.css; not under reduced motion or in Lite mode) and goes off and on with its chain.
 import type React from "react";
 import { useState } from "react";
 import dynamic from "next/dynamic";
+import { LampHead } from "@/components/looks/room/art";
 import ButtonLink from "@/components/ui/ButtonLink";
 import { HEROES } from "@/lib/pixel/heroes";
 import { ROUTES } from "@/lib/routes";
@@ -42,10 +43,17 @@ export function PhoneCutout({ champion, priority = false, className = "" }: { ch
 export default function HeroStage({ price }: { price: string }) {
   const [champion, setChampion] = useState(0);
   const hero = DOCK_CHAMPIONS[champion];
+  const [lit, setLit] = useState(true);
+  const pull = () => { setLit((on) => !on); void import("@/lib/sound/desk").then((m) => m.deskSound("lamp")).catch(() => {}); };
   return (
     <>
+      <div className="lp-lamp">
+        <button type="button" className="lp-lamp__head" onClick={pull} aria-pressed={lit} aria-label="Desk lamp"><LampHead /></button>
+        {/* the same switch for a hand that reaches for the chain; the lamp is the one with the name */}
+        <button type="button" className="lp-lamp__chain" onClick={pull} tabIndex={-1} aria-hidden="true" />
+      </div>
       <div className="lp-hero__product" aria-hidden="true">
-        <PhoneCutout champion={champion} priority className="lp-product--float" />
+        <PhoneCutout champion={champion} priority />
       </div>
       <div className="lp-dock" role="group" aria-label="Start studying">
         <div className="lp-dock__swatches" role="radiogroup" aria-label="Champion on the phone">

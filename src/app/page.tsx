@@ -1,11 +1,6 @@
-// "/": the landing page for logged-out visitors. With a session cookie it goes straight on to Today (the app checks
-// the session itself and sends a stale one to the login page).
+// "/": the landing page for logged-out visitors, prerendered. With a session cookie next.config.ts sends you on to Today.
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import Landing from "@/components/landing/Landing";
-import { hasSessionCookie } from "@/lib/auth/session-cookie";
-import { ROUTES } from "@/lib/routes";
 import { plansCatalog } from "@/server/account/plans";
 import { TIER_OF, TIERS } from "@/server/game/tome";
 import { BOSSES } from "@/lib/pixel/bosses";
@@ -13,9 +8,7 @@ import { jsonLdScript, pageMetadata, siteJsonLd } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata("/", { absoluteTitle: true });
 
-export default async function Home() {
-  const jar = await cookies();
-  if (hasSessionCookie((n) => jar.get(n))) redirect(ROUTES.today);
+export default function Home() {
   const plans = plansCatalog().map((p) => ({
     tier: p.tier, name: p.name, tagline: p.tagline, price_month: p.price_month, highlights: p.highlights,
     limits: { documents: p.limits.documents, ai_calls_day: p.limits.ai_calls_day, courses: p.limits.courses, pdf_mb: p.limits.pdf_mb },

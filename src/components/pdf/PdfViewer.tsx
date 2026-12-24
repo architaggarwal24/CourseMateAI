@@ -1,5 +1,6 @@
 "use client";
 
+import { lookAt } from "@/lib/look";
 import { usePlanChanged } from "@/hooks/usePlanChanged";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, FileText, FileWarning, Lock, X } from "@/components/ui/icons";
@@ -138,6 +139,11 @@ export default function PdfViewer({ citation, onClose }: { citation: Citation; o
     return () => { alive = false; task?.cancel?.(); };
   }, [status, page, citation]);
 
+  // a room look's lamp swings over to the passage, and back when the document closes (lib/look.ts)
+  const quote = useRef<HTMLElement>(null);
+  useEffect(() => { const t = setTimeout(() => lookAt(frame.current?.querySelector(".pdf-mark") ?? quote.current), 420); return () => clearTimeout(t); }, [boxes, citation]);
+  useEffect(() => () => lookAt(null), []);
+
   const title = citation.doc_name ?? "Document";
   return (
     <aside className="pdf-panel" data-side="" aria-labelledby="pdf-panel-title">
@@ -183,9 +189,9 @@ export default function PdfViewer({ citation, onClose }: { citation: Citation; o
             {boxes.map((b, i) => <span key={i} className="pdf-mark" aria-hidden="true" style={{ left: b.left, top: b.top, width: b.width, height: b.height }} />)}
           </div>
         </div>
-        <figure className="pdf-panel__quote">
+        <figure ref={quote} className="pdf-panel__quote">
           <figcaption>{found === false ? `The exact lines weren't found on page ${citation.page}. The cited passage:` : "Cited passage"}</figcaption>
-          <blockquote>{citation.text}</blockquote>
+          <blockquote><span>{citation.text}</span></blockquote>
           <p className="sr-only">From {citationText(citation)}.</p>
         </figure>
       </div>

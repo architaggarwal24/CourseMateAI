@@ -33,7 +33,7 @@ $env:NEXT_PUBLIC_SITE_URL = "https://coursemateai.architaggarwal.workers.dev"
 
 ```powershell
 npm run build
-npx opennextjs-cloudflare build
+npm run cf:build
 ```
 
 - ✅ **Pass:** the build output's first lines include `- Environments: .env.local, .env.production` (with option A), and the route list shows `○ /robots.txt` and `○ /sitemap.xml`.
@@ -323,7 +323,7 @@ Paste the link into a message draft (don't send it). A card with the image shoul
 
 Tick each one:
 
-- [ ] `npm run build` and `npx opennextjs-cloudflare build` both pass (with `.env.production`).
+- [ ] `npm run build` and `npm run cf:build` both pass (with `.env.production`).
 - [ ] `npm run check` and `npx playwright test e2e/seo.spec.ts --project=desktop` pass.
 - [ ] No `localhost` or staging address appears in any canonical tag, `og:url`, `og:image`, robots.txt or the sitemap.
 - [ ] Each of the 4 public pages has its own title, its own description, its canonical and one H1.

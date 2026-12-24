@@ -67,6 +67,10 @@ export default function SubNav({ label, items, className, onNavigate, variant = 
     center();
     // a web font arriving late (the pixel font) widens the tabs: centre again once it has
     void document.fonts?.ready.then(center).catch(() => {});
+    // and so does another look's typeface, whenever it comes
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(center);
+    ro?.observe(el);
+    return () => ro?.disconnect();
   }, [currentHref]);
   const toolbar = variant === "toolbar";
   const link = (item: SubNavItem) => (

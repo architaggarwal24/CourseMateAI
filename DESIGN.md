@@ -18,8 +18,8 @@ Rules that follow from it:
 2. **Objects do real work.** Nothing on the desk is only decoration, except the mug and the cat, which exist in Custom.
 3. **Paper is flat, objects have weight.** Paper has a shadow and a tilt of 1.5 degrees at most. It never floats, glows
    or gets a big radius. Objects squash and spring.
-4. **Bold shell, calm desk.** The room is loud at the top of Today and goes quiet (a 78px strip of wall) on every
-   working screen.
+4. **Bold shell, calm desk.** The room is loud at the top of Today and goes quiet (a 78px strip of wall, a light that
+   stays with the page) on every working screen.
 5. **The Hero world stays pixel.** No look restyles it. Looks only align its frame.
 
 Never: purple-blue gradients, gradient text, glowing blobs, sparkle or emoji icons, uppercase labels above headings,
@@ -31,15 +31,18 @@ everywhere, the same fade-up on every section. `src/test/signs.test.ts` guards m
 | Look | What it is | Status |
 | --- | --- | --- |
 | **Current** | "Ink", the app as it was before this redesign. Tokens in `src/styles/tokens.css`. Frozen: only bug fixes. | Unchanged |
-| **Lamplight** | The night room. Default for new students. | Today built, the rest follows |
-| **Custom** | Lamplight's room with every choice open: walls, desks, windows, lamps, light, paper, writing, buttons, things, stickers, drawing, share codes, and a tiles layout. | After Lamplight |
+| **Lamplight** | The night room. Default for new students. | Built: Today, every Study screen, Account |
+| **Custom** | Lamplight's room with every choice open: walls, desks, windows, lamps, light, paper, writing, buttons, things, stickers, drawing, share codes, and a tiles layout. | Built: `components/looks/room/Studio.tsx` |
 
 **How a look is chosen.** Settings, Appearance, Look. The pick is saved in this browser in `cmai_appearance.look` and
 shown as `data-look` on `<html>`, set by `THEME_SCRIPT` before the first paint so a reload never flashes another look.
+`data-frame="room"` says that the app stands in a room (its dock instead of the side panel); Custom's Tiles layout has the
+look without the frame. Both marks mean nothing in the Hero world and on public pages.
 
 **Who gets Lamplight.** New students. Anyone who already uses the app keeps Current until they choose, so nobody's app
-changes overnight. Until every Study screen has its Lamplight version, a missing choice means Current for everybody
-(`DEFAULT_LOOK` in `src/lib/look.ts`); it flips when the last screen lands.
+changes overnight. The choice is made once, on the first visit, and written down: a browser that already holds the app's
+settings, sessions or last page (`USED_BEFORE` in `src/lib/look.ts`) is an old friend and gets Current. An existing student
+on a new device has none of that and starts in Lamplight; Settings switches back.
 
 **How looks meet the other settings**
 
@@ -54,8 +57,10 @@ changes overnight. Until every Study screen has its Lamplight version, a missing
 ## 3. Tokens
 
 Three layers. Components read only semantic and component tokens. Raw values live in
-`src/components/looks/room/tokens.css` and nowhere else, except the drawings' own colours in `art.tsx`. Custom changes the room by setting the same `--room-*` semantic
-tokens on the room's root, so a component never knows which look it is in.
+`src/components/looks/room/tokens.css` and nowhere else, except the drawings' own colours in `art.tsx`. They apply to `html[data-dressed]`, which `Dress.tsx` sets while
+a room look is worn. Custom changes the room by setting the same `--room-*` semantic tokens there, so a component never
+knows which look it is in. Three stylesheets: `tokens.css` (values, and the app's own tokens as ink on paper), `room.css`
+(the room, Today, the dock) and `skin.css` (the shared components as paper, ink and keys).
 
 ### Colour: primitives
 
@@ -68,10 +73,10 @@ tokens on the room's root, so a component never knows which look it is in.
 | Ink | `#1a2340` | Text on paper, main button |
 | Ink, soft | `#333b58` | Second level of text |
 | Enamel red | `#e2573c` | Lamp, dial |
-| Red ink | `#a93227` | Mistakes, errors, ticks |
+| Red ink | `#982b20` | Mistakes, errors, ticks |
 | Sticky yellow | `#ffe27a` | Quests |
 | Brass | `#ffd98f` | Focus ring on the room, due badge |
-| Stamp green, ochre, blue | `#1c6b45` `#8a5a00` `#24479c` | Good, Hard, Easy |
+| Stamp green, ochre, blue | `#165a39` `#8a5a00` (as text `#6f4600`) `#24479c` | Good, Hard, Easy |
 | Highlighters | `#ffe04d` `#93e8a0` `#ffa3c6` | Explain, Quiz me, Make a card |
 | Book cloths | `#1f7a50` `#b0452c` `#2f56a8` `#7a4a8c` `#8a5a00` | Spines, by the document's id so a book keeps its colour |
 
@@ -91,7 +96,9 @@ Inside the room the app's own semantic tokens (`--color-surface`, `--color-text`
 these, so an existing component placed on a paper reads as ink on paper without being rewritten.
 
 **Contrast.** Text on paper is at least 4.5:1 *in the darkest corner of the room*, with the shade over it, not just in
-the light. `room.test.ts` computes it. Objects and their labels are at least 3:1.
+the light. `room.test.ts` computes it. In Custom the words on the wall turn white or black by themselves, and a pale wall
+makes the room a little less dark until they read; `src/lib/looks/room.test.ts` tries it on every light, hour and paper.
+Objects and their labels are at least 3:1.
 
 ### Type
 
@@ -193,7 +200,8 @@ The radio is separate: rain, fire or waves, only ever started by hand. Rain also
 ### Icons
 
 Interface icons come from one place, `src/components/ui/icons.tsx`, at one stroke. The room adds drawn objects, not more
-icons. (The file still mixes two sets for the Hero world; Step 7 settles it on one.)
+icons. (Behind that file are two packs drawn alike, Heroicons and Lucide for what it lacks. They stay as they are, because
+the Current look is frozen.)
 
 ## 4. Components and their states
 
@@ -222,6 +230,24 @@ icons. (The file still mixes two sets for the Hero world; Step 7 settles it on o
 | **Field** | Ink at 9% on paper | | Ring | | Error: red ink under it, in words, tied to the field |
 | **Toast** | Glass, above the dock | | | | |
 
+The working screens use the app's own components, dressed by `skin.css`:
+
+| Component | In a room |
+| --- | --- |
+| Page | One notebook page: rings down the left edge from 1024px, a stack of sheets under it |
+| Tool tabs | Index tabs on the page's top edge. The open one joins the page; below 1440px only it says its name |
+| Card | A section ruled off from the last, never a box on the page. Warnings are sticky notes |
+| Field | A line to write on, 5% ink behind it |
+| Toggle, chosen option | Inked in, or run through with the highlighter |
+| Question in Chat | A sticky note. The answer is written straight on the page |
+| Quiz option | A box to tick: a green tick, a red cross and a line through a wrong answer |
+| Flashcard, review card | A card on the page, graded with the stamps |
+| Menu, dialog | A paper; a dialog is taped |
+| Focus bar | Dark glass on the wall; the dock and tabs step aside |
+
+Screens ask for the desk's own tools with `useRoomKit()` (`components/looks/kit.ts`): stamps, bell, highlighters. In
+Current it returns nothing and downloads nothing.
+
 ## 5. Layout
 
 The room measures itself (container queries), so it is right at any window size.
@@ -241,7 +267,8 @@ ends 24px above it.
 
 ## 6. The light, on a screen with no pointer
 
-On a mouse the lamp follows the pointer. With a keyboard it goes to the paper that has the focus. On touch it goes to the
+On Today the lamp follows the mouse. On the working screens it doesn't: it rests on the page and goes where you click, tap,
+type, or to the passage an answer came from. With a keyboard it goes to the paper that has the focus. On touch it goes to the
 paper you tap, and while you scroll, to the paper nearest the middle. At rest it always returns to the review card.
 
 ## 7. Accessibility
@@ -256,8 +283,8 @@ paper you tap, and while you scroll, to the paper nearest the middle. At rest it
 
 ## 8. Performance
 
-- The room's code, styles and Literata load only for the look that uses them, after the page is up. The Current look
-  downloads none of it.
+- The room's code and styles load only for the look that uses them, after the page is up. The Current look downloads none
+  of it. The studio loads when it is opened.
 - It renders only in the browser, so it adds nothing to the Worker (free plan, 3,072 KB).
 - The light stops its frame loop when it arrives, when the tab is hidden, and never starts in Lite mode.
 - Before the code arrives, the wall and desk colours are already painted, so there is no flash.
@@ -284,7 +311,11 @@ share code falls back to Lamplight's value. A code can't carry text, links or ma
 | Things | Plant 1, Radio 2, Timer 4, Champion 8, Mug 16, Cat 32, Bookshelf 64 |
 | Stickers, drawing | Up to 30 stickers, 80 chalk lines. They stay on the device |
 
-Presets: Lamplight, Rainy café, Maker bench, Pixel quest, Seaside morning, Current, and Archit's own room.
+Presets: Lamplight, Rainy café, Maker bench, Pixel quest, Seaside morning, Archit's own room, and Tiles.
+
+**The studio** opens from Settings, Look, on Today. It is a panel beside the room (the lower half of a phone), not a dialog:
+the room stays usable, a change shows at once, is saved at once, and Ctrl+Z takes it back. Things and stickers are dragged,
+or moved with the arrow keys. Lists only ever grow at the end, so an old code keeps its meaning.
 
 **Share code**: `CM-layout-desk-window-time-lamp-light-paper-colour-writing-buttons-wall-accent-size-things`, the first ten
 as positions in the lists above, `things` as the sum of the numbers. The owner's room is the test case:
@@ -292,11 +323,29 @@ as positions in the lists above, `things` as the sum of the numbers. The owner's
 green light, ruled white paper, Onest, key buttons, a cream wall, a red accent, and the plant, radio, timer, mug and
 shelf.
 
-## 10. What keeps it true
+## 10. The public site
+
+The landing page, features, free tools, chapters, policies, login and the offline page are the same night desk for every
+visitor, whatever look they wear inside. `components/landing/night.css`: `.night` is the page (wall, walnut, the dark around
+the lamp), `.sheet` a paper on it. Drawn with CSS, so nothing waits for a script.
+
+- The landing page is the desk itself. The product stands on it, under a lamp with a chain that works. The one moment is
+  the lamp coming on.
+- Every other page is one long sheet. An example is a taped card, never a drawn browser window.
+- The buttons on wall and wood are brass keys; on paper they are ink.
+- The champion, its colours and the Bestiary stay pixel.
+
+**The Hero world** keeps everything. While a room look is worn its frame lines up: the panel's dark is the sky outside the
+window, and the way home is lit like the lamp (end of `components/shell/worlds.css`).
+
+## 11. What keeps it true
 
 | Test | Guards |
 | --- | --- |
 | `src/components/looks/room/room.test.ts` | Contrast in the light and in the dark, tokens only, glass only on the dock and solid in Lite mode, durations from tokens |
 | `src/styles/flat.test.ts` | Gradients and blur stay out of the Current look |
 | `src/test/shell-bundle.test.ts` | The room is never in the first download of the Current look |
+| `src/lib/looks/room.test.ts` | Share codes, what storage may hold, and that words read on every wall, button and paper a student can pick |
+| `src/test/signs.test.ts` | None of the marks of a generated page come back; the public site has one pane of glass and one moment |
+| `e2e/rooms.spec.ts` | Who starts with which look, stamps, bell and highlighters on the Study screens, the studio, Tiles, and axe on every preset |
 | `e2e/lamplight.spec.ts` | Today works end to end in the room on desktop and phone: grade, dial, radio, upload, no console errors, no sideways scroll, axe |

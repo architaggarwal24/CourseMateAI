@@ -67,8 +67,8 @@ stages put most of these in place; this pass re-checked each against the current
 | 02 | External service calls | Done | Timeouts on every outside call; a failed model falls back to the next one in the route |
 | 03 | Retries and duplicate requests | Done | Idempotency keys on record-creating POSTs (`src/server/idempotency.ts`); each payment webhook is handled once |
 | 04 | Authentication and sessions | Done | Better Auth, two-factor, CSRF and origin checks, secure cookies |
-| 05 | Access control | Done | Server checks on every route (`requireUser`, `requireAdmin`), route inventory tests |
-| 06 | Input handling and injection | Done | Validation at each route; Drizzle parameters; React escaping; a CSP that forbids framing, plugins and a changed base URL (no `script-src` yet: an open owner decision, since Next's inline scripts and Razorpay need nonces first) |
+| 05 | Access control | Done | Server checks on every route (`requireUser`, `requireAdmin`), including that the Terms were accepted; route inventory tests |
+| 06 | Input handling and injection | Done | Validation at each route; Drizzle parameters; React escaping; a CSP that forbids framing, plugins and a changed base URL, and runs only our own script files and the inline scripts each page was built with (`scripts/csp.mjs`, `src/test/csp.test.ts`) |
 | 07 | Secrets management | Done | Worker secrets only; nothing secret in the bundle (tests) |
 | 08 | Personal and sensitive data | Done | Export and delete in Account; log redaction; no PII to outside services beyond mail and payment |
 | 09 | Logging and monitoring | Owner | Workers Observability and Issues are on (`wrangler.jsonc`); `docs/alerts.md` sets up the notifications |

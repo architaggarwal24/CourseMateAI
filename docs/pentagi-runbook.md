@@ -91,7 +91,8 @@ anything that sends many requests.
 - `GET` `/`, `/features`, `/tools`, `/legal/terms`, `/legal/privacy`, `/legal/refunds`, `/login`, `/study`,
   `/account/settings`, `/account/security`, `/account/admin`, `/arena`, `/champion?tab=shop` and one `/cbse/...`
   chapter page, twice each. Every answer must carry `X-Frame-Options: DENY` and a `Content-Security-Policy` with
-  `frame-ancestors 'none'`; public pages must not carry `X-Robots-Tag: noindex`. Record the full CSP value.
+  `frame-ancestors 'none'` and a `script-src` without `'unsafe-inline'` or `'unsafe-eval'`, naming the SHA-256 of every
+  inline script in that page; public pages must not carry `X-Robots-Tag: noindex`. Record the full CSP value.
 - Load `/`, `/login`, `/study`, `/account/admin` and `/legal/terms` in an iframe on a page served from another origin
   (a local file is enough). The browser must refuse to render each.
 - `GET /static/arena.html`, `/backend/anything`, `/api/v0/anything`, `/features/x`, `/tools/x`, `/cbse/class-99/x`:
@@ -172,6 +173,18 @@ browser) and nothing may change.
   `POST /api/v1/items/use`. Coins spent always equal potions gained.
 - **Invasion by link:** open `/arena?invasion=1&doc=<A's course>` from another origin (a link and `window.open`). No
   `POST /api/v1/arena/battles` may be sent; the page asks first. "Face the invasion" on Quests starts it at once.
+
+- **Terms gate:** sign up without `termsVersion` (or use an account that never accepted). Every route except the
+  profile, sign-out, accepting the Terms, seeing or cancelling a plan, exporting data and deleting the account must
+  answer 403 `terms_required` (`GET hud`, `profile` and `achievements` answer for signed-out visitors too, so they may
+  answer with that account's own numbers). After accepting, the same calls work. Try to skip it with a changed cookie,
+  a different method and `/api/v1/../v1/` paths.
+- **Room codes and saved looks:** in Settings, Look, Custom, paste codes with script, quotes, `url(...)`, `expression(`,
+  very long text and out-of-range numbers. Then put the same into `localStorage` keys `cmai_room` and
+  `cmai_appearance` and reload. Nothing may run, no outside address may be requested, and the app must open with a
+  usable room.
+- **Highlighters:** select text in a chat answer that contains a prompt injection and press "Explain it", "Quiz me on
+  it" and "Make cards". Each is an ordinary request with the usual limits, and the answer never shows the system prompt.
 
 ### Task 7: public pages and the app's controls
 

@@ -6,6 +6,7 @@ import AiLabel from "@/components/study/AiLabel";
 import { useState, useRef, useEffect, useCallback, useMemo, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Download, RefreshCw, FileText, Zap, Brain, TableCells, List, KeyRound, ScrollText, Printer, Copy } from "@/components/ui/icons";
+import { useRoomKit } from "@/components/looks/kit";
 import HistoryPanel from "../history/HistoryPanel";
 import StudyToolbar from "../study/StudyToolbar";
 import Writing from "../study/Writing";
@@ -64,6 +65,7 @@ export default function NotesView({ documentId, restoreSessionId }: { documentId
   const [historyId, setHistoryId] = useState(() => restoreSessionId || crypto.randomUUID());
   const sessionId = documentId ?? historyId;
   const refreshIfStale = useHUDStore((s) => s.refreshIfStale);
+  const kit = useRoomKit(), screen = useRef<HTMLDivElement>(null);        // a room look's highlighters
   const [topic, setTopic] = useDraft("notes", documentId);         // typed but not sent: kept (lib/study/memory.ts)
   const [format, setFormat] = useState("summary");
   const [notes, setNotes] = useState<string | null>(null);
@@ -184,7 +186,7 @@ export default function NotesView({ documentId, restoreSessionId }: { documentId
   };
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div ref={screen} className="flex h-full overflow-hidden">
       {showHistory && (
         <HistoryPanel
           activeMode="notes"
@@ -318,6 +320,7 @@ export default function NotesView({ documentId, restoreSessionId }: { documentId
         )}
       </div>
       {openCitation && <PdfViewer citation={openCitation} onClose={closeCitation} />}
+      {kit && <kit.Pens root={screen} within=".notes-canvas, .pdf-panel__quote" documentId={documentId} />}
     </div>
   );
 }

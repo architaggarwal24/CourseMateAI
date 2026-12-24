@@ -1,12 +1,12 @@
-/* Lamplight's tokens (DESIGN.md, section 3). The only place the room's raw values live, apart from the drawings in
- * art.tsx. Three layers: --lamp-* primitives, --room-* semantics (what components read; Custom sets these), and the few
- * component knobs next to their component in room.css.
- * .room-look is worn by the room and by its dock, which sits outside the room in the frame; toasts sit at the body's root. */
-.room-look,
-html[data-look="lamplight"] .ui-toasts {
+/* The rooms' tokens (DESIGN.md, section 3). The only place their raw values live, apart from the drawings in art.tsx.
+ * Three layers: --lamp-* primitives, --room-* semantics (what components read; a Custom room sets these, Dress.tsx), and
+ * the few component knobs next to their component in room.css and skin.css. Below them, the app's own tokens become ink on
+ * paper. data-dressed is on <html> while a room look is worn (Dress.tsx): never in the Hero world. The public pages are the
+ * same night desk for every visitor: .night is their page and .sheet a paper on it (components/landing/night.css). */
+html[data-dressed], .night {
   /* primitives */
   --lamp-navy: #26346b; --lamp-walnut: #7b4a2a; --lamp-warm: #ffd98c; --lamp-ivory: #f8f4ea; --lamp-ink: #1a2340; --lamp-ink-soft: #333b58;
-  --lamp-red: #e2573c; --lamp-red-ink: #a93227; --lamp-red-pale: #ffab9e; --lamp-green: #1c6b45; --lamp-ochre: #8a5a00; --lamp-blue: #24479c;
+  --lamp-red: #e2573c; --lamp-red-ink: #982b20; --lamp-red-pale: #ffab9e; --lamp-green: #165a39; --lamp-ochre: #8a5a00; --lamp-ochre-deep: #6f4600; --lamp-blue: #24479c;
   --lamp-sticky: #ffe27a; --lamp-brass: #ffd98f; --lamp-night: #0a0e2e; --lamp-glass: #1b2340; --lamp-white: #ffffff; --lamp-black: #000000;
   --lamp-wood: #8a5a34; --lamp-marker: #ffe04d;
 
@@ -14,7 +14,9 @@ html[data-look="lamplight"] .ui-toasts {
   --room-wall: var(--lamp-navy);
   --room-on-wall: var(--lamp-white);
   --room-desk: var(--lamp-walnut);
-  --room-desk-grain: url("./walnut.svg");
+  --room-on-desk: var(--lamp-white);
+  --room-desk-grain: url("./walnut.svg") 0 0;
+  --room-page: var(--room-wall);
   --room-light: var(--lamp-warm);
   --room-dark: var(--lamp-night);
   --room-paper: var(--lamp-ivory);
@@ -24,7 +26,9 @@ html[data-look="lamplight"] .ui-toasts {
   --room-wash: color-mix(in srgb, var(--room-ink) 9%, transparent);
   --room-note: var(--lamp-sticky);
   --room-marker: var(--lamp-marker);
+  --room-lines: linear-gradient(transparent, transparent);
   --room-accent: var(--lamp-ink);
+  --room-link: var(--lamp-blue);
   --room-on-accent: var(--lamp-white);
   --room-badge: var(--lamp-brass);
   --room-on-badge: var(--lamp-ink);
@@ -35,7 +39,8 @@ html[data-look="lamplight"] .ui-toasts {
 
   /* how dark the room gets away from the lamp, by the hour: on the desk, and the thin veil over the papers */
   --room-dim: 0.52;
-  --room-veil: 0.16;
+  --room-veil: calc(var(--room-dim) * 0.31);
+  --room-reach: 1;
 
   /* type */
   --room-font: var(--font-literata), Georgia, "Times New Roman", serif;
@@ -48,6 +53,7 @@ html[data-look="lamplight"] .ui-toasts {
   --room-radius-key: 9px;
   --room-radius-pill: 14px;
   --room-radius-dock: 20px;
+  --room-radius-btn: var(--room-radius-key);
   --room-shadow-contact: 0 1px 2px color-mix(in srgb, var(--room-dark) 50%, transparent);
   --room-shadow-cast: color-mix(in srgb, var(--room-dark) 62%, transparent);
 
@@ -61,23 +67,53 @@ html[data-look="lamplight"] .ui-toasts {
   /* motion: durations are the app's --motion-*, so both reduced-motion switches reach them */
   --room-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --room-spring: cubic-bezier(0.3, 1.7, 0.5, 1);
-
-  --focus-ring-color: var(--room-focus);
-  --focus-ring-width: 3px;
-  --focus-ring-offset: 3px;
 }
-.room-look[data-sky="evening"] { --room-dim: 0.4; --room-veil: 0.12; }
-.room-look[data-sky="day"] { --room-dim: 0.26; --room-veil: 0.06; }
+html[data-dressed][data-sky="evening"] { --room-dim: 0.4; }
+html[data-dressed][data-sky="day"] { --room-dim: 0.26; }
 
-/* on a paper, the app's own tokens become ink on paper, so its components (meters, skeletons, links) read right as they are */
-.room-paper {
+/* what a Custom room is built from */
+html[data-dressed][data-desk="birch"] { --room-desk: #dcb988; --room-on-desk: var(--lamp-ink); --room-desk-grain: url("./birch.svg") 0 0; }
+html[data-dressed][data-desk="white"] { --room-desk: #ecebe7; --room-on-desk: var(--lamp-ink); --room-desk-grain: url("./white.svg") 0 0; }
+html[data-dressed][data-desk="cork"] { --room-desk: #c8975f; --room-on-desk: var(--lamp-black); --room-desk-grain: url("./cork.svg") 0 0; }
+html[data-dressed][data-desk="felt"] { --room-desk: #2c3d78; --room-desk-grain: radial-gradient(#ffffff17 1px, transparent 1.3px) 0 0 / 7px 7px; }
+html[data-dressed][data-desk="mat"] {
+  --room-desk: #1d6a57; --mat: #ffffff40; --mat-fine: #ffffff1f;
+  --room-desk-grain: linear-gradient(var(--mat) 2px, transparent 2px) 0 0 / 120px 120px, linear-gradient(90deg, var(--mat) 2px, transparent 2px) 0 0 / 120px 120px, linear-gradient(var(--mat-fine) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, var(--mat-fine) 1px, transparent 1px) 0 0 / 24px 24px;
+}
+html[data-dressed][data-paper="ruled"] { --room-lines: repeating-linear-gradient(transparent 0 31px, #7fa0d84d 31px 32px); }
+html[data-dressed][data-paper="grid"] { --room-lines: linear-gradient(#7fa0d838 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, #7fa0d838 1px, transparent 1px) 0 0 / 22px 22px; }
+html[data-dressed][data-paper="dot"] { --room-lines: radial-gradient(#5b6b9655 1.2px, transparent 1.6px) 0 0 / 18px 18px; }
+html[data-dressed][data-writing="onest"] { --room-font: var(--font-onest), system-ui, sans-serif; }
+html[data-dressed][data-writing="schibsted"] { --room-font: var(--font-schibsted), system-ui, sans-serif; }
+html[data-dressed][data-writing="typewriter"] { --room-font: var(--font-typewriter), ui-monospace, monospace; --room-text: 0.98rem; }
+html[data-dressed][data-writing="handwritten"] { --room-font: var(--font-handwritten), "Segoe Print", cursive; }
+
+/* the app's own tokens, as ink on paper: its components (fields, meters, menus, dialogs) read right as they are.
+ * (data-dressed is said twice so that this beats the app's light and dark themes: a room has its own light.) */
+html[data-dressed][data-dressed] :is(body, [data-theme="study"]), .night .sheet {
   color-scheme: light;
-  --focus-ring-color: var(--room-ink);
-  --color-surface: var(--room-paper); --color-surface-sunken: var(--room-wash);
-  --color-elevated: var(--room-paper); --color-elevated-hover: var(--room-paper); --color-raised: var(--room-paper); --color-raised-hover: var(--room-paper);
-  --color-border-subtle: var(--room-line); --color-border: var(--room-line); --color-border-strong: var(--room-ink-soft);
+  --color-surface: var(--room-paper); --color-surface-sunken: color-mix(in srgb, var(--room-ink) 6%, var(--room-paper));
+  --color-elevated: var(--room-paper); --color-elevated-hover: color-mix(in srgb, var(--room-ink) 8%, var(--room-paper));
+  --color-raised: var(--room-paper); --color-raised-hover: color-mix(in srgb, var(--room-ink) 8%, var(--room-paper));
+  --color-border-subtle: color-mix(in srgb, var(--room-ink) 16%, var(--room-paper)); --color-border: color-mix(in srgb, var(--room-ink) 30%, var(--room-paper)); --color-border-strong: color-mix(in srgb, var(--room-ink) 58%, var(--room-paper));
   --color-text: var(--room-ink); --color-text-secondary: var(--room-ink-soft); --color-muted: var(--room-ink-soft);
-  --color-accent: var(--room-accent); --color-accent-text: var(--room-ink); --color-on-accent: var(--room-on-accent);
-  --color-danger-text: var(--room-danger); --color-success-text: var(--room-good); --color-reward: var(--lamp-ochre);
-  --surface-tint: var(--room-wash);
+  --color-accent: var(--room-accent); --color-accent-text: var(--room-link); --color-on-accent: var(--room-on-accent);
+  --color-success: var(--room-good); --color-success-text: var(--room-good); --color-on-success: var(--lamp-white);
+  --color-warning: var(--lamp-ochre-deep); --color-warning-text: var(--lamp-ochre-deep); --color-on-warning: var(--lamp-white);
+  --color-danger: var(--room-danger); --color-danger-text: var(--room-danger); --color-on-danger: var(--lamp-white);
+  --color-reward: var(--lamp-ochre-deep); --color-on-reward: var(--lamp-white);
+  --color-rarity-common: var(--room-ink-soft); --color-rarity-rare: var(--lamp-blue); --color-rarity-epic: #6d2fc0; --color-rarity-legendary: var(--lamp-ochre-deep);
+  --color-scroll-thumb: color-mix(in srgb, var(--room-ink) 26%, transparent); --color-scroll-thumb-hover: color-mix(in srgb, var(--room-ink) 44%, transparent);
+  --highlighter: var(--room-marker);
+  --surface-tint: color-mix(in srgb, var(--room-ink) 4%, transparent);
+  --shadow-panel: 0 0 0 0 transparent; --edge-light: 0 0 0 0 transparent; --light-color: transparent; --light-soft: none; --grain-opacity: 0;
+  --shadow-sm: var(--room-shadow-contact); --shadow-md: var(--room-shadow-contact), 0 10px 18px -8px var(--room-shadow-cast); --shadow-lg: var(--room-shadow-contact), 0 22px 34px -12px var(--room-shadow-cast);
+  --scrim: color-mix(in srgb, var(--lamp-night) 70%, transparent);
+  --radius-sm: 4px; --radius-md: 7px; --radius-lg: 7px; --radius-xl: 3px;
+  --font-sans: var(--room-font); --font-display: var(--room-font); --font-label: var(--room-font); --heading-tracking: -0.01em; --line-height-body: 1.6;
+  --text-xs: 0.84rem; --text-sm: 0.94rem;
+  --focus-ring-color: var(--room-ink); --focus-ring-width: 3px; --focus-ring-offset: 2px;
 }
+/* straight on the wall, the desk or the dock: light words, a brass ring */
+html[data-dressed] :is(.room, .room-dock, .room-lamp--work, .ui-toasts) { --focus-ring-color: var(--room-focus); --focus-ring-offset: 3px; }
+html[data-dressed] .room-paper { --focus-ring-color: var(--room-ink); }

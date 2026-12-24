@@ -29,10 +29,10 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
     { "@type": "ListItem", position: 3, name: f.h1Short, item: absoluteUrl(featurePath(f.slug)) },
   ] };
   return (
-    <div className="landing">
+    <div className="landing night">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(crumbs) }} />
       <SiteHeader links={SITE_LINKS} />
-      <main id="main-content" tabIndex={-1} className="outline-none">
+      <main id="main-content" tabIndex={-1} className="outline-none sheet">
         <section className="landing-hero feature-top" aria-labelledby="feature-h1">
           <div className="landing-hero__copy">
             <nav aria-label="Breadcrumb" className="feature-crumbs">

@@ -1,13 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyLook, currentLook, DEFAULT_LOOK, hasRoom, LOOK_EVENT, readLook, setLook } from "./look";
+import { applyLook, currentLook, DEFAULT_LOOK, hasRoom, LOOK_EVENT, readLook, setLook, USED_BEFORE } from "./look";
 import { readAccent, readThemePref, setAccent, setThemePref, THEME_SCRIPT } from "./theme";
 
 beforeEach(() => localStorage.clear());
-afterEach(() => { delete document.documentElement.dataset.look; });
+afterEach(() => { for (const k of ["look", "frame"]) delete document.documentElement.dataset[k]; document.documentElement.removeAttribute("style"); });
 
 describe("the look", () => {
-  it("is Current for somebody who never chose, and anything unknown in storage reads as that", () => {
-    expect(DEFAULT_LOOK).toBe("current");
+  it("anything unknown in storage reads as Current, never as an error", () => {
     expect(readLook()).toBe("current");
     for (const bad of ["neon", 3, null, { a: 1 }]) { localStorage.setItem("cmai_appearance", JSON.stringify({ look: bad })); expect(readLook()).toBe("current"); }
     localStorage.setItem("cmai_appearance", "not json");
@@ -25,16 +24,51 @@ describe("the look", () => {
     expect(document.documentElement.dataset.look).toBeUndefined();
     window.removeEventListener(LOOK_EVENT, heard);
   });
-  it("is on <html> before the first paint, and only a look that exists gets there", () => {
-    const run = () => { delete document.documentElement.dataset.look; new Function(THEME_SCRIPT)(); return document.documentElement.dataset.look; };
-    localStorage.setItem("cmai_appearance", JSON.stringify({ look: "lamplight" }));
-    expect(run()).toBe("lamplight");
-    localStorage.setItem("cmai_appearance", JSON.stringify({ look: "x\" onload=" }));
-    expect(run()).toBeUndefined();
-    applyLook();
-    expect(currentLook()).toBe("current");
+  describe("before the first paint (THEME_SCRIPT)", () => {
+    const run = () => { const h = document.documentElement; delete h.dataset.look; delete h.dataset.frame; h.removeAttribute("style"); new Function(THEME_SCRIPT)(); return h.dataset.look; };
+    it("somebody new gets Lamplight, once and for good; a browser that knows the app keeps Current", () => {
+      expect(DEFAULT_LOOK).toBe("lamplight");
+      expect(run()).toBe("lamplight");
+      expect(readLook()).toBe("lamplight");                          // written down: using the app doesn't change it later
+      localStorage.setItem("cmai_metadata", "[]");
+      expect(run()).toBe("lamplight");
+      for (const key of USED_BEFORE) {
+        localStorage.clear();
+        localStorage.setItem(key, "{}");
+        expect(run(), key).toBeUndefined();
+        expect(readLook()).toBe("current");
+        expect(run()).toBeUndefined();
+      }
+    });
+    it("only a look that exists gets there, and a room stands in its frame", () => {
+      localStorage.setItem("cmai_appearance", JSON.stringify({ look: "x\" onload=", theme: "dark" }));
+      expect(run()).toBeUndefined();
+      expect(readThemePref()).toBe("dark");
+      localStorage.setItem("cmai_appearance", JSON.stringify({ look: "lamplight" }));
+      run();
+      expect(document.documentElement.dataset.frame).toBe("room");
+    });
+    it("a Custom room paints its own wall and desk, but only from two plain colours; Tiles keeps the usual frame", () => {
+      localStorage.setItem("cmai_appearance", JSON.stringify({ look: "custom" }));
+      localStorage.setItem("cmai_room", JSON.stringify({ paint: ["#102030", "#405060"] }));
+      expect(run()).toBe("custom");
+      expect(document.documentElement.style.getPropertyValue("--look-wall")).toBe("#102030");
+      for (const paint of [["red;} body{", "#405060"], ["#102030"], "x", null]) {
+        localStorage.setItem("cmai_room", JSON.stringify({ paint }));
+        run();
+        expect(document.documentElement.style.getPropertyValue("--look-wall")).toBe("");
+      }
+      localStorage.setItem("cmai_room", JSON.stringify({ layout: "tiles" }));
+      run();
+      expect(document.documentElement.dataset.frame).toBeUndefined();
+      localStorage.setItem("cmai_room", "broken");
+      expect(run()).toBe("custom");
+      applyLook("current");
+      expect(currentLook()).toBe("current");
+    });
   });
-  it("knows which screens have a room so far", () => {
-    expect([hasRoom("/today"), hasRoom("/study"), hasRoom("/quests"), hasRoom(null)]).toEqual([true, false, false, false]);
+  it("dresses Today, Study and Account, never the Hero world or a public page", () => {
+    expect(["/today", "/study", "/account/settings"].map(hasRoom)).toEqual([true, true, true]);
+    expect(["/quests", "/arena", "/", "/login", null].map(hasRoom)).toEqual([false, false, false, false, false]);
   });
 });

@@ -53,11 +53,11 @@ export default async function ChapterPage({ params }: P) {
     { "@type": "ListItem", position: 3, name: c.title, item: absoluteUrl(chapterPath(s, c)) },
   ] };
   return (
-    <div className="landing">
+    <div className="landing night">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(crumbs) }} />
       {isReviewed(c) && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(flashcardJsonLd(s, c)) }} />}
       <SiteHeader links={SITE_LINKS} />
-      <main id="main-content" tabIndex={-1} className="outline-none">
+      <main id="main-content" tabIndex={-1} className="outline-none sheet">
         <article>
           <section className="landing-section landing-section--narrow tool-top" aria-labelledby="ch-h1">
             <nav aria-label="Breadcrumb" className="feature-crumbs">

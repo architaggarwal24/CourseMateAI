@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import Logo from "@/components/brand/Logo";
 import ChampionAvatar from "@/components/champion/ChampionAvatar";
@@ -17,9 +17,12 @@ import { isInFlight } from "@/lib/study/documents";
 import { DOCUMENT_ACCEPT, DOCUMENT_KINDS } from "@/lib/study/formats";
 import { greeting, todaySummary } from "@/lib/study/today";
 import { Clip, cloth, Tick, Window } from "./art";
+import Decor from "./Decor";
 import ReviewDeck from "./ReviewDeck";
-import Room, { Paper, useSky } from "./Room";
-import { ChampionThing, DialThing, PlantThing, RadioThing } from "./Things";
+import Room, { Paper } from "./Room";
+import { CatThing, ChampionThing, DialThing, MugThing, PlantThing, RadioThing } from "./Things";
+import { useStudio } from "./studio";
+import { useRoom, useSky } from "./useRoom";
 
 // news from the Hero world: after the day's own work, and its code (the pixel engine) after the page
 const InvasionTeaser = dynamic(() => import("@/components/play/BridgeCards").then((m) => m.InvasionTeaser), { ssr: false });
@@ -29,29 +32,39 @@ const stem = (name: string) => name.replace(/\.[a-z0-9]{2,5}$/i, "");
 const pdfs = (n: number) => `${n} PDF${n === 1 ? "" : "s"}`;
 
 /**
- * Today in Lamplight (DESIGN.md): the same day as TodayView, from the same data and handlers (useToday), laid out as a
+ * Today in a room (DESIGN.md), Lamplight's or the student's own: the same day as TodayView, from the same data and handlers (useToday), laid out as a
  * desk. The review card is in the light; where you left off and the quests lie beside it; the timer, radio, streak and
  * champion stand along the back; your PDFs are books. Further down: courses, adding files, your hero, and news.
  */
 export default function RoomToday() {
   const { name, now, review, hud, quests, questsDone, questsLeft, xpPct, courses, coursesLoaded, latest, upload, addFiles, dragging, session, continueHref } = useToday();
   const { level, coins, streakDays, streakFreezes } = hud;
-  const sky = useSky();
+  const config = useRoom(), sky = useSky(config.time), { things } = config;
   const rain = useFocusMode((s) => s.sound === "rain");
-  const toHero = usePortalHref("hero");
+  const toHero = usePortalHref("hero"), studio = useStudio((st) => st.open);
   const ready = hud._lastRefresh > 0 || quests.length > 0;
-  // the radio is this room's: it goes quiet when you leave, unless the focus clock (and its bar, with the sounds) comes along
-  useEffect(() => () => { const f = useFocusMode.getState(); if (!f.on && f.sound !== "off") f.setSound("off"); }, []);
 
   // the shelf: the latest PDFs, whichever course they are in
   const books = courses.flatMap((c) => c.documents).filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i).slice(0, 3);
   const title = session ? session.title ?? "Your document" : latest?.name;
 
+  // along the desk's back edge, in this order; the cat sleeps on the shelf (on the window sill where the shelf doesn't fit, room.css), or beside them
+  const row = [
+    things.includes("plant") && <PlantThing key="plant" streak={streakDays} freezes={streakFreezes} bloom={quests.length > 0 && questsLeft === 0} />,
+    things.includes("radio") && <RadioThing key="radio" />,
+    things.includes("timer") && <DialThing key="timer" />,
+    things.includes("champion") && <ChampionThing key="champion" level={level} />,
+    things.includes("mug") && <MugThing key="mug" />,
+    things.includes("cat") && config.window === "none" && !things.includes("shelf") && <CatThing key="cat" />,
+  ].filter(Boolean);
+
   return (
-    <Room sky={sky} tall behind={
+    <Room config={config} sky={sky} behind={
       <>
-        <div className="room-window"><Window sky={sky} rain={rain} /></div>
-        <div className="room-shelf">
+        {config.window !== "none" && (
+          <div className="room-window"><Window view={config.window} sky={sky} rain={rain} />{things.includes("cat") && <CatThing sill />}</div>
+        )}
+        {things.includes("shelf") && <div className="room-shelf">
           {books.map((d) => (
             <Link key={d.id} href={ROUTES.studyTab("chat", undefined, d.id)} className="room-book" title={d.filename} data-state={d.status === "failed" ? "failed" : isInFlight(d.status as never) ? "reading" : undefined}
               style={{ "--cloth": cloth(d.id) } as CSSProperties} aria-label={`Open ${d.filename}${isInFlight(d.status as never) ? ", still being read" : d.status === "failed" ? ", couldn't be read" : ""}`}>
@@ -61,7 +74,9 @@ export default function RoomToday() {
           {latest
             ? <button type="button" className="room-book room-book--add" onClick={upload.pick} disabled={upload.uploading}><span>{upload.uploading ? "Uploading" : "Add a PDF"}</span></button>
             : coursesLoaded && <Link href={ROUTES.study} className="room-book room-book--add"><span>New course</span></Link>}
-        </div>
+          {things.includes("cat") && <CatThing sill />}
+        </div>}
+        {(config.stickers.length > 0 || config.chalk.length > 0 || studio) && <Decor stickers={config.stickers} chalk={config.chalk} />}
       </>
     }>
       <DropOverlay show={dragging && !!latest} title={latest ? `Drop files into ${latest.name}` : "Drop files"} hint={`${DOCUMENT_KINDS}. Release to upload`} />
@@ -109,12 +124,7 @@ export default function RoomToday() {
         </div>
       </div>
 
-      <div className="room-things">
-        <PlantThing at={0} streak={streakDays} freezes={streakFreezes} bloom={quests.length > 0 && questsLeft === 0} />
-        <RadioThing at={1} />
-        <DialThing at={2} />
-        <ChampionThing at={3} level={level} />
-      </div>
+      <div className="room-things" style={{ "--n": Math.max(4, row.length) } as CSSProperties}>{row}</div>
 
       <div className="room-lower">
         <section className="room-courses" aria-labelledby="room-courses">
