@@ -5,46 +5,48 @@
 //   data-look="lamplight" | "custom"   the look (Current has none)
 //   data-frame="room"                  the app stands in a room: its own dock instead of the side panel and tab bar
 //                                      (Lamplight, and Custom unless its layout is "tiles")
+import { APPEARANCE_KEY, readAppearance, saveAppearance } from "./appearance";
 import { areaOf } from "./routes";
 
-const LOOKS = ["current", "lamplight", "custom"] as const;
+export const LOOKS = ["current", "lamplight", "custom"] as const;
 export type Look = (typeof LOOKS)[number];
 
 /** Somebody who never chose and is new here gets Lamplight; anyone who already uses the app keeps Current (below). */
 export const DEFAULT_LOOK: Look = "lamplight";
 
-const KEY = "cmai_appearance";
-const ROOM = "cmai_room";
+/** Where the Custom room is kept (lib/looks/room.ts). */
+export const ROOM_KEY = "cmai_room";
 export const LOOK_EVENT = "cmai:look";
 /** Signs that this browser has been used with the app before the looks existed: settings, saved sessions, the last page. */
-export const USED_BEFORE = [KEY, "cmai_metadata", "cmai_world_study", "cmai_world_hero"] as const;
+export const USED_BEFORE = [APPEARANCE_KEY, "cmai_metadata", "cmai_world_study", "cmai_world_hero"] as const;
 
-function readPrefs(): Record<string, unknown> {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) || "{}");
-    return v && typeof v === "object" ? v : {};
-  } catch { return {}; }
-}
 const isLook = (v: unknown): v is Look => (LOOKS as readonly unknown[]).includes(v);
 
 /** The saved look. THEME_SCRIPT writes one down on the first visit, so "nothing saved" is only a blocked storage. */
 export function readLook(): Look {
-  const v = readPrefs().look;
+  const v = readAppearance().look;
   return isLook(v) ? v : "current";
 }
-const isTiles = (): boolean => { try { return JSON.parse(localStorage.getItem(ROOM) || "{}")?.layout === "tiles"; } catch { return false; } };
+/** The Custom room as it was saved: its layout, and the two flat colours painted before its code has loaded (the wall, and
+ *  the desk under it). */
+function savedRoom(): { layout?: string; paint?: [string, string] } {
+  try { return JSON.parse(localStorage.getItem(ROOM_KEY) || "{}") ?? {}; } catch { return {}; }
+}
 
 /** Show a look on <html>. */
 export function applyLook(look: Look = readLook()) {
-  const d = document.documentElement.dataset;
-  if (look !== "custom") for (const v of ["--look-wall", "--look-desk"]) document.documentElement.style.removeProperty(v);
+  const d = document.documentElement.dataset, room = look === "custom" ? savedRoom() : {};
+  for (const [i, v] of ["--look-wall", "--look-desk"].entries()) {
+    const paint = room.paint?.[i];
+    if (paint) document.documentElement.style.setProperty(v, paint); else document.documentElement.style.removeProperty(v);
+  }
   if (look === "current") { delete d.look; delete d.frame; return; }
   d.look = look;
-  if (look === "custom" && isTiles()) delete d.frame; else d.frame = "room";
+  if (room.layout === "tiles") delete d.frame; else d.frame = "room";
 }
 
 export function setLook(look: Look) {
-  try { localStorage.setItem(KEY, JSON.stringify({ ...readPrefs(), look })); } catch { /* private mode: still applies */ }
+  saveAppearance({ look });
   applyLook(look);
   window.dispatchEvent(new CustomEvent(LOOK_EVENT, { detail: look }));
 }

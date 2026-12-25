@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-// The daily chest (Stage R3): once a day, coins (a streak adds up to double), often a potion, sometimes a skin.
+// The daily chest: once a day, coins (a streak adds up to double), often a potion, sometimes a skin.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as chestRoute from "@/app/api/v1/chest/route";
 import * as openRoute from "@/app/api/v1/chest/open/route";

@@ -1,4 +1,4 @@
-// The concept map (backend routers/concept_maps.py, services/concept_map_service.py): one cached AI pass per
+// The concept map (server/study/concept-maps.ts): one cached AI pass per
 // document, merged for a course, coloured by mastery heat. Drawn as a mind map (components/map/*).
 import { api } from "@/lib/api/client";
 
@@ -19,14 +19,12 @@ export interface ConceptMap {
 
 /** What the map is now. Never starts any work. */
 export async function fetchConceptMap(scopeId: string): Promise<ConceptMap> {
-  const { data } = await api.GET("/concept-map", { params: { query: { session_id: scopeId } } });
-  return data as unknown as ConceptMap;
+  return api.GET<ConceptMap>("/concept-map", { query: { session_id: scopeId } });
 }
 
 /** Make the map of every document in the scope that has none yet (one AI pass each, cached). Answers when done. */
 export async function buildConceptMap(scopeId: string): Promise<ConceptMap> {
-  const { data } = await api.POST("/concept-map", { body: { session_id: scopeId } });
-  return data as unknown as ConceptMap;
+  return api.POST<ConceptMap>("/concept-map", { body: { session_id: scopeId } });
 }
 
 const HEAT_LABELS: Record<Heat, string> = { new: "Not tried yet", weak: "Weak", learning: "Learning", strong: "Strong" };
@@ -58,7 +56,7 @@ export function neighbours(id: string, relations: MapRelation[]): string[] {
   return [...out];
 }
 
-// ── Mind map layout (round 7) ─────────────────────────────────────────────────────────────────────────────────
+// ── Mind map layout ─────────────────────────────────────────────────────────────────────────────────
 // The subject in the middle; its main ideas branch out to both sides; every other concept hangs off the main idea
 // it is most directly linked to (a breadth-first walk over the relations from all the main ideas at once). Each
 // side is a tidy left-to-right tree, so nothing ever overlaps and every label is whole.
@@ -123,7 +121,7 @@ export function layoutMindMap(subject: string, concepts: MapConcept[], relations
   let covered = reach(hubs);
   const loners: string[] = [];
   const rest = concepts.filter((c) => c.id !== umbrella);
-  for (const c of [...rest].sort(rank)) {
+  for (const c of rest.toSorted(rank)) {
     if (covered.has(c.id)) continue;
     if (!degree(c.id)) { loners.push(c.id); continue; }
     hubs.push(c.id);
@@ -160,7 +158,7 @@ export function layoutMindMap(subject: string, concepts: MapConcept[], relations
   const top = children.get(MIND_ROOT) ?? [];
   const rows = { 1: 0, [-1]: 0 } as Record<1 | -1, number>;
   const sideOf = new Map<string, 1 | -1>();
-  for (const b of [...top].sort((a, c) => leaves(c) - leaves(a) || top.indexOf(a) - top.indexOf(c))) {
+  for (const b of top.toSorted((a, c) => leaves(c) - leaves(a) || top.indexOf(a) - top.indexOf(c))) {
     const s: 1 | -1 = rows[1] <= rows[-1] ? 1 : -1;
     sideOf.set(b, s); rows[s] += leaves(b);
   }

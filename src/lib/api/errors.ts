@@ -1,8 +1,8 @@
 // ── Error contract ────────────────────────────────────────────────────────────
-// Every non-2xx response from the backend has this body (see backend/errors.py):
+// Every non-2xx response has this body (server/errors.ts):
 //   { "error": { "code": string, "message": string, "action": ApiErrorAction, "details": object | null } }
 // This file is the only place that knows that shape; everything else uses ApiError / apiErrorMessage.
-export type ApiErrorAction = "settings" | "relogin" | "retry" | "reupload" | "plans" | null;
+export type ApiErrorAction = "relogin" | "retry" | "reupload" | "plans" | null;
 
 export interface ApiErrorPayload {
   code: string;
@@ -11,16 +11,13 @@ export interface ApiErrorPayload {
   details: Record<string, any> | null;
 }
 
-const ACTIONS = ["settings", "relogin", "retry", "reupload", "plans"];
+const ACTIONS = ["relogin", "retry", "reupload", "plans"];
 
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly action: ApiErrorAction;
   readonly details: Record<string, any> | null;
-  // Convenience fields read out of `details` (provider_quota: usage_url / provider).
-  readonly usageUrl: string;
-  readonly provider: string;
   /** Whole seconds to wait before retrying (rate_limited): details.retry_after_seconds, else the Retry-After header. */
   readonly retryAfter: number | null;
 
@@ -31,8 +28,6 @@ export class ApiError extends Error {
     this.code = payload.code;
     this.action = payload.action;
     this.details = payload.details;
-    this.usageUrl = String(payload.details?.usage_url ?? "");
-    this.provider = String(payload.details?.provider ?? "");
     this.retryAfter = readSeconds(payload.details?.retry_after_seconds) ?? readSeconds(retryAfterHeader);
   }
 }
@@ -76,3 +71,7 @@ export function parseApiError(
 export function apiErrorMessage(body: unknown, fallback: string): string {
   return readPayload(body)?.message ?? fallback;
 }
+
+/** The plan a refused feature comes with ("Sage"), when that is why the request failed; null for any other failure. */
+export const lockedPlan = (error: unknown): string | null =>
+  error instanceof ApiError && error.code === "feature_locked" ? String(error.details?.required_tier_name ?? "a higher") : null;

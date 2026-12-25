@@ -1,8 +1,8 @@
-// Password hashing for the Worker (Phase 4.1). Better Auth's default (scrypt in JavaScript) needs far more CPU than
+// Password hashing for the Worker. Better Auth's default (scrypt in JavaScript) needs far more CPU than
 // the Workers Free plan's 10 ms a request, so passwords use PBKDF2-SHA256 from Web Crypto, which runs natively.
 //   format: pbkdf2-sha256$<iterations>$<salt, base64url>$<hash, base64url>
-// The iteration count is kept in each hash: raise PASSWORD_HASH_ITERATIONS (Workers allows at most 100,000) after
-// moving to Workers Paid and each password is re-hashed at its next sign-in (needsRehash).
+// The iteration count is kept in each hash: PASSWORD_HASH_ITERATIONS can be raised (Workers allows at most 100,000) after
+// moving to Workers Paid. New passwords then use it; the ones already stored keep verifying with their own count.
 
 const MAX_ITERATIONS = 100_000;            // Cloudflare's limit for PBKDF2
 const DEFAULT_ITERATIONS = 20_000;         // about 5-10 ms of CPU: inside the free plan's budget
@@ -56,9 +56,4 @@ export async function verifyPassword({ hash, password }: { hash: string; passwor
   let diff = 0;
   for (let i = 0; i < got.length; i++) diff |= got[i] ^ parsed.digest[i];       // constant time
   return diff === 0;
-}
-
-export function needsRehash(hash: string, iterations: number): boolean {
-  const parsed = parse(hash);
-  return !parsed || parsed.iterations < iterations;
 }

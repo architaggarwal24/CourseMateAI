@@ -5,7 +5,7 @@ import { act, cleanup, render } from "@testing-library/react";
 const api = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }));
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn(), dismiss: vi.fn() }));
 vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), rawApi: api }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<typeof import("@/components/ui/Toast")>()), toast: toasts }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<typeof import("@/lib/toast")>()), toast: toasts }));
 
 import { AuthProvider, useAuth } from "./AuthContext";
 
@@ -18,6 +18,7 @@ beforeEach(() => {
   api.GET.mockResolvedValue({ data: undefined, response: new Response(null, { status: 401 }) });
   vi.stubGlobal("location", { ...window.location, assign });
   localStorage.setItem("cmai_session_chat", "x");
+  localStorage.setItem("cmai_champion", "{}");
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); localStorage.clear(); });
 
@@ -26,6 +27,32 @@ async function signOut() {
   await act(async () => { await auth.logout(); });
 }
 
+describe("who is signed in", () => {
+  const ada = { data: { user_id: 7, username: "ada" }, response: new Response(null, { status: 200 }) };
+  const opened = async () => { await act(async () => { render(<AuthProvider><Grab /></AuthProvider>); }); };
+
+  it("a server that is failing doesn't sign you out; its 401 does", async () => {
+    api.GET.mockResolvedValue(ada);
+    await opened();
+    expect(auth.user?.username).toBe("ada");
+    for (const failing of [() => api.GET.mockResolvedValue(res(503)), () => api.GET.mockResolvedValue(res(429)), () => api.GET.mockRejectedValue(new TypeError("offline"))]) {
+      failing();
+      await act(async () => { await auth.refresh(); });
+      expect(auth.user?.username).toBe("ada");
+      expect(auth.unreachable).toBe(true);
+    }
+    api.GET.mockResolvedValue(res(401));
+    await act(async () => { await auth.refresh(); });
+    expect([auth.user, auth.unreachable]).toEqual([null, false]);
+  });
+
+  it("on a first visit, a failing server is not a signed-out answer", async () => {
+    api.GET.mockResolvedValue(res(500));
+    await opened();
+    expect([auth.user, auth.unreachable]).toEqual([null, true]);
+  });
+});
+
 describe("logout", () => {
   it("clears the browser and goes home once the server ends the session", async () => {
     api.POST.mockResolvedValue(res(200));
@@ -33,6 +60,7 @@ describe("logout", () => {
     expect(api.POST).toHaveBeenCalledTimes(1);
     expect(assign).toHaveBeenCalledWith("/");
     expect(localStorage.getItem("cmai_session_chat")).toBeNull();
+    expect(localStorage.getItem("cmai_champion")).toBeNull();
   });
 
   it("treats 401 (no session left) as signed out", async () => {

@@ -10,7 +10,8 @@ import type { CurrentUser, RequestContext } from "../context";
 import { manaOrders } from "../db/schema";
 import { HttpError } from "../http";
 import { paymentsOff, provider } from "./billing";
-import { tierFor, TIER_NAMES } from "./plans";
+import { canBuyMana, tierFor } from "../plans";
+import { TIER_NAMES } from "@/lib/account/plan-tiers";
 import { creditOrder, MANA_MICRO_USD, packById, walletOf } from "./wallet";
 
 export async function checkoutMana(ctx: RequestContext, user: CurrentUser, packId: unknown) {
@@ -19,7 +20,7 @@ export async function checkoutMana(ctx: RequestContext, user: CurrentUser, packI
   const pack = packById(packId);
   if (!pack) throw new HttpError(400, "invalid_pack", "Choose one of the Mana packs.");
   const tier = await tierFor(ctx.db, user);
-  if (tier === "apprentice") {
+  if (!canBuyMana(tier)) {
     throw new HttpError(403, "mana_paid_plans_only", "Mana is for Scholar, Sage and Archmage. Upgrade your plan to top up.", "plans");
   }
   const order = await p.createOrder(user.id, pack.id, pack.inr * 100);

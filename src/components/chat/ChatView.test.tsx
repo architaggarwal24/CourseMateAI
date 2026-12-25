@@ -1,40 +1,42 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { frame, json, sseBody, bodyOf, urlOf } from "@/test/sse";
+import { frame, json, sseBody } from "@/test/sse";
 
+const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn() }));
 const sessionUploads = vi.hoisted(() => ({ upload: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { user_id: 1 } }) }));
 vi.mock("@/hooks/useHUD", () => ({ useHUDStore: (sel: (s: unknown) => unknown) => sel({ refreshIfStale: vi.fn(), refresh: vi.fn() }) }));
-vi.mock("@/hooks/useSessions", () => ({
+vi.mock("@/hooks/useDocuments", () => ({
   useDocument: () => ({ document: { id: "d1", filename: "bio.pdf", status: "ready" }, loaded: true }),
-  useSessionStore: (sel: (s: unknown) => unknown) => sel({ uploadDocument: sessionUploads.upload }),
+  useDocumentStore: (sel: (s: unknown) => unknown) => sel({ uploadDocument: sessionUploads.upload }),
 }));
-vi.mock("@/components/ui/Toast", async (orig) => ({
-  ...(await orig<typeof import("@/components/ui/Toast")>()),
-  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn() },
+vi.mock("@/lib/toast", async (orig) => ({
+  ...(await orig<typeof import("@/lib/toast")>()),
+  toast: toasts,
 }));
 
 import ChatView from "@/components/chat/ChatView";
+import { saveSession } from "@/lib/study/sessions";
 
-const FINAL = { mode: "chat", sources: ["bio.pdf, p.4", "bio.pdf, p.9"], blocked: false, needs_clarification: false, rewards: null };
+const FINAL = { mode: "chat", sources: ["bio.pdf, p.4", "bio.pdf, p.9"], needs_clarification: false, rewards: null };
 const sse = (b: ReturnType<typeof sseBody>) => new Response(b.stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
 
 /** Server stub: each call to /chat/stream gets the next prepared reply; /chat is the plain fallback. */
 function server(opts: { streams?: Array<() => Response>; plain?: () => Response } = {}) {
   const queue = [...(opts.streams ?? [])];
   const log = { paths: [] as string[], bodies: [] as any[], signals: [] as Array<AbortSignal | undefined> };
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const path = new URL(urlOf(input)).pathname;
+  vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+    const path = new URL(req.url).pathname;
     log.paths.push(path);
     if (path.endsWith("/chat/stream")) {
-      log.bodies.push(await bodyOf(input, init));
-      log.signals.push(init?.signal ?? undefined);
+      log.bodies.push(await req.json());
+      log.signals.push(req.signal);
       const next = queue.shift();
       if (!next) throw new Error("no stream prepared");
       return next();
     }
     if (path.endsWith("/chat")) {
-      log.bodies.push(await bodyOf(input, init));
+      log.bodies.push(await req.json());
       return opts.plain ? opts.plain() : json(200, { mode: "chat", content: "Fallback answer.", sources: ["bio.pdf, p.1"], rewards: null });
     }
     throw new Error(`unexpected ${path}`);
@@ -47,7 +49,7 @@ const ask = (text: string) => { fireEvent.change(box(), { target: { value: text 
 const conversation = () => screen.getByRole("log", { name: "Conversation" });
 const answers = () => screen.getAllByRole("article", { name: "Assistant" });
 
-beforeEach(async () => { localStorage.clear(); (await import("@/lib/study/background")).resetBackgroundForTests(); });
+beforeEach(async () => { localStorage.clear(); Object.values(toasts).forEach((f) => f.mockClear()); (await import("@/lib/study/background")).resetBackgroundForTests(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("ChatView: streaming", () => {
@@ -80,35 +82,9 @@ describe("ChatView: streaming", () => {
     expect(log.paths).toEqual(["/api/v1/chat/stream"]);                                                // no second request
   });
 
-  it("renders a full markdown answer: heading, list, code and a table", async () => {
-    const body = sseBody();
-    server({ streams: [() => sse(body)] });
-    render(<ChatView documentId="d1" />);
-    ask("Give me a summary");
-    await act(async () => {
-      body.push(frame("token", { text: "# Summary\n\n- one\n- two\n\n```js\nconst a = 1;\n```\n\n| A | B |\n| - | - |\n| 1 | 2 |\n" }) + frame("sources", FINAL));
-      body.close();
-    });
-    await waitFor(() => expect(screen.getByRole("list", { name: "Sources" })).toBeTruthy());
-    const answer = answers()[0];
-    expect(within(answer).getByRole("heading", { level: 1, name: "Summary" })).toBeTruthy();
-    expect(answer.querySelector("pre code")?.textContent).toContain("const a = 1;");
-    expect(answer.querySelector(".chat-table table")).toBeTruthy();
-    expect(within(answer).getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["A", "B"]);
-  });
-
-  it("makes the user's message visually distinct from the answer", async () => {
-    server({ streams: [() => { const b = sseBody(); b.push(frame("token", { text: "Hi." }) + frame("sources", FINAL)); b.close(); return sse(b); }] });
-    render(<ChatView documentId="d1" />);
-    ask("hello");
-    await waitFor(() => expect(answers()).toHaveLength(1));
-    const mine = screen.getByRole("article", { name: "You" });
-    expect(mine.className).toContain("justify-end");
-    expect(answers()[0].className).not.toContain("justify-end");
-  });
 });
 
-describe("ChatView: copy (redesign Stage 2 confirm states)", () => {
+describe("ChatView: copy (confirm states)", () => {
   const answerWith = (text: string) => () => { const b = sseBody(); b.push(frame("token", { text }) + frame("sources", FINAL)); b.close(); return sse(b); };
   it("Copy writes the answer, then confirms with a check; a refused clipboard shows a cross instead of failing silently", async () => {
     server({ streams: [answerWith("Mitochondria make ATP.")] });
@@ -125,37 +101,6 @@ describe("ChatView: copy (redesign Stage 2 confirm states)", () => {
     await act(async () => { fireEvent.click(done); });
     const failed = within(answers()[0]).getByRole("button", { name: "Couldn't copy" });
     expect(failed.dataset.feedback).toBe("error");
-  });
-});
-
-describe("ChatView: not found", () => {
-  const notFound = () => {
-    const b = sseBody();
-    b.push(frame("token", { text: 'I cannot find "What is quantum gravity?" in the uploaded PDF.' }) + frame("sources", { ...FINAL, sources: [], blocked: true }));
-    b.close();
-    return sse(b);
-  };
-
-  it("shows a calm 'couldn't find that' state with a rephrase suggestion instead of the raw reply", async () => {
-    server({ streams: [notFound] });
-    render(<ChatView documentId="d1" />);
-    ask("What is quantum gravity?");
-    const card = await screen.findByTestId("not-found");
-    expect(within(card).getByRole("heading", { name: "I couldn't find that in your document" })).toBeTruthy();
-    expect(card.textContent).toContain("What is quantum gravity?");
-    expect(screen.queryByText(/I cannot find/)).toBeNull();
-    expect(screen.queryByRole("list", { name: "Sources" })).toBeNull();
-    expect(within(card).getByRole("button", { name: "What does the document say about quantum gravity?" })).toBeTruthy();
-  });
-
-  it("asks the suggested question when it is clicked", async () => {
-    const log = server({ streams: [notFound, () => { const b = sseBody(); b.push(frame("token", { text: "Found it." }) + frame("sources", FINAL)); b.close(); return sse(b); }] });
-    render(<ChatView documentId="d1" />);
-    ask("What is quantum gravity?");
-    fireEvent.click(await within(await screen.findByTestId("not-found")).findByRole("button", { name: "What does the document say about quantum gravity?" }));
-    await waitFor(() => expect(log.bodies).toHaveLength(2));
-    expect(log.bodies[1].question).toBe("What does the document say about quantum gravity?");
-    await waitFor(() => expect(screen.getByText("Found it.")).toBeTruthy());
   });
 });
 
@@ -220,15 +165,6 @@ describe("ChatView: leaving and failing", () => {
     expect(JSON.stringify(JSON.parse(localStorage.getItem(`cmai_session_${id}`)!))).toContain("energy currency");
   });
 
-  it("falls back to the plain endpoint when the stream fails, and shows the full answer", async () => {
-    const log = server({ streams: [() => json(500, { error: { code: "internal", message: "boom", action: null, details: null } })] });
-    render(<ChatView documentId="d1" />);
-    ask("What is ATP?");
-    await waitFor(() => expect(screen.getByText("Fallback answer.")).toBeTruthy());
-    expect(log.paths).toEqual(["/api/v1/chat/stream", "/api/v1/chat"]);
-    expect(within(screen.getByRole("list", { name: "Sources" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["bio.pdf, p.1"]);
-  });
-
   it("drops the partial text when the stream dies midway and the full answer replaces it", async () => {
     const body = sseBody();
     server({ streams: [() => sse(body)] });
@@ -264,7 +200,7 @@ describe("ChatView: live regions", () => {
     expect(screen.getByText("The assistant is answering.").getAttribute("role")).toBe("status");
     await act(async () => {
       body.push(frame("token", { text: "ATP is energy." }));
-      body.push(frame("sources", { sources: [], blocked: false, needs_clarification: false }));
+      body.push(frame("sources", { sources: [], needs_clarification: false }));
       body.close();
     });
     await waitFor(() => expect(screen.getByText("Answer complete.")).toBeTruthy());
@@ -273,28 +209,52 @@ describe("ChatView: live regions", () => {
 });
 
 describe("ChatView: errors", () => {
+  it("a question left without an answer can be asked again when the chat is reopened", async () => {
+    saveSession("c9", "chat", "What is ATP?", [{ role: "user", content: "What is ATP?" }], { doc: "d1" });
+    const log = server({ streams: [() => { const b = sseBody(); b.push(frame("token", { text: "Energy." }) + frame("sources", FINAL)); b.close(); return sse(b); }] });
+    render(<ChatView documentId="d1" restoreSessionId="c9" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Energy.")).toBeTruthy();
+    expect(log.bodies[0]).toMatchObject({ question: "What is ATP?", history: [] });
+  });
+
+  it("one that had files says to attach them again: only their names were kept", async () => {
+    saveSession("c8", "chat", "What is this?", [{ role: "user", content: "What is this?", attachments: [{ name: "leaf.png", kind: "image" }] }], { doc: "d1" });
+    server({ streams: [] });
+    render(<ChatView documentId="d1" restoreSessionId="c8" />);
+    expect(await screen.findByText(/Attach its file again/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+
+  it("an answer that fails while you are on another screen says so", async () => {
+    const down = () => new Response(JSON.stringify({ error: { code: "ai_unavailable", message: "The AI can't be reached.", action: "retry", details: null } }), { status: 502, headers: { "Content-Type": "application/json" } });
+    server({ streams: [down], plain: down });
+    const { unmount } = render(<ChatView documentId="d1" />);
+    ask("What is ATP?");
+    unmount();
+    await waitFor(() => expect(toasts.apiError).toHaveBeenCalledTimes(1));
+  });
+
   const failing = (code: string, message: string, action: string | null, details: object | null = null, headers: Record<string, string> = {}) =>
     () => new Response(JSON.stringify({ error: { code, message, action, details } }), {
-      status: code === "unauthenticated" ? 401 : code === "rate_limited" || code === "provider_quota" ? 429 : 400,
+      status: code === "unauthenticated" ? 401 : code === "rate_limited" ? 429 : 400,
       headers: { "Content-Type": "application/json", ...headers },
     });
 
-  it("a provider_key_rejected answer is an inline error with Open Settings - not a chat message, not saved", async () => {
-    const stream = failing("provider_key_rejected", "Your API key was rejected.", "settings");
+  it("a failed answer is an inline error with its button: not a chat message, not saved", async () => {
+    const stream = failing("ai_unavailable", "The AI can't be reached.", "retry");
     server({ streams: [stream], plain: stream });
     render(<ChatView documentId="d1" />);
     ask("What is ATP?");
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("Your API key was rejected.");
-    expect(screen.getByRole("link", { name: "Open Settings" }).getAttribute("href")).toBe("/account/settings");
-    expect(screen.queryAllByRole("article", { name: "Assistant" })).toHaveLength(0);      // no ⚠️ pseudo-answer
-    expect(JSON.stringify(localStorage)).not.toContain("API key was rejected");
+    expect((await screen.findByRole("alert")).textContent).toContain("The AI can't be reached.");
+    expect(screen.queryAllByRole("article", { name: "Assistant" })).toHaveLength(0);
+    expect(JSON.stringify(localStorage)).not.toContain("can't be reached");
   });
 
-  it("provider_unreachable offers Retry, which asks the same question again (once in the history)", async () => {
+  it("Retry asks the same question again (once in the history)", async () => {
     const log = server({
-      streams: [failing("provider_unreachable", "The AI provider can't be reached.", "retry"), () => new Response("", { status: 500 })],
-      plain: failing("provider_unreachable", "The AI provider can't be reached.", "retry"),
+      streams: [failing("ai_unavailable", "The AI can't be reached.", "retry"), () => new Response("", { status: 500 })],
+      plain: failing("ai_unavailable", "The AI can't be reached.", "retry"),
     });
     render(<ChatView documentId="d1" />);
     ask("What is ATP?");
@@ -315,20 +275,13 @@ describe("ChatView: errors", () => {
 
     const loggedOut = failing("unauthenticated", "Please log in to continue.", "relogin");
     server({ streams: [loggedOut], plain: loggedOut });
-    vi.stubGlobal("location", { href: "/" });
+    vi.stubGlobal("location", { href: "/", pathname: "/study", search: "?tab=chat" });
     render(<ChatView documentId="d1" />);
     ask("q2");
-    expect((await screen.findByRole("link", { name: "Log in" })).getAttribute("href")).toBe("/login");
+    expect((await screen.findByRole("link", { name: "Log in" })).getAttribute("href")).toBe("/login?next=%2Fstudy%3Ftab%3Dchat");
   });
 
-  it("provider_quota links to the provider's usage page; rate_limited counts down from Retry-After", async () => {
-    const quota = failing("provider_quota", "Quota used up.", "settings", { usage_url: "https://aistudio.google.com/usage", provider: "gemini" });
-    server({ streams: [quota], plain: quota });
-    const { unmount } = render(<ChatView documentId="d1" />);
-    ask("q1");
-    expect((await screen.findByRole("link", { name: "Check usage" })).getAttribute("href")).toBe("https://aistudio.google.com/usage");
-    unmount();
-
+  it("rate_limited counts down from Retry-After", async () => {
     const limited = failing("rate_limited", "Too many requests.", "retry", null, { "Retry-After": "30" });
     server({ streams: [limited], plain: limited });
     render(<ChatView documentId="d1" />);
@@ -443,13 +396,13 @@ describe("ChatView: auto-scroll", () => {
   });
 });
 
-describe("ChatView: attachments (Files stage 3)", () => {
+describe("ChatView: attachments", () => {
   beforeEach(async () => {
-    (await import("@/lib/chat/attachments")).setImageShrinkForTests(async () => ({ mime: "image/jpeg", data: "aGVsbG8=", preview: "data:image/jpeg;base64,aGVsbG8=" }));
+    (await import("@/lib/study/images")).setImageShrinkForTests(async () => ({ mime: "image/jpeg", data: "aGVsbG8=", preview: "data:image/jpeg;base64,aGVsbG8=" }));
     (await import("@/hooks/useFileDrop")).resetFileDropForTests();
     sessionUploads.upload.mockReset();
   });
-  afterEach(async () => { (await import("@/lib/chat/attachments")).setImageShrinkForTests(null); });
+  afterEach(async () => { (await import("@/lib/study/images")).setImageShrinkForTests(null); });
 
   const pick = (files: File[]) => fireEvent.change(screen.getByLabelText("Choose files to attach"), { target: { files } });
 

@@ -17,7 +17,7 @@ export function weatherOf(streakDays: number, lastActiveUtc: string | null | und
 }
 
 /**
- * The world behind the Hero panel (the two worlds, Stage 4): a flat pixel scene - sky, the arena's silhouette, two
+ * The world behind the Hero panel: a flat pixel scene - sky, the arena's silhouette, two
  * torches - that follows your clock (dawn, day, dusk, night with stars) and your streak (clear, clouds, rain).
  * Decorative: screen readers skip it; it never moves under reduced motion.
  */

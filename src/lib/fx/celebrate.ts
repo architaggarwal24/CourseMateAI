@@ -1,4 +1,4 @@
-// Reward ceremonies (Stage R3), one place to ask for them from anywhere: a shower of coins, an achievement banner,
+// Reward ceremonies, one place to ask for them from anywhere: a shower of coins, an achievement banner,
 // the level-up screen. The overlays that draw them are mounted once in the app shell (components/fx).
 import { create } from "zustand";
 import { sfxLater as sfx } from "@/lib/sound/later";

@@ -1,4 +1,3 @@
-// One Boss Rush / Survival.
 import { requireUser } from "@/server/context";
 import { api } from "@/server/route";
 import * as A from "@/server/game/arena-api";

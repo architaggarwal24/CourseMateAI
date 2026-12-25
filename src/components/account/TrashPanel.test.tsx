@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-// UX details #2: Restore takes the row away at once and puts it back if the server refuses.
+// Restore takes the row away at once and puts it back if the server refuses.
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn(), dismiss: vi.fn() }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<typeof import("@/components/ui/Toast")>()), toast: toasts }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<typeof import("@/lib/toast")>()), toast: toasts }));
 const trash = vi.hoisted(() => ({ fetchTrash: vi.fn(), restoreItem: vi.fn(), deleteForever: vi.fn() }));
 vi.mock("@/lib/study/trash", () => trash);
 

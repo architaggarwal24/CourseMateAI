@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PixelBuffer } from "./buffer";
 import { hex, ramp, unpack } from "./color";
 import { BOSSES, BOSS_ANIMS, bossById, bossName } from "./bosses";
-import { HEROES, heroAnims, heroById, geared } from "./heroes";
+import { HEROES, heroAnims, heroById } from "./heroes";
 import { bossFrame, heroFrame } from "./sprites";
 import { STAGES, stageBackdrop, STAGE_W, STAGE_H } from "./stages";
 import { CREATURES } from "@/server/game/bestiary";
@@ -42,11 +42,8 @@ describe("heroes", () => {
       poses.forEach((_, i) => expect(filled(heroFrame(hero, anim as never, i).buf), `${anim}#${i}`).toBeGreaterThan(400));
     }
   });
-  it("falls back to the first hero for an unknown id, and gear changes the look", () => {
+  it("falls back to the first hero for an unknown id", () => {
     expect(heroById("nope").id).toBe(HEROES[0].id);
-    const g = geared(HEROES[0], { weaponRarity: "legendary" });
-    expect(g.look.weaponGlow).toBeDefined();
-    expect(g.look).not.toBe(HEROES[0].look);
   });
 });
 

@@ -5,7 +5,7 @@ import { Music, Volume2, VolumeX } from "@/components/ui/icons";
 import { useSound } from "@/lib/sound/chip";
 
 /**
- * The sound switch (Stage S1): `all` turns every sound on or off (the Hero header), `music` only the arena music
+ * The sound switch: `all` turns every sound on or off (the Hero header), `music` only the arena music
  * (the fight's HUD). Kept in this browser. Off by default for people who asked for reduced motion.
  */
 export default function SoundToggle({ kind = "all", className = "" }: { kind?: "all" | "music"; className?: string }) {
@@ -19,12 +19,7 @@ export default function SoundToggle({ kind = "all", className = "" }: { kind?: "
 
   const value = kind === "all" ? on : on && music;
   const label = kind === "all" ? "Sound" : "Music";
-  const toggle = () => {
-    const now = useSound.getState();
-    if (kind === "all") setOn(!now.on);
-    else if (!now.on) { setMusic(true); setOn(true); }
-    else setMusic(!now.music);
-  };
+  const toggle = () => (kind === "all" ? setOn : setMusic)(!value);
   return (
     <button type="button" className={`sound-toggle ${className}`} aria-pressed={value} aria-label={label} data-kind={kind} data-off={!value || undefined}
       title={`${label}: ${value ? "on" : "off"}`} onClick={toggle} disabled={!loaded} data-testid={`sound-${kind}`}>

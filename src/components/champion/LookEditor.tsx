@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Dices, Lock, RotateCcw } from "@/components/ui/icons";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
-import { useChampionLook } from "@/components/champion/useChampionLook";
-import { Button, Modal, Tabs, toast } from "@/components/ui";
+import PixelSprite from "@/components/pixel/PixelSprite";
+import { useLooks } from "@/components/champion/useChampionLook";
+import { Button, Modal, Tabs } from "@/components/ui";
+import { toast } from "@/lib/toast";
 import { useChampion } from "@/hooks/useChampion";
 import { useMyHero } from "@/hooks/useMyHero";
 import {
@@ -14,6 +15,7 @@ import {
 import { HERO_FIGHTER_ID, heroFighter } from "@/lib/pixel/appearance";
 import { HEROES } from "@/lib/pixel/heroes";
 import { cn } from "@/lib/utils";
+import { DEFAULT_STYLE } from "@/lib/arena/rules";
 
 const LABEL: Record<string, string> = {
   spiky: "Spiky", ponytail: "Ponytail", bob: "Bob", wild: "Wild", slick: "Slicked back", topknot: "Topknot", hood: "Hood",
@@ -84,7 +86,7 @@ export default function LookEditor({ open, onClose }: { open: boolean; onClose: 
   const saveLook = useMyHero((s) => s.saveLook);
   const progress = useChampion((s) => s.progress);
   const saved = view?.look ?? null;
-  const style = view?.build.style ?? "apprentice";
+  const style = view?.build.style ?? DEFAULT_STYLE;
   const base = useMemo(() => heroFighter({ style }), [style]);
   const [draft, setDraft] = useState<Appearance>(() => saved ?? DEFAULT_HERO_LOOK);
   const [saving, setSaving] = useState(false);
@@ -93,7 +95,7 @@ export default function LookEditor({ open, onClose }: { open: boolean; onClose: 
   // a fresh draft every time the editor opens
   useEffect(() => { if (open) { setDraft(saved ?? DEFAULT_HERO_LOOK); setSection(saved ? "body" : "start"); } }, [open]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { hero } = useChampionLook({ preview: true, championId: HERO_FIGHTER_ID, appearance: draft });
+  const { hero } = useLooks()(HERO_FIGHTER_ID, { preview: true, look: draft });
   const set = (f: Field, v: string) => setDraft((d) => ({ ...d, [f]: v }));
   const own = DEFAULT_HERO_LOOK;
   const changed = !sameAppearance(draft, saved ?? own);

@@ -1,12 +1,12 @@
-// Focus mode (the two worlds, Stage 6): a finished focus session in Study (25 minutes) charges Insight - an edge in
+// Focus mode: a finished focus session in Study (25 minutes) charges Insight - an edge in
 // your next fight. Four a day count (the player's day); each is paid once (its slot is the idempotency key).
 import { and, eq, like, sql } from "drizzle-orm";
 import type { RequestContext } from "../context";
 import { rewardEvents, userProgress } from "../db/schema";
-import { INSIGHT_MAX } from "./insight";
+import { FOCUS_INSIGHT, INSIGHT_MAX } from "@/lib/arena/rules";
 import { getProgress, localDate, recordRewardEvent, type Player } from "./store";
 
-const FOCUS_INSIGHT = 20, FOCUS_XP = 10, FOCUS_DAILY_CAP = 4;
+const FOCUS_XP = 10, FOCUS_DAILY_CAP = 4;
 
 export async function focusSession(ctx: RequestContext, p: Player) {
   const day = localDate(p.tz);

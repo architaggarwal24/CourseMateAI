@@ -1,4 +1,4 @@
-// The thing on your desk for each study tool (the unslop pass, "a desk at exam time"): a question slip for a quiz,
+// The thing on your desk for each study tool ("a desk at exam time"): a question slip for a quiz,
 // index cards for flashcards, lined paper for notes, a timed paper for the mock exam, a note in the margin for the
 // tutor. It replaces the same floating icon-in-a-box every tool had, so each screen says what it is at a glance.
 // Flat shapes in the theme's own colours; the highlighter stroke is the one bit of colour. Decorative.

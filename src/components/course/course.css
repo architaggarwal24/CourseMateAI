@@ -9,7 +9,6 @@
 .lib-menu { width: 19rem; max-height: min(70vh, 32rem); overflow-y: auto; }
 .lib-menu__label { padding: var(--space-2) var(--space-3) var(--space-1); font-size: 0.78rem; font-weight: 600; color: var(--color-text-secondary); }
 .lib-menu__meta { flex: none; font-size: 0.72rem; color: var(--color-muted); }
-.lib-menu__empty { margin: 0; padding: var(--space-1) var(--space-3) var(--space-2); font-size: 0.8rem; color: var(--color-muted); }
 
 .course-editor { display: grid; gap: var(--space-4); }
 /* Add PDFs right in the dialog: the button, and a quiet line about dropping and pasting (hidden on phones) */
@@ -26,14 +25,22 @@
 
 .course-overview { display: grid; gap: var(--space-6); }
 .course-h { margin: 0 0 var(--space-3); font-size: 1rem; font-weight: 700; color: var(--color-text); }
+/* The exam line: a quiet fact, on a sunken band in its last two weeks (when Review plans for it). */
+.course-exam { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-size: 0.9rem; line-height: 1.5; color: var(--color-text-secondary); }
+.course-exam > span { flex: 1 1 16rem; min-width: 0; }
+/* the icon is part of the sentence, so it stays on its first line however the sentence wraps */
+.course-exam > span > svg { display: inline; vertical-align: -0.18em; margin-right: var(--space-2); color: var(--color-muted); }
+.course-exam b { font-weight: 700; color: var(--color-text); }
+.course-exam[data-near] { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface-sunken); }
+.course-exam[data-near] > span > svg { color: var(--color-warning-text); }
+.course-editor__exam input { max-width: 14rem; }
 /* --course-tile-h: a tile's height, for the loading skeleton (so nothing moves when the numbers arrive). */
 .course-tiles { --course-tile-h: 88px; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
-.course-tile { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .course-tiles dd { margin: 0; font-size: 1.6rem; font-weight: 700; color: var(--color-text); font-variant-numeric: tabular-nums; }
 .course-tiles dt { margin-top: var(--space-1); font-size: 0.75rem; color: var(--color-text-secondary); }
 .course-tiles dt span { color: var(--color-muted); }
 .course-weak { margin: var(--space-3) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: 0.85rem; color: var(--color-muted); }
-/* the tools over the whole course: cards with what each one does (Stage 5) */
+/* the tools over the whole course: cards with what each one does */
 .course-tools { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--space-2); }
 .course-tool {
   position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: var(--space-3); row-gap: 2px; align-items: center;
@@ -102,12 +109,12 @@
 .lib-menu__bin { flex: none; justify-content: center; width: 2.25rem; padding: 0; color: var(--color-muted); }
 .lib-menu__bin:hover, .lib-menu__bin[data-highlighted] { color: var(--color-danger-text, var(--color-danger)); }
 
-/* ── The unslop pass: one number leads ──────────────────────────────────────────────────────────────────────────
+/* ── One number leads ──────────────────────────────────────────────────────────────────────────
    Mastery is the course's headline, with its bar; the other three are quieter facts beside it (not four equal tiles). */
 .course-stats { grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); align-items: stretch; }
 .course-stat { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-elevated); }
-/* the lead number sits on the raised surface, with the light layer from above (the depth Stage 1 allows) */
+/* the lead number sits on the raised surface, with the light layer from above */
 .course-stat--lead { background: var(--color-raised); }
 .course-stat--lead { flex-direction: column; justify-content: center; }
 .course-stat--lead dt { order: 2; }

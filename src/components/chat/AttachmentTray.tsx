@@ -1,5 +1,5 @@
 "use client";
-// The attachment cards (Files stage 3): above the chat box while writing (each with a remove ×), and small chips on a
+// The attachment cards: above the chat box while writing (each with a remove ×), and small chips on a
 // sent question showing what went with it.
 import { FileText, ImageIcon, X } from "@/components/ui/icons";
 import { Button } from "@/components/ui";

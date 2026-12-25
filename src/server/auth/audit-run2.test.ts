@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-// Security audit run 2 (auth findings), each kept as a regression test:
+// 
 //   * the password a first verification is checked against is the one that came with the code, never one another
 //     request for the same address slipped in at the same moment;
 //   * a reset that is the first proof of an address drops Google and GitHub logins added by whoever held it before;

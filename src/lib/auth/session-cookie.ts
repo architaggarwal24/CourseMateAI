@@ -5,7 +5,7 @@ export const SESSION_COOKIES = ["__Secure-coursemate.session_token", "coursemate
 
 /**
  * Where to go after signing in: an internal path from ?next= (an app page), else Today. Anything else is ignored: an
- * absolute URL, a protocol-relative "//host", a backslash trick or the login page itself (security fix #19 style).
+ * absolute URL, a protocol-relative "//host", a backslash trick or the login page itself.
  */
 export function safeNext(raw: string | null | undefined, fallback: string): string {
   const v = (raw ?? "").trim();
@@ -13,7 +13,7 @@ export function safeNext(raw: string | null | undefined, fallback: string): stri
   if (v === "/" || v.startsWith("/login")) return fallback;
   // Dot segments: "/..//evil.test" passes the checks above but resolves to the path "//evil.test", which a router
   // could read as another host. Resolve it the way a browser would and keep it only if it stays a plain path here
-  // (audit run 13). The result is the resolved path, so what is checked is what is used.
+  //. The result is the resolved path, so what is checked is what is used.
   let url: URL;
   try { url = new URL(v, "https://x.invalid"); } catch { return fallback; }
   if (url.origin !== "https://x.invalid" || url.pathname.startsWith("//") || url.pathname === "/" || url.pathname.startsWith("/login")) return fallback;

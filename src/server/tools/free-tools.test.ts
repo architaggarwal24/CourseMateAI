@@ -1,17 +1,17 @@
 /** @vitest-environment node */
-// The free tools (SEO pass, stage 3): paste a page of notes, get flashcards, a quiz or a summary, no account. Public,
+// The free tools: paste a page of notes, get flashcards, a quiz or a summary, no account. Public,
 // so they are fenced in: short input, a few runs a day per visitor, a daily total for everyone, and the same prompt
 // guard as the app. Every call lands in the AI cost report.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as run from "@/app/api/v1/tools/run/route";
-import { setEnvForTests } from "../env";
 import { setLlmFactoryForTests, type ChatMessage } from "../ai/run";
 import { CANARY } from "../ai/guard";
 import { Browser, json } from "../test/auth-helpers";
-import { localPlatform, type LocalPlatform } from "../test/platform";
-import { AI_ENV, fakeLlms } from "../test/ai-fakes";
+import { type LocalPlatform } from "../test/platform";
+import { fakeLlms } from "../test/ai-fakes";
 import { getDb } from "../db";
 import { DEFAULT_BUDGETS, saveBudgets } from "../ai/budget";
+import { serverTest } from "../test/server";
 
 let p: LocalPlatform;
 const NOTES = "Photosynthesis is how green plants make food. Chlorophyll in the chloroplasts absorbs light energy. "
@@ -35,16 +35,8 @@ function script(m: ChatMessage[]) {
 }
 const post = (b: Browser, body: unknown) => run.POST(b.request("/api/v1/tools/run", { body }));
 
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  for (const [k, v] of Object.entries(AI_ENV)) vi.stubEnv(k, v);
-  setLlmFactoryForTests(fakeLlms({ "*": script }).factory);
-}, 60_000);
-afterEach(async () => {
-  setEnvForTests(null); setLlmFactoryForTests(null); vi.unstubAllEnvs();
-  await p?.dispose();
-});
+const world = serverTest({ script });
+beforeEach(() => { ({ p } = world); });
 
 describe("the free tools", () => {
   it("make flashcards, a quiz or a summary from pasted notes, with no account; broken items are dropped", async () => {

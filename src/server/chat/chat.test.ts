@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-// Chat on the Worker (Stage 4.3): retrieval, relevance, citations, follow-up rewriting, streaming.
+// Chat on the Worker: retrieval, relevance, citations, follow-up rewriting, streaming.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as chat from "@/app/api/v1/chat/route";
 import * as chatStream from "@/app/api/v1/chat/stream/route";
@@ -19,7 +19,7 @@ import { fakeEmbedder, fakeVectors } from "../test/search-fakes";
 import { AI_ENV, fakeLlms } from "../test/ai-fakes";
 import { params, person, sseEvents, uploadPdf } from "../test/flows";
 import { isSelfContained, standaloneQuestion } from "./rewrite";
-import { toRetrieval } from "./index";
+import { toRetrieval } from "../search/retrieval";
 import { getDb } from "../db";
 import { DEFAULT_BUDGETS, saveBudgets } from "../ai/budget";
 import { isConversation, isQuizRequest, subjectLine } from "./prompts";
@@ -59,7 +59,7 @@ describe("POST /chat", () => {
     const b = await person(mail, "free@example.com", "free");
     const id = await uploadPdf(b, "Bio.pdf", BIO);
     const r = await json(await chat.POST(b.request("/api/v1/chat", { body: { question: "How do mitochondria make ATP?", session_id: id } })));
-    expect(r).toMatchObject({ mode: "chat", content: "Mitochondria make ATP [1].", blocked: false });
+    expect(r).toMatchObject({ mode: "chat", content: "Mitochondria make ATP [1]." });
     expect(r.citations[0]).toMatchObject({ n: 1, doc_id: id, doc_name: "Bio.pdf", doc_format: "pdf", page: 2, label: "Bio.pdf, p.2" });
     expect(r.sources[0]).toBe("Bio.pdf, p.2");
     const prompt = llm.calls.at(-1)!.messages.at(-1)!.content;
@@ -89,7 +89,7 @@ describe("POST /chat", () => {
       { kind: "image", name: "diagram.jpg", mime: "image/jpeg", data: "aGVsbG8=" },
     ];
     const r = await json(await chat.POST(b.request("/api/v1/chat", { body: { question: "Help me with Q3 from my homework", session_id: id, attachments } })));
-    expect(r).toMatchObject({ coverage: "attached", blocked: false });
+    expect(r).toMatchObject({ coverage: "attached" });
     const call = llm.calls.at(-1)!;
     expect(call.target).toBe("gemini:flash-lite");                                  // sees pictures
     const last = call.messages.at(-1)!;
@@ -120,7 +120,7 @@ describe("POST /chat", () => {
     const b = await person(mail, "free@example.com", "free");
     const id = await uploadPdf(b, "Bio.pdf", BIO);
     const r = await json(await chat.POST(b.request("/api/v1/chat", { body: { question: "Who won the 1998 football world cup?", session_id: id } })));
-    expect(r).toMatchObject({ blocked: false, coverage: "none", citations: [], sources: [] });
+    expect(r).toMatchObject({ coverage: "none", citations: [], sources: [] });
     expect(llm.calls.at(-1)!.messages[0].content).toMatch(/does not seem to cover this question/);
   });
 
@@ -190,9 +190,24 @@ describe("POST /chat/stream", () => {
     const events = await sseEvents(res);
     const text = events.filter((e) => e.event === "token").map((e) => e.data.text).join("");
     expect(text).toBe("Mitochondria make ATP [1].");
-    expect(events.at(-1)).toMatchObject({ event: "sources", data: { mode: "chat", blocked: false } });
+    expect(events.at(-1)).toMatchObject({ event: "sources", data: { mode: "chat" } });
     expect(events.at(-1)!.data.citations[0]).toMatchObject({ n: 1, page: 2 });
     expect(llm.calls.at(-1)!.target).toBe("claude:sonnet");                  // the owner is Archmage: the premium model
+  });
+
+  it("a failure after the first word ends the stream with an error event, and is logged", async () => {
+    const warned = vi.spyOn(console, "error").mockImplementation(() => {});
+    const b = await person(mail, "free@example.com", "free");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    setLlmFactoryForTests(() => ({
+      generate: async () => ({ text: "How do mitochondria make ATP?" }),
+      async *stream() { yield { text: "Mitochondria " }; throw new Error("socket closed"); },
+    }));
+    const events = await sseEvents(await chatStream.POST(b.request("/api/v1/chat/stream", { body: { question: "How do mitochondria make ATP?", session_id: id } })));
+    expect(events.map((e) => e.event)).toEqual(["token", "error"]);
+    expect(events[1].data.error).toMatchObject({ code: "ai_request_failed", action: "retry" });
+    expect(warned.mock.calls.flat().join(" ")).toContain("socket closed");
+    warned.mockRestore();
   });
 
   it("a failure before the first word is an ordinary error", async () => {

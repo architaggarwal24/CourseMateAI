@@ -1,6 +1,8 @@
-// Ambient sound for Study's focus mode (the two worlds, Stage 6): rain, a quiet library, or soft lo-fi chords. All of
+// Ambient sound for Study's focus mode: rain, a quiet library, or soft lo-fi chords. All of
 // it is made here (noise and oscillators), so there is nothing to download and nothing anyone else wrote.
 // Fire and waves belong to Lamplight's radio (DESIGN.md); the focus bar keeps its own four.
+import { readAppearance, saveAppearance } from "@/lib/appearance";
+
 export type Ambient = "off" | "rain" | "library" | "lofi" | "fire" | "waves";
 export const AMBIENTS: { id: Ambient; label: string }[] = [
   { id: "off", label: "Silence" }, { id: "rain", label: "Rain" }, { id: "library", label: "Library" }, { id: "lofi", label: "Lo-fi" },
@@ -10,8 +12,24 @@ export const STATIONS: { id: Ambient; label: string }[] = [
   { id: "off", label: "Off" }, { id: "rain", label: "Rain" }, { id: "fire", label: "Fire" }, { id: "waves", label: "Waves" },
 ];
 
+/** How loud it plays. High is how it always was; the choice is kept in this browser with the other appearance choices. */
+export type AmbientVolume = 1 | 2 | 3;
+export const VOLUMES: { id: AmbientVolume; label: string; gain: number }[] = [
+  { id: 1, label: "Low", gain: 0.3 }, { id: 2, label: "Medium", gain: 0.6 }, { id: 3, label: "High", gain: 1 },
+];
+export const AMBIENT_VOLUME_EVENT = "cmai:ambient-volume";
+export function ambientVolume(): AmbientVolume {
+  const v = typeof window === "undefined" ? 3 : readAppearance().ambientVolume;
+  return v === 1 || v === 2 ? v : 3;
+}
+export function setAmbientVolume(v: AmbientVolume) {
+  saveAppearance({ ambientVolume: v });
+  playing?.level(VOLUMES[v - 1].gain);
+  window.dispatchEvent(new CustomEvent(AMBIENT_VOLUME_EVENT, { detail: v }));
+}
+
 let audio: AudioContext | null = null;
-let playing: { kind: Ambient; stop: () => void } | null = null;
+let playing: { kind: Ambient; stop: () => void; level: (gain: number) => void } | null = null;
 
 function ctx(): AudioContext | null {
   if (audio && audio.state !== "closed") return audio;
@@ -39,13 +57,13 @@ function noise(a: AudioContext, color: "white" | "pink" | "brown"): AudioBufferS
   return src;
 }
 
-function start(kind: Exclude<Ambient, "off">): { kind: Ambient; stop: () => void } | null {
+function start(kind: Exclude<Ambient, "off">): NonNullable<typeof playing> | null {
   const a = ctx();
   if (!a) return null;
   if (a.state === "suspended") void a.resume().catch(() => {});
   const out = a.createGain();
   out.gain.value = 0;
-  out.gain.linearRampToValueAtTime(1, a.currentTime + 1.2);       // fades in
+  out.gain.linearRampToValueAtTime(VOLUMES[ambientVolume() - 1].gain, a.currentTime + 1.2);       // fades in
   out.connect(a.destination);
   const stops: (() => void)[] = [];
   const timers: ReturnType<typeof setInterval>[] = [];
@@ -91,6 +109,7 @@ function start(kind: Exclude<Ambient, "off">): { kind: Ambient; stop: () => void
   }
   return {
     kind,
+    level: (gain) => { try { out.gain.cancelScheduledValues(a.currentTime); out.gain.setTargetAtTime(gain, a.currentTime, 0.08); } catch { /* closed */ } },
     stop: () => {
       timers.forEach(clearInterval);
       try { out.gain.cancelScheduledValues(a.currentTime); out.gain.linearRampToValueAtTime(0, a.currentTime + 0.4); } catch { /* closed */ }

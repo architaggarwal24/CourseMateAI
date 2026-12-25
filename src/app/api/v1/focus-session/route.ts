@@ -1,4 +1,4 @@
-// Two worlds, Stage 6: a focus session finished in Study: +20 Insight (+10 XP), four a day.
+// A focus session finished in Study: +20 Insight (+10 XP), four a day.
 import { focusSession } from "@/server/game/focus";
 import { requirePlayer } from "@/server/game/player";
 import { rateLimit } from "@/server/http";

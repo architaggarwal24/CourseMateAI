@@ -1,5 +1,5 @@
-// Splitting a page's text into chunks to embed: the same rule as the Python backend (LangChain's
-// RecursiveCharacterTextSplitter, 1000 characters with 200 of overlap, per page so a chunk never spans two pages
+// Splitting a page's text into chunks to embed (LangChain's
+// RecursiveCharacterTextSplitter rule: 1000 characters with 200 of overlap, per page so a chunk never spans two pages
 // and every citation names one page). Paragraphs first, then lines, then words, then characters.
 
 export const CHUNK_SIZE = 1000;

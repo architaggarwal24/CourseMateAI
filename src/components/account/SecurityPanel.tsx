@@ -1,11 +1,12 @@
 "use client";
 
-// Account -> Security (Stage 4.1): verify the email, and two-step sign-in (an authenticator app, with backup codes;
+// Account -> Security: verify the email, and two-step sign-in (an authenticator app, with backup codes;
 // an emailed code works as the second step too once emails go out).
 import { useState } from "react";
 import { encode } from "uqr";
 import { CheckCircle2, ShieldCheck } from "@/components/ui/icons";
-import { Badge, Button, Card, Input, toast } from "@/components/ui";
+import { Badge, Button, Card, Input } from "@/components/ui";
+import { toast } from "@/lib/toast";
 import VerifyEmailStep from "@/components/auth/VerifyEmailStep";
 import CodeField from "@/components/auth/CodeField";
 import { useAuth } from "@/contexts/AuthContext";

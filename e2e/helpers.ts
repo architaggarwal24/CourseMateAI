@@ -1,4 +1,5 @@
-import type { Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page } from "@playwright/test";
 import { mockApi } from "./fixtures/api";
 import type { PageCase } from "./pages";
 
@@ -61,12 +62,12 @@ export async function openPage(page: Page, c: PageCase) {
 }
 
 /**
- * Open a Study tool by name (Stage 4): from the tool bar on a wide screen, or, on a phone, from the sheet that the
+ * Open a Study tool by name: from the tool bar on a wide screen, or, on a phone, from the sheet that the
  * open tool's button brings up.
  */
 export async function pickTool(page: Page, name: string) {
   const sheetButton = page.getByRole("button", { name: /:\s*change tool/ });
-  // one of the two is on screen once Study has rendered; isVisible() alone does not wait for that (Stage 11)
+  // one of the two is on screen once Study has rendered; isVisible() alone does not wait for that
   await sheetButton.or(page.getByRole("navigation", { name: "Study tools" })).first().waitFor();
   if (await sheetButton.isVisible()) {
     await sheetButton.click();
@@ -76,6 +77,15 @@ export async function pickTool(page: Page, name: string) {
     return;
   }
   await page.getByRole("navigation", { name: "Study tools" }).getByRole("link", { name: new RegExp(`^${name}`) }).click();
+}
+
+/** No serious or critical accessibility problem on the page as it now stands. */
+export async function axeClean(page: Page, label: string) {
+  await settle(page);
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+  const blocking = violations.filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map((v) => `${v.id} (${v.impact}): ${v.help}\n  ${v.nodes.slice(0, 6).map((n) => `${n.target.join(" ")}: ${n.any[0]?.message ?? n.all[0]?.message ?? n.none[0]?.message ?? ""}`).join("\n  ")}`);
+  expect(blocking.join("\n"), `axe on ${label}`).toBe("");
 }
 
 /** The controls on the page that a finger could miss: smaller than 44x44px. */

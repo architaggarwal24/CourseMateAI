@@ -45,7 +45,7 @@ stages put most of these in place; this pass re-checked each against the current
 | 05 | Limit how many records one bulk action can delete | N/A | No bulk delete; single deletes are rate limited (30 a minute) |
 | 06 | Require explicit authorization for destructive production actions | Owner | `docs/data-recovery.md`, "Before a risky change"; migrations can only add (test) |
 | 07 | Turn on deletion protection for the database | Owner | Restrict who can delete the D1 database in the Cloudflare account (roles); D1 itself has no switch |
-| 08 | Enforce delete permissions and limits on the server | Done | One server path per delete kind (`src/server/study/trash.ts`, `src/server/auth/account.ts`) |
+| 08 | Enforce delete permissions and limits on the server | Done | One server path per delete kind (`src/server/study/trash.ts`, `src/server/account/profile.ts`) |
 | 09 | Preview the records a bulk action will affect | N/A | No bulk action |
 | 10 | Require typed confirmation for high-impact deletes | Done | Deleting an account needs "DELETE" typed, checked on the server too (`DELETE_CONFIRM`) |
 | 11 | Let users restore eligible items from Trash | Done | PDFs and courses wait 30 days in Account, Trash |

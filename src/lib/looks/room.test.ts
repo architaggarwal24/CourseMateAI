@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  BUTTONS, cleanRoom, contrast, DESK_COLOR, DESKS, DIM, FONTS, LAMPLIGHT, LAMPS, LIGHTS, MAX_CHALK, MAX_STICKERS, mix, onColor, PAPERS, PRESETS, readRoom, ROOM_KEY, roomCode, roomFromCode, roomVars,
+  BUTTONS, cleanRoom, contrast, DESK_COLOR, DESKS, DIM, FONTS, LAMPLIGHT, LAMPS, LIGHTS, MAX_CHALK, MAX_STICKERS, mix, onColor, PAPERS, PRESETS, readRoom, roomCode, roomFromCode, roomVars,
   saveRoom, skyAt, skyOf, THINGS, tilePage, TIMES, TINTS, wallText, WINDOWS, type Sky,
 } from "./room";
+import { ROOM_KEY } from "../look";
 
 const ARCHIT = "CM-0-4-3-1-2-4-1-1-1-0-e9e4d6-c7452f-100-87";
 beforeEach(() => localStorage.clear());

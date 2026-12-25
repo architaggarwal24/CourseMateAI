@@ -1,7 +1,8 @@
-// Creature signature mechanics (port of backend/core_brains/mechanics.py): one rule set per creature. The battle
+// Creature signature mechanics: one rule set per creature. The battle
 // builds a Turn for every answer: prepare() before the player's hit lands, settle() after the boss's intent, and
 // scheduled() says whether the coming turn has a special intent. Numbers are per difficulty (easy..nightmare).
 import { intentBaseDamage, pick, type Boss, type Intent, type Rng } from "./boss";
+import { DAMAGING_INTENTS } from "@/lib/arena/rules";
 
 const DI: Record<string, number> = { easy: 0, medium: 1, hard: 2, nightmare: 3 };
 const HYDRA_HEAL_PCT = [3, 4, 6, 8], HYDRA_MAX_HEADS = 3;
@@ -18,7 +19,7 @@ const NAGA_EVERY = 4, TREASURE_MULT = 1.5, TREASURE_HEARTS = 1, TREASURE_FOCUS =
 const SIMURGH_HEAL_PCT = [2, 3, 4, 5], SIMURGH_SLOW = 0.5, FEATHER_PLUCK_MULT = 1.25;
 const COIL_CAP = [1, 1, 2, 3];
 
-export const DAMAGING_KINDS = ["attack", "heavy", "grab", "riddle", "illusion", "charge", "throw", "hoard", "fury"];
+export const DAMAGING_KINDS: readonly string[] = DAMAGING_INTENTS;
 export const key = (text: unknown) => String(text ?? "").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const d = (difficulty: string) => DI[difficulty] ?? 2;

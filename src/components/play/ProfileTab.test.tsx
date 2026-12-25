@@ -22,7 +22,7 @@ const SHOP = {
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: false }), { status: 200 })));
-  useHeroStore.setState({ shop: SHOP as never, loading: false });
+  useHeroStore.setState({ shop: SHOP as never, failed: false });
   useSound.setState({ loaded: true, on: true, music: true });
   useHeroPrefs.setState({ loaded: true, cursor: true, menuSounds: true, lobbyMusic: false, scanlines: false, nudge: true });
 });
@@ -33,7 +33,7 @@ describe("the hero profile", () => {
     render(<ProfileTab />);
     const bonuses = screen.getByRole("list", { name: "Study bonuses" });
     const rows = within(bonuses).getAllByRole("listitem");
-    expect(rows.map((r) => r.querySelector(".hero-bonus")?.textContent)).toEqual(["XP+30%", "Coins+20%", "Hints+1"]);
+    expect(rows.map((r) => r.querySelector(".hero-bonus")?.textContent)).toEqual(["XP+30%", "Coins+20%", "Arena hints1 a fight"]);
     expect(rows[0].textContent).toContain("Legend's Mantle");
     expect(rows[0].textContent).toMatch(/Not counted: Gold Crown \+15%, Owl \+8%/);
   });

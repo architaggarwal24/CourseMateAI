@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "@/components/ui/Toast";
+import { toast } from "@/lib/toast";
 import { ApiError } from "@/lib/api/errors";
 import { useHeroStore } from "@/hooks/useHero";
 import { useHUDStore } from "@/hooks/useHUD";
@@ -10,6 +10,7 @@ import {
   castSpell, castUltimate, tauntBoss, fetchActiveBattle, fetchBattle, fetchQuestion, forfeitBattle, startBattle, submitAnswer, consumeItem as postItem,
   continueBattle, prepareBattle, rearmBattle, startGauntlet, nextGauntlet, pauseBattle, resumeBattle,
 } from "@/lib/arena/api";
+import { DEADLINE_GRACE_MS, type SummonMode } from "@/lib/arena/rules";
 import type {
   Battle, BattleRewards, BossProfile, Difficulty, GauntletKind, ItemId, Move, Outcome, Question, Spell,
 } from "@/lib/arena/types";
@@ -22,10 +23,9 @@ import type {
  *                          ^                                       |
  *                          +------------- playAgain ---------------+
  *
- * select / versus (Stage 5): the battle exists at once and its questions are written meanwhile (`ready` once they
+ * select / versus: the battle exists at once and its questions are written meanwhile (`ready` once they
  * are): the player picks a champion, then faces the boss on the VS screen, and the fight opens when both are done.
- * An expedition's fight skips the pick (the run keeps its champion) and shows the VS screen. Boss Rush / Survival
- * (Stage 6): the first fight has the pick; each next one (after a win, hearts carried) goes straight to VS.
+ * An expedition's fight skips the pick (the run keeps its champion) and shows the VS screen. Boss Rush / Survival: the first fight has the pick; each next one (after a win, hearts carried) goes straight to VS.
  *
  * Inside `fight` a turn goes through these stages:
  *   choosing   the boss's intent is shown; the player picks a move (strike / jab / heavy / guard)
@@ -41,14 +41,11 @@ import type {
 
 type ArenaPhase = "loading" | "summon" | "starting" | "select" | "versus" | "fight" | "result";
 type ArenaStage = "choosing" | "fetching" | "asking" | "answering" | "feedback" | "failed"
-  // Stage 4: knocked down: CONTINUE? (a potion, coins, or give up)
+  // knocked down: CONTINUE? (a potion, coins, or give up)
   | "down"
-  // two worlds, Stage 3: paused from the pause menu (the question hidden, its clock stopped on the server)
+  // paused from the pause menu (the question hidden, its clock stopped on the server)
   | "paused";
-export type SummonMode = "quick" | "nemesis" | "invasion" | "season";
 
-/** The server gives a late answer this long (after the clock reaches zero) before it counts the question as missed. */
-const DEADLINE_GRACE_MS = 3000;
 /** How long a verdict stays before moving on: short for a right answer, long enough to read the right one after a
  *  miss (hovering or focusing it holds it), and the last one ("over") leaves time for the finisher to play.
  *  Enter or Space moves on at once. */
@@ -119,7 +116,7 @@ const refreshGame = () => { void useHeroStore.getState().reconcile(); };
 
 /** `documentId`: the document (or course) to fight on when no battle is in progress - the concept map's "Summon its
  *  boss" opens the arena on the map's document. Without it the arena keeps its own last one. */
-export function useArenaBattle({ autoResume = true, documentId }: { autoResume?: boolean; documentId?: string } = {}) {
+export function useArenaBattle({ documentId }: { documentId?: string } = {}) {
   const [state, setState] = useState<ArenaState>(() => ({
     phase: "loading", stage: "choosing", sessionId: "", battle: null, boss: null, question: null, deadline: null,
     outcome: null, advanceAt: null, stock: { heal: 0, fifty_fifty: 0 }, itemBusy: null, rewards: null, retreated: false,
@@ -199,7 +196,7 @@ export function useArenaBattle({ autoResume = true, documentId }: { autoResume?:
     if (battle.question_issued && !battle.paused) void loadQuestionRef.current(battle.battle_id);
   }, [patch, finish]);
 
-  // ── Stage 5: character select and the VS screen, while the questions are written ─────────────────────────────
+  // ── character select and the VS screen, while the questions are written ─────────────────────────────
   const arming = useRef<Promise<unknown>>(Promise.resolve());
   /** The battle being prepared (a ref, not state: the answer can come back before the screen has re-rendered). */
   const preparing = useRef<string | null>(null);
@@ -237,12 +234,15 @@ export function useArenaBattle({ autoResume = true, documentId }: { autoResume?:
     if (phase !== "select" || !battle) return;
     patch({ phase: "versus" });
     if (id === (battle.kit?.champion ?? useChampion.getState().championId)) return;
+    // shown at once; the server's answer (or, when it refuses, the champion before) follows
+    const show = (kit: Battle["kit"]) => patch((s) => (s.battle?.battle_id === battle.battle_id ? { battle: { ...s.battle, kit } } : {}));
+    if (battle.kit) show({ ...battle.kit, champion: id, style: null });
     arming.current = (async () => {
       try {
-        if (!(await useChampion.getState().choose(id))) return;
+        if (!(await useChampion.getState().choose(id))) { show(battle.kit); return; }
         const r = await rearmBattle(battle.battle_id);
         if (alive.current && latest.current.battle?.battle_id === battle.battle_id) patch((s) => ({ battle: { ...r.battle, prepared: s.ready || r.battle.prepared } }));
-      } catch (e) { toast.apiError(e); }
+      } catch (e) { show(battle.kit); toast.apiError(e); }
     })();
   }, [patch]);
 
@@ -285,7 +285,6 @@ export function useArenaBattle({ autoResume = true, documentId }: { autoResume?:
       if (documentId) rememberSessionId(documentId);
       return documentId ?? readSessionId();
     };
-    if (!autoResume) { patch({ phase: "summon", sessionId: summonOn() }); return; }
     let cancelled = false;
     (async () => {
       try {
@@ -305,7 +304,7 @@ export function useArenaBattle({ autoResume = true, documentId }: { autoResume?:
       patch({ phase: "summon", sessionId: summonOn() });
     })();
     return () => { cancelled = true; };
-  }, [enter, preFight, patch, autoResume, documentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [enter, preFight, patch, documentId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── The clock ran out: wait out the server's grace, then read the battle (the server settles the miss on read) and
   //    go to the next move choice. Nothing new is issued, so no Focus is spent on a move the player didn't pick. ─────
@@ -319,7 +318,7 @@ export function useArenaBattle({ autoResume = true, documentId }: { autoResume?:
       if (r.battle.status !== "active") { finish(r.battle, r.battle.rewards ?? null); return; }
       const taken = Math.max(0, (before?.player.hp ?? r.battle.player.hp) - r.battle.player.hp);
       patch({
-        battle: r.battle, question: null, deadline: null, stage: "choosing", advanceAt: null,
+        battle: r.battle, question: null, deadline: null, stage: r.battle.down ? "down" : "choosing", advanceAt: null,
         outcome: {
           question_id: timedOut?.id ?? -1, correct: false, timed_out: true, answer: null, correct_answer: "",
           damage_dealt: 0, damage_taken: taken, combo: 0,
@@ -347,7 +346,7 @@ export function useArenaBattle({ autoResume = true, documentId }: { autoResume?:
     const sessionId = s.sessionId;
     patch({ phase: "starting" });
     try {
-      const r = await startBattle(sessionId, topic.trim(), difficulty, mode, species, true);
+      const r = await startBattle(sessionId, topic.trim(), difficulty, mode, species);
       if (!alive.current) return;
       if (r.resumed && !fresh(r.battle)) {
         toast.info("You already had this battle running. Picking it back up.");
@@ -364,13 +363,13 @@ export function useArenaBattle({ autoResume = true, documentId }: { autoResume?:
           if (alive.current && active) { enter(active, active.boss_profile ?? { name: active.boss.name }); return; }
         } catch { /* fall through to the summon screen */ }
       } else {
-        toast.apiError(e, { onRetry: () => { void summon(topic, difficulty, mode); } });
+        toast.apiError(e, { onRetry: () => { void summon(topic, difficulty, mode, species); } });
       }
       patch({ phase: "summon" });
     }
   }, [patch, enter, preFight]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Stage 6: start a Boss Rush or a Survival on a topic: its first fight opens on the champion select. */
+  /** start a Boss Rush or a Survival on a topic: its first fight opens on the champion select. */
   const summonGauntlet = useCallback(async (kind: GauntletKind, topic: string) => {
     const s = latest.current;
     if (s.phase === "starting") return;
@@ -385,8 +384,9 @@ export function useArenaBattle({ autoResume = true, documentId }: { autoResume?:
     }
   }, [patch, preFight]);
 
-  /** Stage 6: the next fight of the run (after a win): straight to the VS screen, hearts carried over. */
+  /** the next fight of the run (after a win): straight to the VS screen, hearts carried over. */
   const nextGauntletFight = useCallback(async (gauntletId: string) => {
+    const from = latest.current.phase;
     patch({ phase: "starting" });
     try {
       const r = await nextGauntlet(gauntletId);
@@ -395,11 +395,11 @@ export function useArenaBattle({ autoResume = true, documentId }: { autoResume?:
     } catch (e) {
       if (!alive.current) return;
       toast.apiError(e, { onRetry: () => { void nextGauntletFight(gauntletId); } });
-      patch({ phase: "result" });
+      patch({ phase: from });
     }
   }, [patch, preFight, enter]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Two worlds, Stage 3: the pause menu opened. An open question is hidden and its clock stopped (3 a fight). */
+  /** the pause menu opened. An open question is hidden and its clock stopped (3 a fight). */
   const pausing = useRef<Promise<unknown>>(Promise.resolve());
   const pauseFight = useCallback(() => {
     const { battle, stage } = latest.current;
@@ -505,7 +505,7 @@ export function useArenaBattle({ autoResume = true, documentId }: { autoResume?:
         battle: r.battle, stock: r.stock, itemBusy: null,
         question: r.question && s.question && r.question.id === s.question.id ? { ...s.question, ...r.question } : s.question,
       }));
-      toast.success(item === "heal" ? "Healed +1 heart." : "Two wrong answers removed.");
+      toast.success(item === "heal" ? "Healed +1 heart." : item === "hint" ? "One wrong answer removed." : "Wrong answers removed.");
       refreshGame();
     } catch (e) {
       if (!alive.current) return;
@@ -634,16 +634,4 @@ export function useArenaBattle({ autoResume = true, documentId }: { autoResume?:
 
   return { ...state, summon, chooseMove, answer, next, holdVerdict, retryQuestion, applyItem, cast, ultimate, taunt, retreat, playAgain, enterById, continueWith, settleDown,
     pickChampion, beginFight, retryPrepare, summonGauntlet, nextGauntletFight, pauseFight, resumeFight };
-}
-
-/** Whole seconds left until `deadline` (ms since epoch); null when there is no clock. Ticks four times a second. */
-export function useSecondsLeft(deadline: number | null): number | null {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (deadline === null) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, [deadline]);
-  return deadline === null ? null : Math.max(0, Math.ceil((deadline - now) / 1000));
 }

@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 const nav = vi.hoisted(() => ({ path: "/study" }));
 vi.mock("next/navigation", () => ({ usePathname: () => nav.path, useRouter: () => ({ push: vi.fn() }) }));
 const api = vi.hoisted(() => ({ seen: vi.fn(async (_id: number) => {}) }));
-vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), markPlanNoticeSeen: api.seen }));
+vi.mock("@/lib/account/plans", async (orig) => ({ ...(await orig<typeof import("@/lib/account/plans")>()), markPlanNoticeSeen: api.seen }));
 
 import { useHUDStore } from "@/hooks/useHUD";
 import { PLAN_CHANGED_EVENT, noticeTexts, previewNotice, type PlanNotice } from "@/lib/account/plan-notice";

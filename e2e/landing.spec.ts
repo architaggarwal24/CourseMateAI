@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { mockApi } from "./fixtures/api";
 
-// Round 7 stage 2: a landing page for visitors, the app behind a login, and logging out lands back on it.
+// A landing page for visitors, the app behind a login, and logging out lands back on it.
 test("logged out: '/' is the landing page, and its buttons lead to sign-up and log-in", async ({ page }) => {
   await mockApi(page, { signedIn: false });
   await page.goto("/");
@@ -80,10 +80,9 @@ test("the dock: a swatch puts that champion on the phone, and the hero has one b
   await expect(page.locator(".lp-hero").getByRole("link")).toHaveCount(1);
 });
 
-test("the review stays hidden until a real one is set, and the plan choice sets the closing price", async ({ page }) => {
+test("the plan choice sets the closing price", async ({ page }) => {
   await mockApi(page, { signedIn: false });
   await page.goto("/");
-  await expect(page.locator(".lp-review")).toHaveCount(0);
   const strip = page.locator(".lp-strip");
   await expect(strip.locator(".lp-strip__price")).toHaveText("Free");
   await strip.getByRole("radio", { name: "Sage" }).click();
@@ -91,12 +90,11 @@ test("the review stays hidden until a real one is set, and the plan choice sets 
   await expect(strip.getByRole("link")).toHaveText("Start free, then choose Sage");
 });
 
-test("reduced motion: the product holds still and nothing sweeps across it", async ({ page }) => {
+test("reduced motion: the light does not sweep across the page", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockApi(page, { signedIn: false });
   await page.goto("/");
-  const phone = page.locator(".lp-hero .lp-phone");
-  await expect(phone).toBeVisible();
-  expect(await phone.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
-  expect(await phone.evaluate((el) => getComputedStyle(el, "::after").content)).toBe("none");
+  const light = page.locator(".lp-hero__pool");
+  await expect(light).toBeAttached();
+  expect(await light.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
 });

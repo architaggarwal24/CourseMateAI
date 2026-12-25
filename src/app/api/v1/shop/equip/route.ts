@@ -1,4 +1,3 @@
-// Shop: equip.
 import { requirePlayer } from "@/server/game/player";
 import { equip } from "@/server/game/shop";
 import { rateLimit, readJson } from "@/server/http";

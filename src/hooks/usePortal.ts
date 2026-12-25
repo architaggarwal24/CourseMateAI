@@ -5,7 +5,7 @@ import { sfxLater as sfx } from "@/lib/sound/later";
 import type { World } from "@/lib/worlds";
 
 /**
- * Crossing between the two worlds (Stage 2): the portal transition's state. `cover` - the screen breaks up into
+ * Crossing between the two worlds: the portal transition's state. `cover` - the screen breaks up into
  * blocks in the world you're leaving, then the page changes; `reveal` - the blocks fall away in the new world.
  * PortalTransition draws it and moves the phases along; anything can start a crossing with `cross`.
  */

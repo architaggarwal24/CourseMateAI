@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { BedDouble, BookOpen, Coins, Crown, Flag, Gem, Heart, Map as MapIcon, Skull, Store, Swords, Target, Trophy } from "@/components/ui/icons";
 import { Badge, Button, Modal } from "@/components/ui";
-import { toast } from "@/components/ui/Toast";
+import { toast } from "@/lib/toast";
 import { ApiError } from "@/lib/api/errors";
 import { useHeroStore } from "@/hooks/useHero";
 import { abandonRun, chooseRun, fetchActiveRun, startRun, travel } from "@/lib/arena/api";
-import { DIFFICULTIES, DIFFICULTY_LABEL, type Difficulty, type NodeKind, type Run, type RunNode } from "@/lib/arena/types";
+import { DIFFICULTY_LABEL, type Difficulty, type NodeKind, type Run, type RunNode } from "@/lib/arena/types";
+import { DIFFICULTIES } from "@/lib/arena/rules";
 
 const KIND: Record<NodeKind, { label: string; Icon: typeof Swords; blurb: string }> = {
   battle: { label: "Battle", Icon: Swords, blurb: "A boss on this act's topic." },
@@ -75,7 +76,7 @@ export default function RunScreen({ sessionId, onBattle, onBack }: { sessionId: 
           <h2 id="run-start-title" className="arena__title">{run ? "Another expedition?" : "Expedition"}</h2>
           <p className="arena__sub max-w-[52ch]">
             Three acts from your document, each a branching path of bosses, rests, shops and treasure. Your hearts carry
-            over. Relics bend the rules. Fall once and the run ends - the deeper you get, the bigger the reward.
+            over, and the champion you set out with fights to the end. Relics bend the rules. Fall once and the run ends - the deeper you get, the bigger the reward.
           </p>
           <fieldset className="border-0 p-0 m-0">
             <legend className="sr-only">Difficulty</legend>
@@ -115,7 +116,7 @@ export default function RunScreen({ sessionId, onBattle, onBack }: { sessionId: 
     <div className="arena run">
       <RunStatusBar run={run} onAbandon={() => setConfirmAbandon(true)} onBack={onBack} />
       {run.battle_id && (
-        <div className="run-choice panel flex flex-wrap items-center justify-between gap-3">
+        <div className="run-choice panel !flex flex-wrap items-center justify-between gap-3">
           <span>A fight is waiting for you on this path.</span>
           <Button variant="primary" onClick={() => onBattle(run.battle_id!)}>Return to the fight</Button>
         </div>
@@ -143,7 +144,7 @@ export function RunStatusBar({ run, onAbandon, onBack }: { run: Run; onAbandon?:
   return (
     <header className="run-bar panel" aria-label="Expedition status">
       <div className="run-bar__act">
-        <span className="arena-stat__label">Act {run.act} of {run.acts_total}</span>
+        <span className="arena-stat__label">Act {run.act} of {run.acts_total}{run.champion ? `, fought by ${run.champion}` : ""}</span>
         <h2 className="run-bar__title">{run.act_title}</h2>
       </div>
       <div className="run-bar__stats">

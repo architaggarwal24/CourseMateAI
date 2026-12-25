@@ -1,6 +1,7 @@
 # How a study app should work: the research, and what CourseMateAI does about it
 
-Written December 2026, for the pass that added the relaxed clock, the leech hint and the longer wrong-answer verdict.
+Written December 2026, for the pass that added the relaxed clock, the leech hint and the longer wrong-answer verdict,
+and the follow-up that added exam dates and the radio's volume.
 Each finding is in our own words with a link to where it comes from. Where the app already did the right thing, this
 says so, so nobody "fixes" it later.
 
@@ -18,6 +19,8 @@ says so, so nobody "fixes" it later.
 | An AI tutor teaches better when it is brief and makes the student think before it reveals the answer. | Kestin et al. 2025 | The tutor's prompts already ask for short answers and a first try. "Guide me" mode is the strict version. Already there. |
 | A streak should take one small act to keep, and should forgive a missed day. Fear of losing the number is not the habit. | Duolingo's streak posts; Mobbin's study of 859 streak designs | Any study act keeps the streak; Streak Shields cover a missed day. Already there. |
 | A timed game needs a way to slow down, and text must be readable at the player's own pace. | Game Accessibility Guidelines; Xbox XAG 116 | **New:** the relaxed clock. **Changed:** verdict reading time. |
+| How long to leave between a review and a test depends on how far off the test is: a few days when it is a week or two away. Anki lets you review ahead of schedule before one. | Cepeda et al. 2008; Anki manual, Filtered decks; Anki FAQ on large exams | **New:** a course can have an exam date. In its last two weeks Review brings forward the cards that would come back after it. |
+| Background sound needs a volume of its own, or at least its own mute. | Game Accessibility Guidelines | **New:** low, medium and high for the radio and the focus sounds. |
 
 ## What changed in this pass
 
@@ -62,6 +65,34 @@ it for a while. Rewording is the tutor's job here.
 Finishing the day's review gave 80 XP and 20 coins, less than one boss fight. It is the best-supported thing the app
 asks a student to do, so it now gives 150 XP and 40 coins (still once a day).
 
+### An exam date on a course
+
+Cepeda and colleagues taught 1,350 people facts, reviewed them after a gap, and tested them up to a year later. The
+best gap grew with the delay to the test: roughly a fifth to two fifths of it for a test a week away, far less for a
+test a year away. Anki's own advice for a large exam is to keep the last weeks for going over what you know, and its
+"review ahead" does that by hand. A date on the course lets Review do it without being asked.
+
+- A course has an optional exam date (the editor's date field). The course page and Today count the days.
+- In the 14 days before it, Review also hands out the course's learned cards that are not due until the exam day or
+  later. Each comes up once, marked "Before your exam". Cards due before the exam are left alone: they come up anyway.
+- They are spread out: each day gets the cards still waiting divided by the days left, today included. Only cards
+  brought forward count towards the day's share (`review_logs.early`), so a heavy day of ordinary reviews does not push
+  them all to the night before. On the exam day everything left comes up.
+- The order is soonest due first: those are the cards the student is closest to forgetting on the day.
+- Due cards still come first in the queue and new cards last. The grade is an ordinary FSRS grade.
+- The date is a calendar day (`courses.exam_date`, migration 0028), from today to two years ahead. A course whose exam
+  has passed can still be edited; the page offers "Set the next one".
+- On a plan without Review the countdown still shows. The sentences about Review do not.
+
+### The radio's volume
+
+Game sounds, arena music and study sounds each had a switch, but the radio and the focus sounds could only be on or
+off. They now have three levels: low, medium, high.
+
+- In a room the knob is in the radio's tag while it plays. In the Current look it is in the focus bar. Settings shows
+  the three by name.
+- It is kept in this browser with the other appearance choices, and a sound that is playing changes at once.
+
 ### Smaller things
 
 - Ready-made quizzes say how many questions they have.
@@ -75,10 +106,6 @@ asks a student to do, so it now gives 150 XP and 40 coins (still once a day).
 - **Review's day turns over at midnight UTC**, which is 5:30 am in India. Anki's own default is 4 am local time, so
   that a late-night session does not split across two days. 5:30 am does the same job for our students. A per-user
   time zone for Review would be the right fix if the app gains many users far from India.
-- **Radio volume.** The guidelines ask for separate volume controls *or mutes*. Game sounds, arena music and study
-  sounds each have a switch already.
-- **An exam-date countdown.** Spacing matters most when there is a date to aim at, and FSRS can plan towards one.
-  This is a feature in its own right (a date on each course, a schedule that bends to it), not a fix. Not built.
 - **Interleaving** (mixing topics within a session). Review already mixes every course's cards unless the student
   narrows it to one document.
 
@@ -92,6 +119,10 @@ asks a student to do, so it now gives 150 XP and 40 coins (still once a day).
   https://borretti.me/article/implementing-fsrs-in-100-lines
 - Anki manual: Studying https://docs.ankiweb.net/studying.html ; Leeches https://docs.ankiweb.net/leeches.html ;
   Preferences (the 4 am day start) https://docs.ankiweb.net/preferences.html
+- Cepeda, Vul, Rohrer, Wixted and Pashler (2008), *Spacing Effects in Learning: A Temporal Ridgeline of Optimal
+  Retention*, Psychological Science 19(11): https://pubmed.ncbi.nlm.nih.gov/19076480/
+- Anki on reviewing ahead and on exams: https://docs.ankiweb.net/filtered-decks.html and
+  https://docs.ankiweb.net/faqs/settings-for-using-anki-to-prepare-for-a-large-exam
 - Butler and Roediger (2008), *Feedback enhances the positive effects and reduces the negative effects of
   multiple-choice testing*, Memory and Cognition 36(3): https://pubmed.ncbi.nlm.nih.gov/18491500/
 - Marsh and colleagues on feedback after multiple-choice tests: https://pmc.ncbi.nlm.nih.gov/articles/PMC3700528

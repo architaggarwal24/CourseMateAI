@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-// IndexNow (the SEO pass): after a deploy, tell Bing and the engines that share with it which public pages exist or
+// IndexNow: after a deploy, tell Bing and the engines that share with it which public pages exist or
 // changed, instead of waiting for them to crawl. The key is public by design: it's served as /<key>.txt to prove the
 // site is ours.
 import { readdirSync, readFileSync } from "node:fs";

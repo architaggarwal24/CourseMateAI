@@ -1,10 +1,11 @@
-// Search over a user's documents (Stage 4.2): chunk embeddings in Vectorize (VECTORS), made by Workers AI
-// (bge-small-en-v1.5, the same model the Python backend ran locally). The text of each chunk is in D1.
-// Picks are MMR (relevant and not repetitive, like the Python backend), and in a course every document that is
+// Search over a user's documents: chunk embeddings in Vectorize (VECTORS), made by Workers AI
+// (bge-small-en-v1.5). The text of each chunk is in D1.
+// Picks are MMR (relevant and not repetitive), and in a course every document that is
 // nearly as relevant as the best one gets at least one passage.
 import { and, eq, inArray, like, or } from "drizzle-orm";
 import type { Db } from "../db";
 import { documentChunks } from "../db/schema";
+import { HttpError } from "../http";
 
 export const EMBEDDING_MODEL = "@cf/baai/bge-small-en-v1.5";
 const EMBED_BATCH = 100;                 // Workers AI's most texts per call
@@ -74,6 +75,13 @@ export function searchDeps(env: Partial<Record<"AI" | "VECTORS", unknown>> | nul
   return { embedder: workersAiEmbedder(env.AI as AiBinding), vectors: vectorizeIndex(env.VECTORS as VectorizeBinding) };
 }
 
+/** The pair, or 503 search_unavailable. */
+export function requireSearch(env: Parameters<typeof searchDeps>[0]): SearchDeps {
+  const deps = searchDeps(env);
+  if (!deps) throw new HttpError(503, "search_unavailable", "Search isn't set up on this server yet (Workers AI and Vectorize).", "retry");
+  return deps;
+}
+
 export const vectorId = (documentId: string, idx: number) => `${documentId}:${idx}`;
 
 function parseId(id: string): { documentId: string; idx: number } | null {
@@ -88,8 +96,10 @@ function cosine(a: number[], b: number[]): number {
   return na && nb ? dot / Math.sqrt(na * nb) : 0;
 }
 
-/** Maximal marginal relevance: k picks that are similar to the query and not to each other (lambda 0.7). */
-export function mmr(query: number[], candidates: VectorMatch[], k: number, lambda = 0.7): VectorMatch[] {
+/** How much a pick's likeness to the question counts against its likeness to the picks before it. */
+const LAMBDA = 0.7;
+/** Maximal marginal relevance: k picks that are similar to the query and not to each other. */
+export function mmr(query: number[], candidates: VectorMatch[], k: number): VectorMatch[] {
   const pool = candidates.filter((c) => c.values?.length);
   if (pool.length < candidates.length) return candidates.slice(0, k);      // no values: plain top-k
   const picked: VectorMatch[] = [];
@@ -99,7 +109,7 @@ export function mmr(query: number[], candidates: VectorMatch[], k: number, lambd
     let best = -1, bestScore = -Infinity;
     for (const i of left) {
       const redundancy = picked.length ? Math.max(...picked.map((p) => cosine(pool[i].values!, p.values!))) : 0;
-      const s = lambda * rel[i] - (1 - lambda) * redundancy;
+      const s = LAMBDA * rel[i] - (1 - LAMBDA) * redundancy;
       if (s > bestScore) { bestScore = s; best = i; }
     }
     picked.push({ ...pool[best], score: rel[best] });
@@ -118,11 +128,7 @@ export interface Passage {
   score: number;
 }
 
-/**
- * The k best passages for `question` among `docs` (one document, or a course's ready documents), best first.
- * Every document nearly as relevant as the best one gets at least one passage (VOICE_SHARE).
- */
-// ── Keywords (round 7) ─────────────────────────────────────────────────────────────────────────────────────────
+// ── Keywords ─────────────────────────────────────────────────────────────────────────────────────────
 // A small embedding model is weak on a bare name ("dbscan", "Apriori"): its score for the passage that defines it can
 // fall under the "not in your PDFs" line. So the words of the question are also looked up in the text itself, and a
 // passage that contains them counts as relevant whatever its vector score.
@@ -146,6 +152,10 @@ export function keywordShare(text: string, terms: string[]): number {
 /** The score a passage gets for containing the keywords (all of them: comfortably "covered"). */
 export const lexicalScore = (share: number) => (share >= 0.5 ? 0.4 + 0.3 * share : 0);
 
+/**
+ * The k best passages for `question` among `docs` (one document, or a course's ready documents), best first.
+ * Every document nearly as relevant as the best one gets at least one passage (VOICE_SHARE).
+ */
 export async function searchPassages(
   db: Db, deps: SearchDeps, docs: { id: string; name: string }[], question: string, k = 5,
   opts: { keywords?: string } = {},

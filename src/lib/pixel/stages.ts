@@ -3,7 +3,7 @@
  * pieces, and a floor in perspective. The backdrop is painted once and cached; the scene animates the stage's
  * ambient particles (snow, embers, petals...) and light flicker on top.
  */
-import { PixelBuffer, type Pt } from "./buffer";
+import { PixelBuffer } from "./buffer";
 import { hex, ramp, shift, unpack, pack, type Material, type RGBA } from "./color";
 
 export const STAGE_W = 480;
@@ -381,7 +381,7 @@ export const STAGES: Record<string, StageDef> = {
       floor(b, HORIZON + 8, "#8b8580", "#a19a94", "#5f5954", 10);
     },
   },
-  // the two worlds, Stage 7: Finals Week's own stage - a moonlit exam hall, rows of desks, the clock that never stops
+  // Finals Week's own stage - a moonlit exam hall, rows of desks, the clock that never stops
   "exam-hall": {
     id: "exam-hall", name: "The Exam Hall", particles: { kind: "dust", color: "#e5e7eb", count: 22 },
     lights: [[110, 118, 46, "#fde68a"], [370, 118, 46, "#fde68a"]],
@@ -430,4 +430,3 @@ export function stageBackdrop(id: string): PixelBuffer {
   return buf;
 }
 
-export type { Pt };

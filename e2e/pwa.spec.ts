@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { mockApi } from "./fixtures/api";
 
-// Phase 3 Stage 4d: the installable app and the page security headers (production build).
+// The installable app and the page security headers (production build).
 
 test.use({ serviceWorkers: "allow" });
 

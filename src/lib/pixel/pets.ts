@@ -4,7 +4,7 @@
  * Three body plans over the same shaded-shape rasteriser as the champions - a small beast (cat, hound, fox,
  * panda, lion, unicorn), a bird (owl, phoenix) and a dragon (hatchling, elder) - each with a 4-frame idle:
  * breathing and a tail wag on the ground, a wing beat in the air. Every pet faces RIGHT, like the champion, and
- * stands on (or hovers over) `foot`. Ids are the shop's pet ids (backend/content/shop.json).
+ * stands on (or hovers over) `foot`. Ids are the shop's pet ids (server/game/content/shop.json).
  */
 import { PixelBuffer, type Pt } from "./buffer";
 import { farSide, hex, ramp, type Material } from "./color";
@@ -292,6 +292,8 @@ const cache = new Map<string, PixelBuffer>();
 
 /** How big a pet is at each growth stage (forge tiers: baby I, young II-III, adult IV-V). */
 export type PetStage = "baby" | "young" | "adult";
+/** A pet as it is drawn: which one, and how grown the forge made it. */
+export interface Pet { id: string; stage: PetStage }
 const STAGE_SIZE: Record<PetStage, number> = { baby: 0.82, young: 1, adult: 1.18 };
 
 function paint(b: PixelBuffer, foot: Pt, sp: PetSpec, f: number) {

@@ -1,4 +1,4 @@
-// The free tools on the public pages (SEO pass, stage 3): paste up to a page of notes, get flashcards, a short quiz or
+// The free tools on the public pages: paste up to a page of notes, get flashcards, a short quiz or
 // a summary, with no account. They are the pages that answer "make flashcards from my notes"-type searches, so they
 // must really work, and because anyone can call them they are fenced in:
 //   - input: 150 to 4,000 characters (a page of notes, not a book)
@@ -11,16 +11,15 @@
 import * as log from "../log";
 import type { RequestContext } from "../context";
 import { HttpError, bumpCounter, clientIp, unbumpCounter, windowLeft } from "../http";
-import { fenceMaterial, leaked, withGuard } from "../ai/guard";
-import { estimateTokens, llmFor, noModel, type ChatMessage } from "../ai/run";
+import { fenceMaterial, withGuard } from "../ai/guard";
+import { ask, noModel, type ChatMessage } from "../ai/run";
 import { slotTarget, type Target } from "../ai/models";
-import { loadLimits, meterAnonymous, release, reserve, toolScopes, worstCostMicro } from "../ai/budget";
-import { extractJson } from "../study/text";
+import { loadLimits, meterAnonymous, reserve, toolScopes, worstCostMicro } from "../ai/budget";
+import { extractJson } from "../ai/structured";
+import { FREE_TOOL_MAX_CHARS, FREE_TOOL_MIN_CHARS } from "@/lib/landing/tools";
 
 const FREE_TOOLS = ["flashcards", "quiz", "summary"] as const;
 type FreeTool = (typeof FREE_TOOLS)[number];
-const MIN_CHARS = 150;
-const MAX_CHARS = 4000;
 const DAY = 86_400;
 
 const intEnv = (name: string, fallback: number) => {
@@ -85,8 +84,8 @@ export async function runFreeTool(ctx: RequestContext, req: Request, body: Recor
   const tool = body.tool as FreeTool;
   if (!(FREE_TOOLS as readonly string[]).includes(tool)) throw new HttpError(400, "invalid_tool", "That tool doesn't exist.");
   const text = typeof body.text === "string" ? body.text.trim() : "";
-  if (text.length < MIN_CHARS) throw new HttpError(400, "text_too_short", `Paste at least ${MIN_CHARS} characters of notes: a few sentences or more.`);
-  if (text.length > MAX_CHARS) throw new HttpError(400, "text_too_long", `The free tool takes up to ${MAX_CHARS.toLocaleString("en-IN")} characters (about a page). Sign up free to use whole PDFs.`);
+  if (text.length < FREE_TOOL_MIN_CHARS) throw new HttpError(400, "text_too_short", `Paste at least ${FREE_TOOL_MIN_CHARS} characters of notes: a few sentences or more.`);
+  if (text.length > FREE_TOOL_MAX_CHARS) throw new HttpError(400, "text_too_long", `The free tool takes up to ${FREE_TOOL_MAX_CHARS.toLocaleString("en-IN")} characters (about a page). Sign up free to use whole PDFs.`);
 
   const ipKey = `free-tool:ip:${clientIp(req)}`;
   const allKey = "free-tool:all";
@@ -114,20 +113,9 @@ export async function runFreeTool(ctx: RequestContext, req: Request, body: Recor
     const hold = await reserve(ctx.db, scopes, worstCostMicro(t, messages, opts));
     if (!hold) continue;                                            // over a budget: the free model next
     try {
-      let r: Awaited<ReturnType<ReturnType<typeof llmFor>["generate"]>>;
-      try {
-        r = await llmFor(t, ctx.env).generate(messages, opts);
-      } catch (e) {
-        await release(ctx.db, hold).catch(() => {});
-        throw e;
-      }
-      await meterAnonymous(ctx.db, { target: t, job: "small", fallback: i > 0,
-        tokensIn: r.tokensIn ?? estimateTokens(messages.map((m) => m.content).join("\n")), tokensOut: r.tokensOut ?? estimateTokens(r.text) }, hold);
-      if (leaked(r.text)) {
-        log.warn(`[coursemate-ai] ALERT canary in a free-tool answer: withheld (${tool})`);
-        throw new HttpError(502, "answer_withheld", "That answer was withheld because it didn't follow the app's rules. Try different notes.", "retry");
-      }
-      const result = parseResult(tool, extractJson(r.text));
+      const answer = await ask(ctx, t, messages, opts, hold,
+        (used) => meterAnonymous(ctx.db, { target: t, job: "small", fallback: i > 0, ...used }, hold), `free tool ${tool}`);
+      const result = parseResult(tool, extractJson(answer));
       if (!result) throw new Error("no usable result");
       return { tool, ...result, remaining: Math.max(0, perVisitor - used) };
     } catch (e) {

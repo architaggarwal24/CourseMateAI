@@ -1,8 +1,9 @@
 import { create } from "zustand";
-import { fetchHUD } from "@/lib/api";
+import { fetchHUD } from "@/lib/game/api";
 import type { PlanNotice } from "@/lib/account/plan-notice";
 
-interface HUDState {
+/** What the header, the hero and the quests show: the server's last answer, or what was just changed here. */
+interface HUDFields {
   userId: string;
   level: number;
   xp: number;
@@ -11,28 +12,29 @@ interface HUDState {
   xpToNext: number;
   streakDays: number;
   streakFreezes: number;
-  /** When you last studied (UTC ISO; the Hero world's weather reads it: two worlds, Stage 4). */
+  /** When you last studied (UTC ISO; the Hero world's weather reads it). */
   lastActiveUtc?: string | null;
-  /** Insight 0-100 (two worlds, Stage 5): studying fills it; full, your next fight starts with an edge. */
+  /** Insight 0-100: studying fills it; full, your next fight starts with an edge. */
   insight?: number;
   /** Accessibility: the arena's answer clocks run half again as long (Hero settings; kept with the account). */
   relaxedClock: boolean;
   quests: any[];
-  shop: any;
   buffs: Record<string, any>;
   /** Inventory quantities for consumable items (always populated, even below level 5) */
   consumableInventory: Record<string, number>;
   guestMode: boolean;
   /** "You've been upgraded", waiting to be shown (components/fx/UpgradeCeremony.tsx). */
   planNotice: PlanNotice | null;
+}
+interface HUDState extends HUDFields {
   loading: boolean;
   _lastRefresh: number;
   /** Counts local changes (a purchase, a claim ...). A refresh that started before the latest one is stale and is dropped. */
   _epoch: number;
   /** The newest refresh; an older one answering late must not overwrite it. */
   _seq: number;
-  /** Local state was just changed (optimistically): any refresh already in flight is out of date. */
-  markChanged: () => void;
+  /** Something changed here (a claim, a switch, a purchase): show it at once. A refresh already on its way is out of date. */
+  patch: (fields: Partial<HUDFields>) => void;
   /** Always asks the server (after a purchase, a claim, a reward: the screen needs the server's new numbers). */
   refresh: () => Promise<void>;
   refreshIfStale: (minAgeMs?: number) => Promise<void>;
@@ -41,15 +43,13 @@ interface HUDState {
    * answered in the last few seconds, so AppShell mounting and the sign-in check together ask GET /hud once.
    */
   load: () => Promise<void>;
-  init: () => Promise<void>;
-  setUserId: (id: string) => void;
   setUserIdAsync: (id: string) => Promise<void>;
 }
 
 /** What a signed-out visitor sees: the server's guest HUD is always exactly this, so it is never fetched. */
 const GUEST = {
   level: 1, xp: 0, coins: 0, xpInto: 0, xpToNext: 100, streakDays: 0, streakFreezes: 0,
-  quests: [] as any[], shop: { shop_unlocked: false, items: [] }, buffs: {}, consumableInventory: {}, guestMode: true,
+  quests: [] as any[], buffs: {}, consumableInventory: {}, guestMode: true,
   planNotice: null as PlanNotice | null, relaxedClock: false,
 };
 
@@ -70,27 +70,14 @@ export function resetHudForTests(): void {
 }
 
 export const useHUDStore = create<HUDState>((set, get) => ({
+  ...GUEST,
   userId: "guest",
-  level: 1,
-  xp: 0,
-  coins: 0,
-  xpInto: 0,
-  xpToNext: 100,
-  streakDays: 0,
-  streakFreezes: 0,
-  relaxedClock: false,
-  quests: [],
-  shop: { shop_unlocked: false, items: [] },
-  buffs: {},
-  consumableInventory: {},
-  guestMode: true,
-  planNotice: null,
   loading: false,
   _lastRefresh: 0,
   _epoch: 0,
   _seq: 0,
 
-  markChanged: () => set((s) => ({ _epoch: s._epoch + 1 })),
+  patch: (fields) => set((s) => ({ ...fields, _epoch: s._epoch + 1 })),
 
   // Only refresh if the HUD data is older than minAgeMs (default 30s)
   refreshIfStale: async (minAgeMs = 30_000) => {
@@ -106,8 +93,6 @@ export const useHUDStore = create<HUDState>((set, get) => ({
     if (s._lastRefresh && Date.now() - s._lastRefresh < FRESH_MS) return Promise.resolve();
     return get().refresh();
   },
-
-  setUserId: (id: string) => { void get().setUserIdAsync(id); },
 
   /**
    * Who is signed in changed (or was just learned). A visitor gets the guest HUD at once, with no request; the first
@@ -125,8 +110,6 @@ export const useHUDStore = create<HUDState>((set, get) => ({
     set({ userId: id, guestMode: false });
     await (changed ? get().refresh() : get().load());
   },
-
-  init: async () => { await get().refresh(); },
 
   refresh: () => {
     const seq = get()._seq + 1;
@@ -164,7 +147,6 @@ async function fetchInto(seq: number, epoch: number): Promise<void> {
         insight: Number(progress.insight ?? 0),
         relaxedClock: !!(progress as { relaxed_clock?: boolean }).relaxed_clock,
         quests: data.quests || [],
-        shop: data.shop || { shop_unlocked: false, items: [] },
         buffs: data.buffs || {},
         consumableInventory: data.consumable_inventory || {},
         guestMode: data.guest_mode !== false,

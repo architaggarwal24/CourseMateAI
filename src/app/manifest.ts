@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-// The installable app (Phase 3 Stage 4d): served at /manifest.webmanifest. public/sw.js makes it work offline-ish.
+// The installable app: served at /manifest.webmanifest. public/sw.js makes it work offline-ish.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "CourseMateAI",

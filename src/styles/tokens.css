@@ -1,10 +1,10 @@
-/* Design tokens: "Ink, lit" (the redesign, Stage 1). Layered surfaces, one deep ink-blue accent, one soft light.
+/* Design tokens: "Ink, lit". Layered surfaces, one deep ink-blue accent, one soft light.
  * No glass, no blur, no glow, no gradient text.
  *
  * Three layers. Components read only the semantic layer (--color-*, --surface-*, --light-*, --motion-*, --font-*):
  *   primitives  --prim-*               raw values (an ink ramp and a paper ramp), defined once below; never used by components
  *   semantic    --color-*, ...         swap per theme and mode
- *   component   --button-*, ...        only where a component needs its own knob (added with the kit, Stage 2)
+ *   component   --button-*, ...        only where a component needs its own knob (added with the kit)
  *
  *   :root (and [data-theme="study"])                  STUDY, dark (the default): a deep ink page, three lighter levels.
  *   :root[data-mode="light"] (and its study scopes)    STUDY, light: warm paper, ink text. data-mode is set on <html>
@@ -24,8 +24,7 @@
  *               utility (app/globals.css); src/styles/flat.test.ts names the files allowed to use it. None in Hero,
  *               none with reduced transparency, none in print.
  *   --surface-tint     a faint wash over a surface (hover rows, chips, quiet fills); --shadow-panel the panel's own
- *               shadow. (Stage 10 retired the old --glass-*, --glow-*, --aurora-*, --spotlight* and --sheen names;
- *               src/styles/tokens.test.ts keeps them out.)
+ *               shadow.
  *
  * Variable names are prefixed (--color-*) on purpose: some screens set their own local --accent / --shadow.
  */
@@ -33,7 +32,7 @@
 /* ── primitives ─────────────────────────────────────────────────────────────── */
 :root {
   /* paint: fixed colours for pixel art and scenes (the portal, the Hero night sky, fanfares, emotes). The same in every
-     theme. Component CSS names them instead of writing raw hex (Stage 10; src/styles/tokens.test.ts checks). */
+     theme. Component CSS names them instead of writing raw hex (src/styles/tokens.test.ts checks). */
   --paint-ink: #03040d;
   --paint-black: #000;
   --paint-white: #fff;
@@ -113,11 +112,9 @@
   /* legacy "purple" and "gold" highlights: the same blue in Study */
   --color-accent-alt: var(--color-accent);
   --color-accent-alt-text: var(--color-accent-text);
-  --color-on-accent-alt: var(--color-on-accent);
   --color-highlight: var(--color-accent);
   --color-highlight-text: var(--color-accent-text);
-  --color-on-highlight: var(--color-on-accent);
-  /* Study's one signature detail (the unslop pass, "a desk at exam time"): a highlighter stroke. It marks the tool
+  /* Study's one signature detail ("a desk at exam time"): a highlighter stroke. It marks the tool
      you're in, a cited page, a weak spot. Never a fill for big areas; text on it keeps its own colour. */
   --highlighter: rgba(250, 204, 21, 0.3);
 
@@ -127,7 +124,6 @@
   --color-on-success: #ffffff;
   --color-warning: #b86e00;
   --color-warning-text: #f5b942;
-  --color-on-warning: #1a1300;
   --color-danger: #c2362f;
   --color-danger-text: #ff8a80;
   --color-on-danger: #ffffff;
@@ -142,7 +138,6 @@
 
   /* scrollbars */
   --color-scroll-thumb: rgba(255, 255, 255, 0.12);
-  --color-scroll-thumb-hover: rgba(255, 255, 255, 0.22);
 
   /* panels: a faint wash for quiet fills, and the panel's own shadow */
   --surface-tint: rgba(255, 255, 255, 0.04);
@@ -163,11 +158,6 @@
 
   /* focus ring: an outline in the accent, set off from the element by a gap */
   --focus-ring-color: var(--color-accent-text);
-
-  --grain-opacity: 0;
-
-  /* the arena's scenery: flat (the stars are dots, drawn in the Hero theme only) */
-  --gradient-arena-stars: none;
 
   /* spacing (4px scale, compact) */
   --space-1: 0.25rem;
@@ -242,7 +232,6 @@
   --color-on-success: #ffffff;
   --color-warning: #8f4a00;
   --color-warning-text: #8f4a00;
-  --color-on-warning: #ffffff;
   --color-danger: #b42318;
   --color-danger-text: #b42318;
   --color-on-danger: #ffffff;
@@ -255,7 +244,6 @@
   --color-rarity-legendary: #8a5800;
 
   --color-scroll-thumb: rgba(0, 0, 0, 0.14);
-  --color-scroll-thumb-hover: rgba(0, 0, 0, 0.26);
 
   --surface-tint: rgba(20, 22, 27, 0.035);
   --shadow-panel: 0 1px 2px rgba(40, 34, 20, 0.06);
@@ -273,7 +261,7 @@
 [data-theme="play"] {
   color-scheme: dark;
 
-  /* Stage P3: a 16-bit RPG menu, to sit with the pixel sprites: indigo night panels, pale rims, square corners */
+  /* a 16-bit RPG menu, to sit with the pixel sprites: indigo night panels, pale rims, square corners */
   --color-surface: #0a0b1e;
   --color-surface-sunken: #06071a;
   --color-elevated: #151a3d;
@@ -293,17 +281,14 @@
   --color-on-accent: #ffffff;
   --color-accent-alt: #f5b942;
   --color-accent-alt-text: #f5b942;
-  --color-on-accent-alt: #1a1300;
   --color-highlight: #f5b942;
   --color-highlight-text: #f5b942;
-  --color-on-highlight: #1a1300;
 
   --color-success: #17784a;
   --color-success-text: #62dc93;
   --color-on-success: #ffffff;
   --color-warning: #b86e00;
   --color-warning-text: #ffb830;
-  --color-on-warning: #1a1300;
   --color-danger: #c8383a;
   --color-danger-text: #ff8f94;
   --color-on-danger: #ffffff;
@@ -316,7 +301,6 @@
   --color-rarity-legendary: #ffb84d;
 
   --color-scroll-thumb: rgba(255, 255, 255, 0.14);
-  --color-scroll-thumb-hover: rgba(255, 255, 255, 0.26);
 
   --surface-tint: rgba(255, 255, 255, 0.05);
   --shadow-panel: 4px 4px 0 0 #03040d;
@@ -334,18 +318,13 @@
   --light-color: transparent;
   --light-soft: none;
 
-  /* night-sky dots behind the arena (dots, not a gradient wash) */
-  --gradient-arena-stars: radial-gradient(1.5px 1.5px at 12% 22%, var(--color-text) 50%, transparent), radial-gradient(1px 1px at 28% 12%, var(--color-text) 50%, transparent),
-    radial-gradient(1.5px 1.5px at 62% 18%, var(--color-text) 50%, transparent), radial-gradient(1px 1px at 78% 10%, var(--color-text) 50%, transparent),
-    radial-gradient(1px 1px at 90% 28%, var(--color-text) 50%, transparent), radial-gradient(1px 1px at 38% 30%, var(--color-text) 50%, transparent);
-
   --focus-ring-color: var(--color-accent-text);
 
   --motion-fast: 100ms;
   --motion-base: 160ms;
   --motion-slow: 260ms;
 
-  /* Stage P3: Press Start 2P for labels, numbers, buttons and titles; Pixelify Sans (readable) for running text */
+  /* Press Start 2P for labels, numbers, buttons and titles; Pixelify Sans (readable) for running text */
   --font-label: var(--font-pixel), ui-monospace, "Courier New", monospace;
   --font-sans: var(--font-pixel-body), ui-monospace, "Courier New", monospace;
   --font-display: var(--font-pixel), ui-monospace, "Courier New", monospace;

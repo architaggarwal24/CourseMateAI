@@ -3,7 +3,7 @@ import { renderHook } from "@testing-library/react";
 import { MotionConfig } from "motion/react";
 import type { ReactNode } from "react";
 import { useEnter } from "./useEnter";
-import { MOTION, REVEAL } from "./motion";
+import { MOTION, REVEAL } from "../../lib/motion";
 
 const withMotion = (reducedMotion: "always" | "never") => ({ children }: { children: ReactNode }) =>
   <MotionConfig reducedMotion={reducedMotion}>{children}</MotionConfig>;

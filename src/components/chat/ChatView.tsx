@@ -1,18 +1,15 @@
 "use client";
 
 import DeskObject from "@/components/study/DeskObject";
-import { rewardText } from "@/lib/game/reward-text";
-import { announceAchievements } from "@/lib/fx/celebrate";
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import { ArrowDown, ArrowUp, Check, Copy, FileText, HelpCircle, History, Lightbulb, ListChecks, MessageSquare, Paperclip, Plus, Trash2, Feather, GraduationCap } from "@/components/ui/icons";
 import { motion } from "motion/react";
-import { POP, REVEAL, SPRING } from "@/components/fx/motion";
+import { POP, REVEAL, SPRING } from "@/lib/motion";
 import { useEnter } from "@/components/fx/useEnter";
 import { useRoomKit } from "@/components/looks/kit";
 import HistoryPanel from "../history/HistoryPanel";
 import ChatMarkdown from "./ChatMarkdown";
 import AiLabel from "@/components/study/AiLabel";
-import NotFoundCard from "./NotFoundCard";
 import SourceChips from "./SourceChips";
 import CitationList from "./CitationList";
 import { citedFirst, type Citation } from "@/lib/study/citations";
@@ -22,28 +19,30 @@ import Link from "next/link";
 import { useChatAttachments } from "@/hooks/useChatAttachments";
 import { useFileDrop } from "@/hooks/useFileDrop";
 import { useDocumentUpload } from "@/hooks/useDocumentUpload";
-import DropOverlay from "@/components/shell/DropOverlay";
+import DropOverlay from "@/components/ui/DropOverlay";
 import { AttachmentTray, SentAttachments } from "./AttachmentTray";
 import { ATTACH_ACCEPT, PASTE_CARD_CHARS, toPayload, type Attachment } from "@/lib/chat/attachments";
 import { Button, ErrorState, Textarea, type Feedback } from "@/components/ui";
-import { askChat, isAbortError, type TutorMode } from "@/lib/chat/chat-stream";
-import { useDocument } from "@/hooks/useSessions";
-import { useHUDStore } from "@/hooks/useHUD";
+import { askChat, type TutorMode } from "@/lib/chat/chat-stream";
+import { useDocument } from "@/hooks/useDocuments";
 import { useStickToBottom } from "@/hooks/useStickToBottom";
 import { saveSession, loadSession } from "@/lib/study/sessions";
-import { forgetSession, loadDraft, rememberSession, useDraft } from "@/lib/study/memory";
+import { forgetSession, keepSession, loadDraft, rememberSession, useDraft } from "@/lib/study/memory";
 import { chatWatched, liveChat, setLiveChat, useLiveChat } from "@/lib/study/background";
-import { toast } from "@/components/ui/Toast";
+import { toast } from "@/lib/toast";
+import { MAX_ATTACHMENTS } from "@/lib/study/limits";
+import { useRewards } from "@/hooks/useRewards";
+import { useBriefly } from "@/hooks/useBriefly";
+import { ApiError } from "@/lib/api";
+import { ROUTES } from "@/lib/routes";
 
 interface Message {
   role: "user" | "assistant";
   content: string;
-  /** Where the answer came from ("file.pdf · p.4"). */
+  /** Where the answer came from ("file.pdf, p.4"). */
   sources?: string[];
   /** The passages it can cite as [n] (document + page + text): open the PDF beside the chat. */
   citations?: Citation[];
-  /** The document doesn't cover the question this answers: shown as the calm "couldn't find that" state. */
-  notFound?: { question: string };
   /** The tutor answered from outside the course material (it said so): a small label over the answer. */
   outside?: boolean;
   /** The day's AI budget changed who answered (a lighter model, or the user's Mana): a calm note under it. */
@@ -67,8 +66,8 @@ function BudgetNote({ budget }: { budget: NonNullable<Message["budget"]> }) {
     <p className="chat-ai__budget">
       Today&apos;s AI budget is used up, so a lighter model answered. The full model is back at {budgetResetText()}.{" "}
       {budget.canTopUp
-        ? <Link href="/account/usage#mana">Top up Mana</Link>
-        : <Link href="/account/usage#plans">See plans</Link>}
+        ? <Link href={ROUTES.accountMana}>Top up Mana</Link>
+        : <Link href={ROUTES.accountPlans}>See plans</Link>}
     </p>
   );
 }
@@ -92,7 +91,7 @@ export function parseFollowUps(content: string): { main: string; followUps: stri
   return { main: text.slice(0, rule.index).trim(), followUps };
 }
 
-/** How the tutor teaches (round 7). The student switches any time; the next answer follows it. */
+/** How the tutor teaches. The student switches any time; the next answer follows it. */
 const MODES: { id: TutorMode; label: string; hint: string; Icon: typeof Lightbulb; placeholder: string; intro: string; prompts: string[] }[] = [
   { id: "explain", label: "Explain", hint: "Clear explanations with examples", Icon: Lightbulb,
     placeholder: "Ask your tutor anything about this course…", intro: "Ask anything. Your tutor explains it from your material and shows the page.",
@@ -114,7 +113,6 @@ function savedMode(): TutorMode {
 
 const MAX_INPUT_PX = 160;
 
-/** `documentId` is the workspace's active document (what the questions are about); `chatId` is just this saved chat. */
 // pdf.js is heavy: the viewer (and pdf.js with it) loads only when a citation is first opened
 const PdfViewer = dynamic(() => import("../pdf/PdfViewer"), { ssr: false });
 
@@ -128,42 +126,52 @@ function rememberAttached(files: File[]): string {
   return id;
 }
 
+/** A question whose answer never came (the page was closed, or it failed while nobody was looking): it can be asked
+ *  again. With files it can't be from here: only their names were kept. */
+const unanswered = (files: number) => new ApiError(0, files
+  ? { code: "unanswered", message: `This question didn't get an answer. Attach its ${files === 1 ? "file" : "files"} again and ask once more.`, action: null, details: null }
+  : { code: "unanswered", message: "This question didn't get an answer.", action: "retry", details: null });
+
+/** A conversation as it is now: the one being written, or the one saved. */
+function chatNow(id: string | undefined): LiveChatState {
+  const live = id ? liveChat<Message>(id) : undefined;
+  if (live) return live as LiveChatState;
+  const saved = id ? loadSession<Message[]>(id) : null;
+  const messages = Array.isArray(saved) ? saved.filter((m) => m.role === "user" || m.role === "assistant") : [];
+  const last = messages[messages.length - 1];
+  return { messages, followUps: [], failure: last?.role === "user" ? { error: unanswered(last.attachments?.length ?? 0), question: last.content } : null, loading: false };
+}
+/** Its line in History is the first question. */
+const chatPreview = (messages: Message[]) => messages.find((m) => m.role === "user" && m.content.trim())?.content.trim() ?? "Empty session";
+const keepChat = (documentId: string | undefined, id: string, messages: Message[]) => keepSession("chat", documentId, id, { preview: chatPreview(messages), data: messages });
+
+/** `documentId` is the workspace's active document (what the questions are about); `chatId` is just this saved chat. */
 export default function ChatView({ documentId, restoreSessionId, initialQuestion }: { documentId?: string; restoreSessionId?: string; initialQuestion?: string }) {
   const enter = useEnter();
   const [chatId, setChatId] = useState(() => restoreSessionId || crypto.randomUUID());
   const sessionId = documentId ?? chatId;
-  const [messages, setMessages] = useState<Message[]>(() => {
-    const live = restoreSessionId ? liveChat<Message>(restoreSessionId) : undefined;   // an answer still being written
-    if (live) return live.messages;
-    if (restoreSessionId) {
-      try {
-        const saved = loadSession(restoreSessionId);
-        const msgs = Array.isArray(saved) ? saved : [];
-        return msgs.filter((m: any) => m.role === "user" || m.role === "assistant") as Message[];
-      } catch { return []; }
-    }
-    return [];
-  });
+  const [first] = useState(() => chatNow(restoreSessionId));
+  const [messages, setMessages] = useState<Message[]>(first.messages);
   const { document: pdf } = useDocument(documentId);
   const uploadedFile = pdf?.status === "ready" ? pdf.filename : null;   // what the server says is usable
   // typed but not sent: kept (lib/study/memory.ts). A question handed over by another tool is typed in for the student
   // to send, unless a draft of their own is waiting.
   const [handed] = useState(() => (initialQuestion && !loadDraft("chat", documentId) ? initialQuestion : undefined));
   const [input, setInput] = useDraft("chat", documentId, handed);
-  const [loading, setLoading] = useState(() => !!(restoreSessionId && liveChat(restoreSessionId)?.loading));
-  const [copied, setCopied] = useState<{ index: number; kind: Feedback } | null>(null);
-  const [followUps, setFollowUps] = useState<string[]>(() => (restoreSessionId && liveChat(restoreSessionId)?.followUps) || []);
+  const [loading, setLoading] = useState(first.loading);
+  const [copied, setCopied] = useBriefly<{ index: number; kind: Feedback }>(2000);
+  const [followUps, setFollowUps] = useState<string[]>(first.followUps);
   const [mode, setModeState] = useState<TutorMode>("explain");
   useEffect(() => { setModeState(savedMode()); }, []);
   const setMode = (m: TutorMode) => { setModeState(m); try { localStorage.setItem(MODE_KEY, m); } catch { /* private mode */ } };
   const modeInfo = MODES.find((m) => m.id === mode)!;
   const [showHistory, setShowHistory] = useState(false);
   const { openCitation, setOpenCitation, closeCitation } = useOpenCitation();
-  /** The last question failed: shown under the conversation (not part of it, never saved) with the button its code calls for. */
   /** What a screen reader hears about the answer: one short line when it starts and when it is complete (not every token). */
   const [announcement, setAnnouncement] = useState("");
-  const [failure, setFailure] = useState<Failure | null>(null);
-  // Files stage 3: files attached to the next question (cards above the box), dropped anywhere on the Chat tab
+  /** The last question failed: shown under the conversation (not part of it, never saved) with the button its code calls for. */
+  const [failure, setFailure] = useState<Failure | null>(first.failure);
+  // Files attached to the next question (cards above the box), dropped anywhere on the Chat tab
   // (over the Study page's own upload), pasted, or picked with the paperclip
   const attach = useChatAttachments();
   const { dragging } = useFileDrop((files) => void attach.add(files), { priority: 1 });
@@ -172,12 +180,11 @@ export default function ChatView({ documentId, restoreSessionId, initialQuestion
   const keep = useDocumentUpload(undefined, courseId, { multiple: true });
   const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const requestRef = useRef<AbortController | null>(null);
-  const refreshIfStale = useHUDStore((s) => s.refreshIfStale);
+  const celebrate = useRewards();
   const scroll = useStickToBottom<HTMLDivElement>();
 
   // An answer keeps being written when you leave the screen (lib/study/background.ts): this view follows the
-  // conversation's live copy while it is open. (New chat / Clear stop it.)
+  // conversation's live copy while it is open.
   useLiveChat<Message>(chatId, (c) => {
     setMessages(c.messages); setFollowUps(c.followUps); setFailure(c.failure); setLoading(c.loading);
   });
@@ -188,11 +195,7 @@ export default function ChatView({ documentId, restoreSessionId, initialQuestion
 
   // Auto-save whenever messages change
   useEffect(() => {
-    if (messages.length > 0 && !loading) {
-      const withType = messages.map((m) => ({ ...m, type: "chat" }));
-      saveSession(chatId, withType as any);
-      rememberSession("chat", documentId, chatId);         // this conversation reopens here next time
-    }
+    if (messages.length > 0 && !loading) keepChat(documentId, chatId, messages);
   }, [messages, chatId, loading, documentId]);
 
   // The input grows with what is typed, up to a few lines, then scrolls.
@@ -203,36 +206,29 @@ export default function ChatView({ documentId, restoreSessionId, initialQuestion
     el.style.height = `${Math.min(el.scrollHeight, MAX_INPUT_PX)}px`;
   }, [input]);
 
-  /** Leave the conversation on screen (New chat, Clear, another from History). An answer still being written for it
-   * carries on in the background and is saved to History when done. */
-  const cancelRequest = useCallback(() => {
-    requestRef.current = null;
-    setLoading(false);
-  }, []);
-
+  // New chat, Clear, another from History: an answer still being written for the conversation left behind carries on in
+  // the background and is saved to History when done.
   const startNewSession = useCallback(() => {
-    cancelRequest();
+    setLoading(false);
     setChatId(crypto.randomUUID());
     setMessages([]);
     setFollowUps([]);
     setFailure(null);
     setInput("");
     forgetSession("chat", documentId);
-  }, [cancelRequest, setInput, documentId]);
+  }, [setInput, documentId]);
 
-  const loadHistorySession = useCallback((id: string, _type: string) => {
-    cancelRequest();
-    const loaded = loadSession(id);
-    // loadSession may return an object (saved via saveSessionData) or an array — handle both
-    const raw = Array.isArray(loaded) ? loaded : [];
-    const msgs = raw.filter((m) => m.role === "user" || m.role === "assistant") as Message[];
+  /** A chat from History, or one still being answered: as it is now. */
+  const openChat = useCallback((id: string) => {
+    const now = chatNow(id);
     setChatId(id);
     rememberSession("chat", documentId, id);
-    setMessages(msgs);
-    setFollowUps([]);
-    setFailure(null);
+    setMessages(now.messages);
+    setFollowUps(now.followUps);
+    setFailure(now.failure);
+    setLoading(now.loading);
     setShowHistory(false);
-  }, [cancelRequest, documentId]);
+  }, [documentId]);
 
   /** `base` is the conversation the question is added to (a retry passes the one without the failed question). */
   const sendMessage = useCallback(async (question: string, base: Message[] = messages, files: Attachment[] = []) => {
@@ -249,50 +245,36 @@ export default function ChatView({ documentId, restoreSessionId, initialQuestion
     let live: LiveChatState = { messages: [...base, { role: "user", content: question, ...sent }, { role: "assistant", content: "" }], followUps: [], failure: null, loading: true };
     const put = (patch: Partial<LiveChatState>) => { live = { ...live, ...patch }; setLiveChat(id, live); };
     put({});
-    saveSession(id, [...base, { role: "user", content: question, ...sent }].map((m) => ({ ...m, type: "chat" })) as any);
-    rememberSession("chat", scope, id);
+    keepChat(scope, id, [...base, { role: "user", content: question, ...sent }]);
     const patchAnswer = (patch: (m: Message) => Message) =>
       put({ messages: live.messages.length ? [...live.messages.slice(0, -1), patch(live.messages[live.messages.length - 1])] : live.messages });
 
-    const controller = new AbortController();
-    requestRef.current = controller;
-    let answered = false;
     try {
       const answer = await askChat({
-        question, sessionId, history, signal: controller.signal, mode, attachments: toPayload(files),
+        question, sessionId, history, mode, attachments: toPayload(files),
         onToken: (text) => patchAnswer((m) => ({ ...m, content: m.content + text })),
         onFallback: () => patchAnswer((m) => ({ ...m, content: "" })),     // the stream failed: the full answer follows
       });
       const { main, followUps: parsed } = parseFollowUps(answer.content || "No response received");
-      patchAnswer(() => answer.blocked
-        ? { role: "assistant", content: answer.content, notFound: { question } }
-        : { role: "assistant", content: main, sources: answer.sources, citations: answer.citations, ...(answer.coverage === "none" ? { outside: true } : {}),
+      patchAnswer(() => ({ role: "assistant", content: main, sources: answer.sources, citations: answer.citations, ...(answer.coverage === "none" ? { outside: true } : {}),
             ...(answer.budget ? { budget: { state: answer.budget, canTopUp: !!answer.canTopUp } } : {}),
-            ...(docs.length ? { addId: rememberAttached(docs) } : {}) });
-      if (parsed.length > 0 && !answer.blocked) put({ followUps: parsed });
-      answered = true;
-      setAnnouncement(answer.blocked ? "The document doesn't cover that question." : "Answer complete.");
-      refreshIfStale(5_000);
-      if (answer.rewards?.ok) {
-        toast.success(rewardText(answer.rewards.xp_gained, answer.rewards.coins_gained));
-        announceAchievements(answer.rewards.new_achievements);
-      }
+            ...(docs.length ? { addId: rememberAttached(docs) } : {}) }));
+      if (parsed.length > 0) put({ followUps: parsed });
+      setAnnouncement(answer.coverage === "none" ? "Answer complete. It isn't from your course material." : "Answer complete.");
+      celebrate(answer.rewards);
     } catch (e) {
-      if (isAbortError(e) || controller.signal.aborted) { setLiveChat(id, undefined); return; }   // New chat / Clear: dropped
       put({ messages: live.messages.slice(0, -1), failure: { error: e, question, attachments: files } });   // the half-written answer goes; the question (and its files) stay
       setAnnouncement("");                                        // the error below announces itself (role="alert")
     } finally {
-      if (requestRef.current === controller) requestRef.current = null;
-      if (!controller.signal.aborted) {
-        if (answered) {
-          saveSession(id, live.messages.map((m) => ({ ...m, type: "chat" })) as any);
-          if (!chatWatched(id)) toast.success("Your tutor answered. Open Chat to read it.");
-        }
-        put({ loading: false });
-        setLiveChat(id, undefined);
+      if (!live.failure) saveSession(id, "chat", chatPreview(live.messages), live.messages, { doc: scope });
+      if (!chatWatched(id)) {
+        if (live.failure) toast.apiError(live.failure.error);
+        else toast.success("Your tutor answered. Open Chat to read it.");
       }
+      put({ loading: false });
+      setLiveChat(id, undefined);
     }
-  }, [loading, messages, sessionId, refreshIfStale, scroll, mode, chatId, documentId]);
+  }, [loading, messages, sessionId, celebrate, scroll, mode, chatId, documentId]);
 
   /** Ask the failed question again (the conversation without it, so it isn't in the history twice). */
   const retryFailed = () => {
@@ -341,14 +323,10 @@ export default function ChatView({ documentId, restoreSessionId, initialQuestion
   };
 
   // Copy confirms on the button itself (a check, or a cross when the browser refuses the clipboard).
-  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(copyTimer.current), []);
   const copyToClipboard = async (text: string, index: number) => {
     let kind: Feedback = "success";
     try { await navigator.clipboard.writeText(text); } catch { kind = "error"; }
     setCopied({ index, kind });
-    clearTimeout(copyTimer.current);
-    copyTimer.current = setTimeout(() => setCopied(null), 2000);
   };
 
   const clearChat = () => {
@@ -361,18 +339,16 @@ export default function ChatView({ documentId, restoreSessionId, initialQuestion
 
   return (
     <div ref={screen} className="flex h-full overflow-hidden">
-      {/* History panel */}
       {showHistory && (
         <HistoryPanel
-          activeMode="chat"
-          onSelect={loadHistorySession}
+          tool="chat" documentId={documentId}
+          onSelect={openChat}
           onNew={() => { startNewSession(); setShowHistory(false); }}
           onClose={() => setShowHistory(false)}
         />
       )}
 
       <div className="ws-pane flex flex-col flex-1 min-w-0 overflow-hidden">
-        {/* Toolbar */}
         <div className="ws-toolbar">
           <div className="min-w-0">
             <h2>Chat</h2>
@@ -397,13 +373,12 @@ export default function ChatView({ documentId, restoreSessionId, initialQuestion
           </div>
         </div>
 
-        {/* Messages */}
         <div className="relative flex-1 min-h-0">
           <div ref={scroll.ref} onScroll={scroll.onScroll} data-testid="chat-scroll"
                className="h-full overflow-y-auto chat-scroll px-4 py-4 sm:px-6 sm:py-6">
             <div className="mx-auto w-full max-w-[72ch] space-y-6" role="log" aria-live="polite" aria-busy={loading || undefined} aria-label="Conversation">
               {messages.length === 0 && (
-                // phones (Stage 11): a smaller header, so the suggested questions sit above the composer
+                // phones: a smaller header, so the suggested questions sit above the composer
                 <div className="py-2 sm:py-10 text-center">
                   <DeskObject kind="chat" className="mx-auto mb-3 h-12 w-12 sm:mb-5 sm:h-[72px] sm:w-[72px]" />
                   <h3 className="block text-xl sm:text-2xl font-bold tracking-tight text-fg mb-2">{uploadedFile ? `Ask about ${uploadedFile}` : "Your tutor reads your PDFs"}</h3>
@@ -451,9 +426,6 @@ export default function ChatView({ documentId, restoreSessionId, initialQuestion
                       </div>
                     </div>
                   );
-                }
-                if (msg.notFound) {
-                  return <NotFoundCard key={idx} question={msg.notFound.question} onAsk={(q) => void sendMessage(q)} />;
                 }
                 const shown = parseFollowUps(msg.content).main;     // the "explore further" block is not part of the answer
                 return (
@@ -535,7 +507,7 @@ export default function ChatView({ documentId, restoreSessionId, initialQuestion
           <form onSubmit={(e) => { e.preventDefault(); handleSend(); }} className="study-composer mx-auto w-full max-w-[72ch]">
             <input ref={attachInput} type="file" accept={ATTACH_ACCEPT} multiple className="hidden" aria-label="Choose files to attach"
                    onChange={(e) => { const f = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = ""; if (f.length) void attach.add(f); }} />
-            <Button type="button" icon variant="ghost" onClick={() => attachInput.current?.click()} aria-label="Attach files" title="Attach pictures or documents (up to 5)">
+            <Button type="button" icon variant="ghost" onClick={() => attachInput.current?.click()} aria-label="Attach files" title={`Attach pictures or documents (up to ${MAX_ATTACHMENTS})`}>
               <Paperclip size={18} />
             </Button>
             <Textarea
@@ -562,7 +534,7 @@ export default function ChatView({ documentId, restoreSessionId, initialQuestion
 
       {openCitation && <PdfViewer citation={openCitation} onClose={closeCitation} />}
       {kit && <kit.Pens root={screen} within=".chat-ai__body, .pdf-panel__quote" documentId={documentId} onExplain={loading ? undefined : (q) => void sendMessage(q)} />}
-      <DropOverlay show={dragging} title="Drop to attach to your question" hint="Pictures, PDF, Word, PowerPoint, Excel or text. Up to 5 files." />
+      <DropOverlay show={dragging} title="Drop to attach to your question" hint={`Pictures, PDF, Word, PowerPoint, Excel or text. Up to ${MAX_ATTACHMENTS} files.`} />
     </div>
   );
 }

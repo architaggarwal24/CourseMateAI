@@ -1,23 +1,23 @@
 /** @vitest-environment node */
-// The quest board (Stage Q1): weekly trials picked for the week, Bestiary hunts that find lost pages, the champion's
+// The quest board: weekly trials picked for the week, Bestiary hunts that find lost pages, the champion's
 // story, every seal broken once.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import * as questsRoute from "@/app/api/v1/quests/route";
 import * as claimRoute from "@/app/api/v1/quests/claim/route";
 import * as bestiary from "@/app/api/v1/bestiary/route";
-import * as battles from "@/app/api/v1/arena/battles/route";
 import * as question from "@/app/api/v1/arena/battles/[id]/question/route";
 import * as answerRoute from "@/app/api/v1/arena/battles/[id]/answer/route";
-import { requestContext, setMailerForTests } from "../context";
-import { setEnvForTests, settleBackground, trackBackgroundForTests } from "../env";
-import { setSearchForTests } from "../search";
-import { setLlmFactoryForTests, type ChatMessage } from "../ai/run";
-import { type Browser, fakeMailer, json, SETTINGS } from "../test/auth-helpers";
-import { localPlatform, type LocalPlatform } from "../test/platform";
-import { fakeEmbedder, fakeVectors } from "../test/search-fakes";
-import { AI_ENV, fakeLlms } from "../test/ai-fakes";
+import { requestContext } from "../context";
+import { type Browser, fakeMailer, json } from "../test/auth-helpers";
+import { type LocalPlatform } from "../test/platform";
 import { params, person, uploadPdf } from "../test/flows";
-import { HUNT_REWARD, STORIES, TRIALS, fightEvents, huntsWanted, scrollEvent, trialsFor, weekOf } from "./scrolls";
+import { onChatAnswered, onReviewGraded } from "./hooks";
+import { HUNT_REWARD, STORIES, huntsWanted } from "./scrolls";
+import { TRIALS, trialsFor, weekOf } from "./trials";
+import { markActive } from "./progression";
+import { localDate } from "./store";
+import { fightEvents, scrollEvent } from "./scroll-events";
+import { gameScript, serverTest, startFight } from "../test/server";
 
 const rec = (wins: number, extra: Record<string, unknown> = {}) => ({ wins, flawlessWins: 0, nightmareWins: 0, baneFound: false, lostPage: false, ...extra });
 const recs = (m: Record<string, number>) => new Map(Object.entries(m).map(([s, w]) => [s, rec(w)])) as never;
@@ -63,36 +63,10 @@ describe("the rules", () => {
 // ── through the routes ────────────────────────────────────────────────────────────────────────────────────────
 let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
-let n = 0;
 const BIO = [{ page: 1, text: "Graph algorithms. Breadth first search visits neighbours level by level." }];
-function script(m: ChatMessage[]) {
-  const all = m.map((x) => x.content).join("\n");
-  if (all.includes("battle game")) {
-    return JSON.stringify({ questions: Array.from({ length: 6 }, (_, i) => {
-      n++;
-      return { question: `Battle question ${n}?`, options: ["BFS", "DFS", "DP", "Sort"], correct_answer: "BFS", explanation: "Levels.", concept: `concept ${n % 3}`, difficulty: ["easy", "medium", "hard"][i % 3] };
-    }) });
-  }
-  return JSON.stringify({ title: "Lord of Mazes" });
-}
 
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  mail = fakeMailer(true);
-  setMailerForTests(mail);
-  setSearchForTests({ embedder: fakeEmbedder(), vectors: fakeVectors() });
-  trackBackgroundForTests(true);
-  for (const [k, v] of Object.entries({ ...SETTINGS, ...AI_ENV })) vi.stubEnv(k, v as string);
-  setLlmFactoryForTests(fakeLlms({ "*": script }).factory);
-}, 60_000);
-afterEach(async () => {
-  await settleBackground();
-  trackBackgroundForTests(false);
-  setEnvForTests(null); setMailerForTests(null); setSearchForTests(null); setLlmFactoryForTests(null);
-  vi.unstubAllEnvs();
-  await p?.dispose();
-});
+const world = serverTest({ script: gameScript() });
+beforeEach(() => { ({ p, mail } = world); });
 
 const board = async (b: Browser) => json(await questsRoute.GET(b.request("/api/v1/quests")));
 const claim = (b: Browser, id: string) => claimRoute.POST(b.request("/api/v1/quests/claim", { body: { id } }));
@@ -153,15 +127,44 @@ describe("the board in play", () => {
     expect((await board(b)).story).toMatchObject({ chapters_done: 1, scroll: { id: "story:kaien:2", progress: 0, target: 2 } });
   }, 60_000);
 
+  it("the week's trials count from its first deed, before the board is ever opened", async () => {
+    const b = await person(mail, "early@example.com", "early");
+    const ctx = await requestContext(b.request("/api/v1/quests")), id = (await p.env.DB.prepare("SELECT id FROM user WHERE email = 'early@example.com'").first<{ id: number }>())!.id;
+    const mine = trialsFor(id, weekOf(localDate(null)));
+    for (const t of mine) { await markActive(ctx, { id, tz: null }); await scrollEvent(ctx, id, [t.event]); }
+    const board = await json(await questsRoute.GET(b.request("/api/v1/quests")));
+    expect(board.weekly.map((q: { progress: number }) => q.progress)).toEqual([1, 1, 1]);
+  });
+
+  it("a graded review card moves the week's Trial of Memory on", async () => {
+    const b = await person(mail, "r@example.com", "reviewer");
+    const trial = (await board(b)).weekly[0].id;
+    await p.env.DB.prepare("UPDATE quest_scrolls SET event = 'review_card' WHERE scroll_id = ?").bind(trial).run();
+    await onReviewGraded(await requestContext(b.request("/api/v1/quests")), { id: await uid(b), tz: "UTC" }, { due: 3, reviewed_today: 1 });
+    expect((await board(b)).weekly.find((w: { id: string }) => w.id === trial)).toMatchObject({ progress: 1 });
+  }, 60_000);
+
+  it("a question of 20 words or more counts for the daily quest that asks for detailed ones; a short one doesn't", async () => {
+    const b = await person(mail, "d@example.com", "deepasker");
+    const ctx = await requestContext(b.request("/api/v1/quests")), me = { id: await uid(b), tz: "UTC" };
+    await onChatAnswered(ctx, me, "What is BFS?", false);
+    await p.env.DB.prepare("UPDATE daily_quests SET quest_type = 'ask_deep_questions', current_count = 0, completed = 0, target_count = 5 WHERE rowid = (SELECT MIN(rowid) FROM daily_quests)").run();
+    const count = async () => (await p.env.DB.prepare("SELECT current_count AS n FROM daily_quests WHERE quest_type = 'ask_deep_questions'").first<{ n: number }>())!.n;
+    await onChatAnswered(ctx, me, "What is BFS?", false);
+    expect(await count()).toBe(0);
+    await onChatAnswered(ctx, me, `Why does ${"breadth first search visit every neighbour level by level ".repeat(3)}?`, false);
+    expect(await count()).toBe(1);
+  }, 60_000);
+
   it("a real won fight sets off the hunt for its creature and the champion's chapter", async () => {
     const b = await person(mail, "f@example.com", "fighter");
     const id = await uploadPdf(b, "Graphs.pdf", BIO);
     await board(b);
-    const s = await json(await battles.POST(b.request("/api/v1/arena/battles", { body: { session_id: id, topic: "graph algorithms", difficulty: "easy" } })));
+    const s = await startFight(b, { session_id: id, topic: "graph algorithms", difficulty: "easy" });
     expect(s.boss.species).toBe("minotaur");
     await p.env.DB.prepare("UPDATE arena_battles SET boss_json = json_set(boss_json, '$.current_hp', 1), boss_hp = 1, shield = 0 WHERE id = ?").bind(s.battle_id).run();
     const qn = await json(await question.GET(b.request(`/api/v1/arena/battles/${s.battle_id}/question?move=strike`), params({ id: s.battle_id })));
-    const r = await json(await answerRoute.POST(b.request(`/api/v1/arena/battles/${s.battle_id}/answer`, { body: { question_id: qn.question.id, answer: "BFS" } }), params({ id: s.battle_id })));
+    const r = await json(await answerRoute.POST(b.request(`/api/v1/arena/battles/${s.battle_id}/answer`, { body: { question_id: qn.question.id, answer: "ATP" } }), params({ id: s.battle_id })));
     expect(r.battle.status).toBe("won");
     const q = await board(b);
     expect(q.hunts.find((h: { id: string }) => h.id === "hunt:minotaur")).toMatchObject({ completed: true });

@@ -43,39 +43,17 @@
 .ui-btn--icon.ui-btn--sm { width: 1.875rem; }
 .ui-btn--block { display: flex; width: 100%; }
 
-.ui-btn--primary {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  border-color: var(--color-accent);
-}
+/* a filled button is its face (--face) and the text on it: a look gives it another face, never another rule */
+.ui-btn--primary { --face: var(--color-accent); color: var(--color-on-accent); }
+.ui-btn--danger { --face: var(--color-danger); color: var(--color-on-danger); }
+.ui-btn--reward { --face: var(--color-reward); color: var(--color-on-reward); }
+.ui-btn--secondary { --face: var(--color-elevated); color: var(--color-text); border-color: var(--color-border); }
+.ui-btn:is(.ui-btn--primary, .ui-btn--secondary, .ui-btn--danger, .ui-btn--reward) { background: var(--face); }
+.ui-btn:is(.ui-btn--primary, .ui-btn--danger, .ui-btn--reward) { border-color: var(--face); }
 /* hover mixes a little of the text colour in: lighter on dark, darker on light */
-.ui-btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 86%, var(--color-text)); }
-
-.ui-btn--secondary {
-  background: var(--color-elevated);
-  border-color: var(--color-border);
-  color: var(--color-text);
-}
+.ui-btn:is(.ui-btn--primary, .ui-btn--danger, .ui-btn--reward):hover:not(:disabled) { background: color-mix(in srgb, var(--face) 86%, var(--color-text)); }
 .ui-btn--secondary:hover:not(:disabled) { background: var(--color-elevated-hover); border-color: var(--color-border-strong); }
-.ui-btn--secondary[aria-pressed="true"] {
-  border-color: var(--color-accent-text);
-  color: var(--color-accent-text);
-  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-elevated));
-}
-
-.ui-btn--danger {
-  background: var(--color-danger);
-  color: var(--color-on-danger);
-  border-color: var(--color-danger);
-}
-.ui-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--color-danger) 86%, var(--color-text)); }
-
-.ui-btn--reward {
-  background: var(--color-reward);
-  color: var(--color-on-reward);
-  border-color: var(--color-reward);
-}
-.ui-btn--reward:hover:not(:disabled) { background: color-mix(in srgb, var(--color-reward) 88%, var(--color-text)); }
+.ui-btn--secondary[aria-pressed="true"] { --face: color-mix(in srgb, var(--color-accent) 12%, var(--color-elevated)); border-color: var(--color-accent-text); color: var(--color-accent-text); }
 
 .ui-btn--ghost { background: transparent; color: var(--color-muted); }
 .ui-btn--ghost:hover:not(:disabled) { background: var(--surface-tint); color: var(--color-text); }
@@ -106,19 +84,13 @@
 @keyframes ui-mark-pop { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
 .ui-btn[data-feedback="success"]:not(.ui-btn--primary):not(.ui-btn--danger):not(.ui-btn--reward) { color: var(--color-success-text); }
 .ui-btn[data-feedback="error"]:not(.ui-btn--primary):not(.ui-btn--danger):not(.ui-btn--reward) { color: var(--color-danger-text); }
-.ui-btn--primary[data-feedback="success"] { background: var(--color-success); color: var(--color-on-success); }
-.ui-btn--primary[data-feedback="error"] { background: var(--color-danger); color: var(--color-on-danger); }
+.ui-btn--primary[data-feedback="success"] { --face: var(--color-success); color: var(--color-on-success); }
+.ui-btn--primary[data-feedback="error"] { --face: var(--color-danger); color: var(--color-on-danger); }
 .ui-btn[data-feedback="error"] { animation: ui-btn-shake calc(var(--motion-base) * 1.4) var(--motion-ease); }
 @keyframes ui-btn-shake { 20%, 60% { translate: -3px 0; } 40%, 80% { translate: 3px 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .ui-btn__mark, .ui-btn[data-feedback="error"] { animation: none; }
-}
-.ui-btn__label { display: inline-flex; align-items: center; gap: inherit; transition: opacity var(--motion-base) var(--motion-ease), transform var(--motion-slow) var(--ease-spring); }
-.ui-btn[aria-busy="true"] .ui-btn__label { opacity: 0.55; }
 
 .ui-spinner { animation: ui-spin 0.9s linear infinite; }
 @keyframes ui-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .ui-spinner { animation-duration: 3s; } }
 
 /* ── Form fields ─────────────────────────────────────────────────────────────────────────────────────────────── */
 .ui-field { display: block; min-width: 0; }
@@ -261,9 +233,9 @@ textarea.ui-control { min-height: 5rem; resize: vertical; line-height: var(--lin
 .ui-check__input--switch:active:not(:disabled) { transform: none; }
 .ui-check--switch { align-items: center; justify-content: space-between; }
 
-/* ── Motion vocabulary (redesign Stage 3) ──────────────────────────────────────────────────────────────────────
+/* ── Motion vocabulary ──────────────────────────────────────────────────────────────────────
    press, confirm, reveal, stage and route, timed by the --motion-* tokens (so Hero steps them and reduced motion,
-   from the OS or the in-app switch, stills them). The JS side is components/fx/motion.ts.
+   from the OS or the in-app switch, stills them). The JS side is lib/motion.ts.
      .reveal              an element that arrives: fades up 8px
      .stage               its children arrive one after another (40 ms apart, at most eight steps). Only after the
                           first in-app page change (<html data-nav>, set by app/(app)/template.tsx): the first page
@@ -325,7 +297,6 @@ textarea.ui-control { min-height: 5rem; resize: vertical; line-height: var(--lin
   color: var(--color-text);
   overflow: hidden;
 }
-.ui-card--raised { background-color: var(--color-raised); box-shadow: var(--edge-light), var(--shadow-lg); }
 .ui-card--inset { background-color: var(--color-surface-sunken); box-shadow: none; }
 .ui-card--interactive { transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease); }
 .ui-card--interactive:hover { border-color: var(--color-border-strong); }
@@ -409,7 +380,7 @@ textarea.ui-control { min-height: 5rem; resize: vertical; line-height: var(--lin
   transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
 }
 .theme-switch__opt:hover { color: var(--color-text); }
-.theme-switch__opt--on { background: var(--color-elevated); color: var(--color-text); box-shadow: 0 0 0 1px var(--color-border); }
+.theme-switch__opt[aria-checked="true"] { background: var(--color-elevated); color: var(--color-text); box-shadow: 0 0 0 1px var(--color-border); }
 @media (pointer: coarse), (max-width: 767px) { .theme-switch__opt { min-height: 2.75rem; } }
 
 /* ── Tabs ────────────────────────────────────────────────────────────────────────────────────────────────────── *
@@ -428,21 +399,6 @@ textarea.ui-control { min-height: 5rem; resize: vertical; line-height: var(--lin
   scrollbar-width: none;
 }
 .ui-tabs__list::-webkit-scrollbar { display: none; }
-/* Grouped tabs (Learn, Practice): each group is its own track with its name as a caption ABOVE it - a heading in
- * the page's quiet text style, never inside the track, never tab-shaped, so it can't be mistaken for a tab. The
- * row of groups scrolls sideways on a narrow screen. */
-.ui-tabs__groups { display: flex; align-items: flex-end; gap: var(--space-3); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-.ui-tabs__groups::-webkit-scrollbar { display: none; }
-.ui-tabs__grp { display: flex; flex-direction: column; gap: 3px; flex: none; min-width: 0; }
-.ui-tabs__cap {
-  display: flex; align-items: center; gap: 0.4rem; padding: 0 0.35rem;
-  font-size: 0.72rem; font-weight: 600; line-height: 1;
-  color: var(--color-muted); white-space: nowrap; cursor: default; user-select: none;
-}
-/* a hairline after the caption ties it to its track (a section rule, not a control) */
-.ui-tabs__cap::after { content: ""; flex: 1; height: 1px; background: var(--color-border-subtle); }
-.ui-tabs__list--grp { overflow: visible; max-width: none; }
-.ui-tabs__groups > .ui-tabs__grp + .ui-tabs__grp { padding-left: var(--space-3); border-left: 1px solid var(--color-border-subtle); }
 .ui-tab {
   position: relative;
   isolation: isolate;
@@ -480,7 +436,7 @@ textarea.ui-control { min-height: 5rem; resize: vertical; line-height: var(--lin
   background: var(--highlighter); transform: skewX(-8deg);
 }
 [data-theme="study"] .ui-tab[aria-current="page"] { font-weight: 600; }
-/* A tab that is a link (route-based sub-navigation, see components/shell/SubNav.tsx). */
+/* A tab that is a link (route-based sub-navigation, see components/ui/SubNav.tsx). */
 a.ui-tab { display: inline-flex; align-items: center; text-decoration: none; }
 /* A count on a tab (cards due on Review). */
 .ui-tab__badge {
@@ -560,9 +516,6 @@ a.ui-tab { display: inline-flex; align-items: center; text-decoration: none; }
 }
 @keyframes ui-toast-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
-/* A link inside a toast or message. */
-.ui-link { color: var(--color-accent-text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--color-accent-text) 45%, transparent); }
-.ui-link:hover { color: var(--color-text); text-decoration-color: currentColor; }
 
 /* ── ErrorState (inline error: message + the one button its code calls for) ─────────────────────────────────────── */
 .ui-error__row { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--space-3); }
@@ -592,10 +545,8 @@ a.ui-tab { display: inline-flex; align-items: center; text-decoration: none; }
   opacity: 0;
   animation: ui-skeleton-show 1ms linear 300ms forwards, ui-skeleton-pulse 1.6s ease-in-out 300ms infinite;
 }
-.ui-skeleton--circle { border-radius: var(--radius-full); }
 @keyframes ui-skeleton-show { to { opacity: 1; } }
 @keyframes ui-skeleton-pulse { 50% { background-color: var(--color-border); } }
-@media (prefers-reduced-motion: reduce) { .ui-skeleton { animation: ui-skeleton-show 1ms linear 300ms forwards; } }
 
 /* ── EmptyState ──────────────────────────────────────────────────────────────────────────────────────────────── */
 .ui-empty {
@@ -651,33 +602,6 @@ a.ui-tab { display: inline-flex; align-items: center; text-decoration: none; }
 .ui-badge--epic { --badge-tone: var(--color-rarity-epic); }
 .ui-badge--legendary { --badge-tone: var(--color-rarity-legendary); box-shadow: inset 0 0 0 1px var(--color-rarity-legendary); }
 
-/* ── Tooltip ─────────────────────────────────────────────────────────────────────────────────────────────────── */
-.ui-tooltip-anchor { position: relative; display: inline-flex; }
-.ui-tooltip {
-  position: absolute;
-  bottom: calc(100% + var(--space-2));
-  left: 50%;
-  z-index: 150;
-  transform: translateX(-50%);
-  max-width: 16rem;
-  padding: 0.3rem 0.55rem;
-  background: var(--color-raised);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-md);
-  color: var(--color-text);
-  font-family: var(--font-sans);
-  font-size: 0.78rem;
-  font-weight: 500;
-  line-height: 1.4;
-  white-space: normal;
-  text-align: center;
-  pointer-events: none;
-  animation: ui-tip-in var(--motion-slow) var(--ease-out-expo);
-}
-.ui-tooltip--below { bottom: auto; top: calc(100% + var(--space-2)); }
-@keyframes ui-tip-in { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
-
 /* ── Touch targets ───────────────────────────────────────────────────────────────────────────────────────────── *
  * On a phone-width screen or a touch screen every control is at least 44 x 44 CSS px (WCAG 2.5.5 / Apple HIG).
  * Inline text links and the "link" button inside a sentence are exempt; a checkbox/switch counts by its whole row. */
@@ -694,8 +618,7 @@ a.ui-tab { display: inline-flex; align-items: center; text-decoration: none; }
   main select,
   main input[type="range"],
   main [role="button"]:not(.ui-btn) { min-height: 2.75rem; min-width: 2.75rem; }
-  /* a slider keeps its 44px touch height, but its track stays a thin line in the middle (Stage 6: it used to fill
-     the whole 44px, a fat pill around the thumb) */
+  /* a slider keeps its 44px touch height, but its track stays a thin line in the middle */
   main input[type="range"] { padding-block: calc((2.75rem - 6px) / 2); background-clip: content-box; box-sizing: border-box;
     /* the corner radius is drawn on the padded box, so give it 3px across and 22px down: the 6px track keeps round ends */
     border-radius: 3px / 1.375rem; }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { Command } from "cmdk";
 import { Dialog } from "radix-ui";
 import {
@@ -11,16 +11,18 @@ import {
 import ThemeScope from "@/components/ui/ThemeScope";
 import { useAuth } from "@/contexts/AuthContext";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
-import { ROUTES } from "@/lib/routes";
+import { ROUTES, areaOf } from "@/lib/routes";
 import { toggleMode } from "@/lib/theme";
 import { shortcutLabel } from "@/lib/keys";
 import { toggleSidebar } from "@/lib/sidebar";
-import { PALETTE_EVENT, isPaletteKey } from "./palette-keys";
+import { PALETTE_EVENT, isPaletteKey } from "../../lib/palette";
 
-/** A page to go to (`href`), or an action to run (`run`); `shortcut`: its own keys, shown on the row (UX details, #4). */
+/** A page to go to (`href`), or an action to run (`run`); `shortcut`: its own keys, shown on the row. */
 interface Entry {
   id: string; label: string; hint?: string; href?: string; run?: "logout" | "theme" | "sidebar"; icon: ReactNode; keywords?: string[];
   adminOnly?: boolean; shortcut?: string[];
+  /** Only in the Hero world (its side panel folds; Study has a rail). */
+  hero?: boolean;
 }
 
 const GROUPS: { heading: string; items: Entry[] }[] = [
@@ -66,15 +68,12 @@ const GROUPS: { heading: string; items: Entry[] }[] = [
   {
     heading: "Actions",
     items: [
-      { id: "sidebar", label: "Collapse or expand the side panel", run: "sidebar", icon: <PanelLeft size={16} />, keywords: ["sidebar", "rail", "panel", "menu"], shortcut: ["mod", "B"] },
+      { id: "sidebar", hero: true, label: "Collapse or expand the side panel", run: "sidebar", icon: <PanelLeft size={16} />, keywords: ["sidebar", "rail", "panel", "menu"], shortcut: ["mod", "B"] },
       { id: "theme", label: "Switch to light mode", run: "theme", icon: <SunMoon size={16} />, keywords: ["theme", "dark", "light", "mode", "appearance"] },
       { id: "logout", label: "Log out", run: "logout", icon: <LogOut size={16} />, keywords: ["log out", "logout", "exit"] },
     ],
   },
 ];
-
-/** Open the palette from anywhere (the sidebar's search button). Kept here for callers that import it from this file. */
-export { openCommandPalette } from "./palette-keys";
 
 /**
  * ⌘K / Ctrl+K: jump anywhere in the app by typing. A Radix dialog (focus trap, Escape, focus return) around a cmdk
@@ -86,6 +85,7 @@ export default function CommandPalette({ defaultOpen = false }: { defaultOpen?: 
   // CommandPaletteLoader mounts it on the first ⌘K or search click, already open.
   const [open, setOpen] = useState(defaultOpen);
   const toggleLabel = useShortcutLabel(["mod", "K"]);
+  const inHero = areaOf(usePathname() ?? "") === "hero";
   const isAdmin = !!(user as { is_admin?: boolean } | null)?.is_admin;
 
   useEffect(() => {
@@ -128,7 +128,7 @@ export default function CommandPalette({ defaultOpen = false }: { defaultOpen?: 
                 <Command.Empty className="cmdk-empty">Nothing matches that.</Command.Empty>
                 {GROUPS.map((g) => (
                   <Command.Group key={g.heading} heading={g.heading} className="cmdk-group">
-                    {g.items.filter((it) => !it.adminOnly || isAdmin).map((it) => (
+                    {g.items.filter((it) => (!it.adminOnly || isAdmin) && (!it.hero || inHero)).map((it) => (
                       <Command.Item key={it.id} value={`${labelOf(it)} ${g.heading}`} keywords={it.keywords} onSelect={() => choose(it)} className="cmdk-item">
                         <span className="cmdk-item__icon" aria-hidden="true">{it.icon}</span>
                         <span className="cmdk-item__label">{labelOf(it)}</span>

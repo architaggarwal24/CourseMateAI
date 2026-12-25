@@ -7,11 +7,12 @@ import type { RequestContext } from "../context";
 import { forgeMaterials, itemProgress } from "../db/schema";
 import { HttpError } from "../http";
 import { CREATURES } from "./bestiary";
+import { ownedStyles } from "./build";
 import { ITEMS } from "./content";
+import { GEAR_SLOTS, TIER_BONUS } from "@/lib/game/gear";
 import { getAvatar, modifyAvatar, nowIso, recordRewardEvent } from "./store";
 
 const MAX_TIER = 5;
-const TIER_BONUS = 0.05;
 /** Per upgrade (from tier I, II, III, IV): XP to be ready, coins, common and rare materials. */
 const UPGRADES = [
   { xp: 100, coins: 150, common: 3, rare: 0 },
@@ -50,9 +51,8 @@ const MOUNT_BONUS = { beast: "+5% chance to slip past a blow", bird: "+3 seconds
 export const petStage = (tier: number) => (tier >= 4 ? "adult" : tier >= 2 ? "young" : "baby");
 
 /** The gear slots that earn XP, and your hero's base weapon (its style) when no weapon skin is worn. */
-const XP_SLOTS = ["weapon", "armor", "headgear", "pet"] as const;
 export function wornItems(equipped: Record<string, string | undefined>, heroStyle: string | null): string[] {
-  const ids = XP_SLOTS.map((s) => equipped[s]).filter((x): x is string => !!x);
+  const ids = GEAR_SLOTS.map((s) => equipped[s]).filter((x): x is string => !!x);
   if (heroStyle && !equipped.weapon) ids.push(`style:${heroStyle}`);
   return ids;
 }
@@ -63,11 +63,11 @@ export async function tiersOf(ctx: RequestContext, userId: number, ids: string[]
   return Object.fromEntries(rows.map((r) => [r.itemId, r.tier]));
 }
 
-/** A fight ended: every worn item earns XP (the bar fills up to the next tier and waits there). */
+/** A fight ended: every worn item earns XP (what is over after an upgrade counts towards the next). */
 export async function fightXp(ctx: RequestContext, userId: number, ids: string[], correct: number, won: boolean) {
   const xp = itemXp(correct, won), t = nowIso();
-  for (const id of ids) {
-    await ctx.db.insert(itemProgress).values({ userId, itemId: id, xp, updatedAt: t })
+  if (ids.length) {
+    await ctx.db.insert(itemProgress).values(ids.map((id) => ({ userId, itemId: id, xp, updatedAt: t })))
       .onConflictDoUpdate({ target: [itemProgress.userId, itemProgress.itemId], set: { xp: sql`${itemProgress.xp} + ${xp}`, updatedAt: t } });
   }
   return { item_xp: xp, items: ids };
@@ -99,12 +99,12 @@ async function giveBack(ctx: RequestContext, userId: number, take: Take) {
 }
 
 /**
- * Take `common` common and `rare` rare materials, the most plentiful first. Null (and nothing taken) if short; `dry`
- * only checks. Each row is taken only while it still holds enough (a guarded UPDATE, all in one batch), so parallel
- * forges can't spend the same materials twice or drive a count below zero (security audit run 1). On a shortfall,
+ * Take `common` common and `rare` rare materials, the most plentiful first. Null (and nothing taken) if short.
+ * Each row is taken only while it still holds enough (a guarded UPDATE, all in one batch), so parallel
+ * forges can't spend the same materials twice or drive a count below zero. On a shortfall,
  * only the rows actually taken are put back.
  */
-async function spend(ctx: RequestContext, userId: number, common: number, rare: number, dry = false): Promise<Take | null> {
+async function spend(ctx: RequestContext, userId: number, common: number, rare: number): Promise<Take | null> {
   const rows = await ctx.db.select().from(forgeMaterials).where(eq(forgeMaterials.userId, userId)).all();
   const take: Record<string, number> = {};
   for (const [want, pool] of [[common, COMMON], [rare, RARE]] as const) {
@@ -117,7 +117,7 @@ async function spend(ctx: RequestContext, userId: number, common: number, rare: 
     if (left > 0) return null;
   }
   const ids = Object.keys(take);
-  if (dry || !ids.length) return take;
+  if (!ids.length) return take;
   const stmts = ids.map((id) => ctx.db.update(forgeMaterials).set({ quantity: sql`${forgeMaterials.quantity} - ${take[id]}` })
     .where(and(eq(forgeMaterials.userId, userId), eq(forgeMaterials.materialId, id), gte(forgeMaterials.quantity, take[id])))
     .returning({ id: forgeMaterials.materialId }));
@@ -130,9 +130,9 @@ async function spend(ctx: RequestContext, userId: number, common: number, rare: 
 }
 
 /** What can be forged: the gear you own (and your hero's styles), its tier and bar, and your materials. */
-export async function forgeView(ctx: RequestContext, userId: number, heroStyles: string[] = []) {
-  const a = await getAvatar(ctx, userId);
-  const owned = a.owned.filter((id) => ["weapon", "armor", "headgear", "pet"].includes(ITEMS.get(id)?.category ?? "") || /^mastery_/.test(id));
+export async function forgeView(ctx: RequestContext, userId: number) {
+  const [a, heroStyles] = await Promise.all([getAvatar(ctx, userId), ownedStyles(ctx, userId)]);
+  const owned = a.owned.filter((id) => (GEAR_SLOTS as readonly string[]).includes(ITEMS.get(id)?.category ?? "") || /^mastery_/.test(id));
   const ids = [...owned, ...heroStyles.map((s) => `style:${s}`)];
   const rows = ids.length ? await ctx.db.select().from(itemProgress).where(and(eq(itemProgress.userId, userId), inArray(itemProgress.itemId, ids))).all() : [];
   const mats = await ctx.db.select().from(forgeMaterials).where(eq(forgeMaterials.userId, userId)).all();
@@ -147,15 +147,15 @@ export async function forgeView(ctx: RequestContext, userId: number, heroStyles:
     };
   });
   return {
-    items, mount: a.equipped.mount ?? null,
+    items,
     materials: mats.filter((m) => m.quantity > 0).map((m) => ({ id: m.materialId, name: MATERIAL_NAMES[m.materialId] ?? m.materialId, count: m.quantity, rare: RARE.has(m.materialId) })),
-    rules: { upgrades: UPGRADES, saddle: SADDLE, mount_bonus: MOUNT_BONUS },
+    rules: { saddle: SADDLE, mount_bonus: MOUNT_BONUS },
   };
 }
 
 /** Raise an item one tier: its bar full, then coins and materials. */
-export async function upgrade(ctx: RequestContext, userId: number, itemId: unknown, heroStyles: string[] = []) {
-  const view = await forgeView(ctx, userId, heroStyles);
+export async function upgrade(ctx: RequestContext, userId: number, itemId: unknown) {
+  const view = await forgeView(ctx, userId);
   const it = view.items.find((x) => x.id === itemId);
   if (!it) throw new HttpError(404, "not_owned", "You don't own that.");
   if (!it.next) throw new HttpError(409, "max_tier", "That is already at tier V.");
@@ -173,13 +173,13 @@ export async function upgrade(ctx: RequestContext, userId: number, itemId: unkno
   }
   const t = nowIso();
   await ctx.db.insert(itemProgress).values({ userId, itemId: it.id, xp: it.xp - it.next.xp, tier: it.tier + 1, updatedAt: t })
-    .onConflictDoUpdate({ target: [itemProgress.userId, itemProgress.itemId], set: { xp: it.xp - it.next.xp, tier: it.tier + 1, updatedAt: t } });
-  return forgeView(ctx, userId, heroStyles);
+    .onConflictDoUpdate({ target: [itemProgress.userId, itemProgress.itemId], set: { xp: sql`max(0, ${itemProgress.xp} - ${it.next.xp})`, tier: it.tier + 1, updatedAt: t } });
+  return forgeView(ctx, userId);
 }
 
 /** Saddle an adult pet (tier IV+): it can then be your mount. */
-export async function saddle(ctx: RequestContext, userId: number, petId: unknown, heroStyles: string[] = []) {
-  const view = await forgeView(ctx, userId, heroStyles);
+export async function saddle(ctx: RequestContext, userId: number, petId: unknown) {
+  const view = await forgeView(ctx, userId);
   const it = view.items.find((x) => x.id === petId && x.category === "pet");
   if (!it) throw new HttpError(404, "not_owned", "You don't own that pet.");
   if (it.saddled) throw new HttpError(409, "already_saddled", "That pet already has a saddle.");
@@ -194,18 +194,18 @@ export async function saddle(ctx: RequestContext, userId: number, petId: unknown
   }
   await ctx.db.update(itemProgress).set({ saddled: true, updatedAt: nowIso() })
     .where(and(eq(itemProgress.userId, userId), eq(itemProgress.itemId, it.id), eq(itemProgress.saddled, false)));
-  return forgeView(ctx, userId, heroStyles);
+  return forgeView(ctx, userId);
 }
 
 /** Ride a saddled pet (or none). A pet can't be your pet and your mount at once: riding it takes it out of the pet slot. */
-export async function setMount(ctx: RequestContext, userId: number, petId: unknown, heroStyles: string[] = []) {
+export async function setMount(ctx: RequestContext, userId: number, petId: unknown) {
   if (petId !== null) {
-    const it = (await forgeView(ctx, userId, heroStyles)).items.find((x) => x.id === petId);
+    const it = (await forgeView(ctx, userId)).items.find((x) => x.id === petId);
     if (!it?.saddled) throw new HttpError(409, "not_saddled", "Only a saddled pet can be ridden.");
   }
   await modifyAvatar(ctx, userId, (eq2) => {
     if (petId === null) delete eq2.mount;
     else { eq2.mount = petId as string; if (eq2.pet === petId) delete eq2.pet; }
   });
-  return forgeView(ctx, userId, heroStyles);
+  return forgeView(ctx, userId);
 }

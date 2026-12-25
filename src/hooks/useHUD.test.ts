@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ fetchHUD: vi.fn() }));
-vi.mock("@/lib/api", () => ({ fetchHUD: api.fetchHUD }));
+vi.mock("@/lib/game/api", () => ({ fetchHUD: api.fetchHUD }));
 
 import { resetHudForTests, useHUDStore } from "./useHUD";
 
@@ -22,7 +22,7 @@ beforeEach(() => {
   resetHudForTests();
 });
 
-// Performance pass (Stage P1): opening the app asked GET /hud three times, one after another, before the screen
+// Opening the app asked GET /hud three times, one after another, before the screen
 // showed (AppShell on mount, then AuthProvider twice). Start-up now asks once; a signed-out visitor never asks.
 describe("HUD start-up loading", () => {
   it("load() shares one request between callers while it is in flight", async () => {

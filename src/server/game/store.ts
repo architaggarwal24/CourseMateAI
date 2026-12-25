@@ -1,9 +1,10 @@
-// The game's storage (Stage 4.5; port of backend/services/progression/db.py) on D1.
+// The game's storage on D1.
 // D1 has no interactive transactions, so every "both or neither" write is one `batch` (atomic) or one guarded
 // statement; a guard that didn't apply is how a race, a replay or an empty purse is detected.
 import { and, eq, sql } from "drizzle-orm";
 import type { RequestContext } from "../context";
 import { dailyActionCounts, rewardEvents, userAvatar, userInventory, userProgress, user as userTable } from "../db/schema";
+import { LEVEL_UP_COINS } from "@/lib/game/level";
 import { levelFromTotalXp } from "./content";
 
 export type Progress = typeof userProgress.$inferSelect;
@@ -67,15 +68,16 @@ export function progressView(p: Progress) {
 type Counter = "totalArenaRounds" | "totalBossesDefeated" | "totalQuizzesCompleted" | "totalChatQuestions" | "totalChatBundles"
   | "totalNotesGenerated" | "totalFlashcardsStudied" | "nightmareBossesDefeated";
 
-export async function incrementProgress(ctx: RequestContext, userId: number, field: Counter, amount = 1): Promise<number> {
+export async function incrementProgress(ctx: RequestContext, userId: number, field: Counter): Promise<number> {
   const col = userProgress[field];
-  const row = await ctx.db.update(userProgress).set({ [field]: sql`${col} + ${amount}`, updatedAt: nowIso() })
+  const row = await ctx.db.update(userProgress).set({ [field]: sql`${col} + 1`, updatedAt: nowIso() })
     .where(eq(userProgress.userId, userId)).returning({ v: col }).get();
   return Number(row?.v ?? 0);
 }
 
-export async function setProgress(ctx: RequestContext, userId: number, fields: Partial<Pick<Progress, "streakDays" | "lastActiveUtc" | "streakFreezes" | "bestQuizAccuracy">>) {
-  await ctx.db.update(userProgress).set({ ...fields, updatedAt: nowIso() }).where(eq(userProgress.userId, userId));
+/** The best quiz so far, in percent (it never goes down, whatever finishes at the same moment). */
+export async function noteQuizAccuracy(ctx: RequestContext, userId: number, pct: number) {
+  await ctx.db.update(userProgress).set({ bestQuizAccuracy: sql`max(coalesce(${userProgress.bestQuizAccuracy}, 0), ${pct})`, updatedAt: nowIso() }).where(eq(userProgress.userId, userId));
 }
 
 // ── the reward ledger ────────────────────────────────────────────────────────────────────────────────────────
@@ -85,13 +87,18 @@ export interface LedgerResult { applied: boolean; reason?: "duplicate" | "insuff
  * Append one event to reward_events and apply it to the cached totals, atomically (one D1 batch). The only way
  * XP / coins / level change. `key` is UNIQUE: the same key again changes nothing (reason "duplicate"). An event
  * that would take XP or coins below zero (a purchase the player can't afford) is refused ("insufficient_funds").
+ * Whatever the XP was earned with, every level it reaches pays its coins, once. (An admin's grant is exactly its amounts.)
  */
 export async function recordRewardEvent(ctx: RequestContext, userId: number, kind: string, xp: number, coins: number,
   sourceId: string | null, key: string): Promise<LedgerResult> {
-  await ensureUser(ctx, userId);
   const t = nowIso();
   const db = ctx.env.DB;
-  const [inserted] = await db.batch([
+  const read = db.prepare("SELECT total_xp, coins, current_level FROM user_progress WHERE user_id = ?1").bind(userId);
+  type Totals = { total_xp: number; coins: number; current_level: number };
+  // one round trip: the player's rows (made on a first visit), the event, its effect, and the totals after it
+  const [, , inserted, , after] = await db.batch<Totals>([
+    db.prepare("INSERT INTO user_progress (user_id, created_at, updated_at) VALUES (?1, ?2, ?2) ON CONFLICT DO NOTHING").bind(userId, t),
+    db.prepare("INSERT INTO user_avatar (user_id, created_at, updated_at) VALUES (?1, ?2, ?2) ON CONFLICT DO NOTHING").bind(userId, t),
     db.prepare(
       "INSERT INTO reward_events (user_id, kind, xp, coins, source_id, idempotency_key, created_at) " +
       "SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE EXISTS (SELECT 1 FROM user_progress WHERE user_id = ?1 AND total_xp + ?3 >= 0 AND coins + ?4 >= 0) " +
@@ -100,19 +107,33 @@ export async function recordRewardEvent(ctx: RequestContext, userId: number, kin
     // applies only if the insert above did (changes() is the previous statement's row count)
     db.prepare("UPDATE user_progress SET total_xp = total_xp + ?2, coins = coins + ?3, updated_at = ?4 WHERE user_id = ?1 AND changes() = 1")
       .bind(userId, Math.trunc(xp), Math.trunc(coins), t),
+    read,
   ]);
   const applied = (inserted.meta?.changes ?? 0) === 1;
-  let p = await getProgress(ctx, userId);
+  let p = after.results[0];
   if (applied) {
-    const level = levelFromTotalXp(p.totalXp);
-    if (level !== p.currentLevel) {
-      await ctx.db.update(userProgress).set({ currentLevel: level }).where(eq(userProgress.userId, userId));
-      p = { ...p, currentLevel: level };
+    const level = levelFromTotalXp(p.total_xp);
+    if (level !== p.current_level) {
+      const from = p.current_level;
+      const reached = Array.from({ length: kind === "admin_grant" ? 0 : Math.max(0, level - from) }, (_, i) => from + 1 + i);
+      const paid = await db.batch<Totals>([
+        ...reached.flatMap((l) => [
+          db.prepare("INSERT INTO reward_events (user_id, kind, xp, coins, source_id, idempotency_key, created_at) VALUES (?1, 'level_up_bonus', 0, ?2, ?3, ?4, ?5) ON CONFLICT(idempotency_key) DO NOTHING")
+            .bind(userId, LEVEL_UP_COINS * l, String(l), `u${userId}:level_up:${l}`, t),
+          db.prepare("UPDATE user_progress SET coins = coins + ?2 WHERE user_id = ?1 AND changes() = 1").bind(userId, LEVEL_UP_COINS * l),
+        ]),
+        db.prepare("UPDATE user_progress SET current_level = ?2 WHERE user_id = ?1").bind(userId, level),
+        read,
+      ]);
+      p = paid.at(-1)!.results[0];
     }
-    return { applied, total_xp: p.totalXp, coins: p.coins, level: p.currentLevel };
+    return { applied, total_xp: p.total_xp, coins: p.coins, level: p.current_level };
   }
-  const dup = await ctx.db.select({ id: rewardEvents.id }).from(rewardEvents).where(eq(rewardEvents.idempotencyKey, key)).get();
-  return { applied, reason: dup ? "duplicate" : "insufficient_funds", total_xp: p.totalXp, coins: p.coins, level: p.currentLevel };
+  return { applied, reason: await ledgerHas(ctx, key) ? "duplicate" : "insufficient_funds", total_xp: p.total_xp, coins: p.coins, level: p.current_level };
+}
+
+export async function ledgerHas(ctx: RequestContext, key: string): Promise<boolean> {
+  return !!await ctx.db.select({ id: rewardEvents.id }).from(rewardEvents).where(eq(rewardEvents.idempotencyKey, key)).get();
 }
 
 export async function countRewardEvents(ctx: RequestContext, userId: number, kind: string, sourceId?: string): Promise<number> {
@@ -164,7 +185,7 @@ export async function modifyAvatar(ctx: RequestContext, userId: number, mutate: 
   extra: Partial<{ championId: string; championSetAt: string }> = {}): Promise<Avatar> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const a = await getAvatar(ctx, userId);
-    // compared on the stored lists too, not only the timestamp (two writes in one millisecond share it; audit run 2)
+    // compared on the stored lists too, not only the timestamp (two writes in one millisecond share it)
     const before = { equipped: JSON.stringify(a.equipped), owned: JSON.stringify(a.owned) };
     mutate(a.equipped, a.owned);
     const t = nowIso();

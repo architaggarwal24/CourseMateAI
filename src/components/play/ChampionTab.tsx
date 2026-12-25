@@ -6,10 +6,10 @@ import { ChevronDown, Crown, Lock, PawPrint, Shield, Shirt, ShoppingBag, Swords,
 import LookEditor from "@/components/champion/LookEditor";
 import HeroBuilder from "@/components/champion/HeroBuilder";
 import { HERO_FIGHTER_ID } from "@/lib/pixel/appearance";
-import { xpPct } from "@/components/arena/pixel/Roster";
+import LevelBar from "@/components/champion/LevelBar";
 import { useChampion, type ChampionProgress } from "@/hooks/useChampion";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
-import { Roster } from "@/components/arena/pixel/Roster";
+import PixelSprite from "@/components/pixel/PixelSprite";
+import { Roster } from "@/components/champion/Roster";
 import ItemArt from "@/components/champion/ItemArt";
 import { useChampionLook } from "@/components/champion/useChampionLook";
 import { Badge, Button, ButtonLink } from "@/components/ui";
@@ -20,26 +20,23 @@ import type { AnimName } from "@/lib/pixel/heroes";
 import { RARITY_LABEL, rarityClass, rarityOf } from "@/lib/game/rarity";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import "@/components/arena/pixel/pixel.css";
+import "@/components/champion/roster.css";
 import "@/components/champion/champion.css";
-import PixelLoader from "./PixelLoader";
-import { arrowStep } from "@/lib/keys";
+import { ShopLoader } from "./PixelLoader";
+import { GEAR_SLOTS, SLOT_NAME } from "@/lib/game/gear";
+import RadioRow from "@/components/common/RadioRow";
 
 /** The skin slots, in the order they are listed. */
-const SKIN_SLOTS = [
-  { key: "armor", label: "Outfit", Icon: Shield },
-  { key: "headgear", label: "Head piece", Icon: Crown },
-  { key: "weapon", label: "Weapon finish", Icon: Swords },
-  { key: "pet", label: "Pet", Icon: PawPrint },
-] as const;
+const SLOT_ICON = { armor: Shield, headgear: Crown, weapon: Swords, pet: PawPrint } as const;
+const SKIN_SLOTS = GEAR_SLOTS.map((key) => ({ key, label: SLOT_NAME[key], Icon: SLOT_ICON[key] }));
 
-const ANIMS: ReadonlyArray<{ id: AnimName; label: string }> = [
-  { id: "idle", label: "Idle" }, { id: "attack", label: "Attack" }, { id: "win", label: "Win" },
+const ANIMS: ReadonlyArray<{ value: AnimName; face: string }> = [
+  { value: "idle", face: "Idle" }, { value: "attack", face: "Attack" }, { value: "win", face: "Win" },
 ];
 
 /** The live preview: the champion in its skins (and the item being tried on), with its pet, in a chosen animation. */
 function ChampionStage() {
-  const { hero, petId, loadout, petStage } = useChampionLook({ preview: true });
+  const { hero, pet, loadout } = useChampionLook({ preview: true });
   const shop = useHeroStore((s) => s.shop);
   const [anim, setAnim] = useState<AnimName>("idle");
   const [replay, setReplay] = useState(0);
@@ -51,35 +48,15 @@ function ChampionStage() {
     return () => clearInterval(t);
   }, [anim, reduced]);
   const worn = (["armor", "headgear", "weapon"] as const).map((k) => shop?.items.find((i) => i.id === loadout[k])?.name).filter(Boolean);
-  const petName = petId ? shop?.items.find((i) => i.id === petId)?.name : null;
+  const petName = pet ? shop?.items.find((i) => i.id === pet.id)?.name : null;
   const description = `${hero.name}${worn.length ? `, wearing ${worn.join(", ")}` : ""}${petName ? `, with ${petName}` : ""} (${anim})`;
 
   return (
     <div className="champ-stage" style={{ "--hero-accent": hero.accent } as React.CSSProperties}>
       <div className="hero-stage w-full" data-testid="champion-stage">
-        <PixelSprite key={`${anim}-${replay}`} hero={hero} pet={petId} petStage={petStage} anim={anim} fidget label={description} className="champ-stage__figure" />
+        <PixelSprite key={`${anim}-${replay}`} hero={hero} pet={pet} anim={anim} fidget label={description} className="champ-stage__figure" />
       </div>
-      <div className="champ-anims" role="radiogroup" aria-label="Preview animation">
-        {ANIMS.map((a) => (
-          <button
-            key={a.id} type="button" role="radio" aria-checked={anim === a.id} className="champ-anims__btn"
-            tabIndex={anim === a.id ? 0 : -1}
-            onClick={() => setAnim(a.id)}
-            onKeyDown={(e) => {
-              const d = arrowStep(e.key);
-              if (!d) return;
-              e.preventDefault();
-              const i = ANIMS.findIndex((x) => x.id === anim);
-              const next = ANIMS[(i + d + ANIMS.length) % ANIMS.length];
-              setAnim(next.id);
-              (e.currentTarget.parentElement?.querySelector(`[data-anim="${next.id}"]`) as HTMLElement | null)?.focus();
-            }}
-            data-anim={a.id}
-          >
-            {a.label}
-          </button>
-        ))}
-      </div>
+      <RadioRow label="Preview animation" value={anim} options={ANIMS} onChoose={setAnim} className="champ-anims" optionClass="champ-anims__btn" />
     </div>
   );
 }
@@ -91,12 +68,9 @@ function KitAndMastery({ championId, name, shop }: { championId: string; name: s
   return (
     <div className="champ-kit mb-6" data-testid="champion-kit">
       <div className="champ-kit__head">
-        <p className="hero-label m-0">{name}&apos;s kit</p>
+        <p className="hero-label !m-0">{name}&apos;s kit</p>
         <span className="champ-kit__level">
-          <span className="sr-only">{`${name} level ${p.level}${p.next_level_xp ? `, ${p.xp} of ${p.next_level_xp} XP` : ", max level"}`}</span>
-          <span className="pixel-font" aria-hidden="true">Lv {p.level}</span>
-          <span className="px-hero-card__xp" aria-hidden="true"><span style={{ width: `${xpPct(p)}%` }} /></span>
-          <span className="text-xs text-fg-muted" aria-hidden="true">{p.next_level_xp ? `${p.xp}/${p.next_level_xp} XP` : "Max"}</span>
+          <LevelBar name={name} p={p} />
         </span>
       </div>
       <dl className="champ-kit__list">
@@ -111,7 +85,7 @@ function KitAndMastery({ championId, name, shop }: { championId: string; name: s
           <ButtonLink size="sm" variant="ghost" href={ROUTES.heroMastery} className="ml-auto">See challenges</ButtonLink>
         </p>
       )}
-      <p className="hero-label mt-4">Mastery skins: earned in battle with {name}</p>
+      <p className="hero-label !mt-4">Mastery skins: earned in battle with {name}</p>
       <ul className="champ-mastery" aria-label={`${name}'s mastery skins`}>
         {p.mastery.map((m) => {
           const item = shop.items.find((i) => i.id === m.id);
@@ -135,7 +109,7 @@ function KitAndMastery({ championId, name, shop }: { championId: string; name: s
 }
 
 /**
- * The champion's own mastery weapon (Stage C1): worn by that champion it gives a small perk, their own attack and
+ * The champion's own mastery weapon: worn by that champion it gives a small perk, their own attack and
  * ultimate animations, and a finisher on the KO. Says whether it is earned yet and whether it is worn.
  */
 function SignatureWeapon({ name, sig, shop }: { name: string; sig: NonNullable<ChampionProgress["signature"]>; shop: NonNullable<ReturnType<typeof useHeroStore.getState>["shop"]> }) {
@@ -147,7 +121,7 @@ function SignatureWeapon({ name, sig, shop }: { name: string; sig: NonNullable<C
     <div className="champ-signature" data-worn={worn || undefined} data-testid="champion-signature">
       <ItemArt itemId={sig.weapon} size={44} />
       <div className="min-w-0">
-        <p className="hero-label m-0">Signature weapon: {item?.name ?? "Mastery weapon"}</p>
+        <p className="hero-label !m-0">Signature weapon: {item?.name ?? "Mastery weapon"}</p>
         <p className="m-0 text-sm"><strong>{sig.perk.name}.</strong> {sig.perk.text}</p>
         <p className="m-0 text-sm text-fg-2">Own attack and ultimate animations, and a finisher: <span className="pixel-font">{sig.finisher}</span>.</p>
         <p className="m-0 text-xs text-fg-muted">{worn ? null : !owned && <Lock size={10} className="inline" aria-hidden="true" />} {status}</p>
@@ -164,7 +138,6 @@ export default function ChampionTab() {
   const { user } = useAuth();
   const level = useHUDStore((s) => s.level);
   const shop = useHeroStore((s) => s.shop);
-  const loading = useHeroStore((s) => s.loading);
   const previewId = useHeroStore((s) => s.previewId);
   const setPreview = useHeroStore((s) => s.setPreview);
   const equip = useHeroStore((s) => s.equip);
@@ -174,7 +147,7 @@ export default function ChampionTab() {
   const [editing, setEditing] = useState(false);
   const isHero = hero.id === HERO_FIGHTER_ID;
 
-  if (loading || !shop) return <PixelLoader label="Summoning your champion" />;
+  if (!shop) return <ShopLoader label="Summoning your champion" />;
 
   const equipped = shop.equipped ?? {};
   const owned = ownedItems(shop).filter((i) => !i.consumable);

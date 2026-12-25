@@ -1,5 +1,4 @@
-// A follow-up question turned into a standalone search query (the TypeScript port of
-// backend/core_brains/query_rewriter.py). "Why does it happen in prophase?" finds nothing on its own; with the
+// A follow-up question turned into a standalone search query. "Why does it happen in prophase?" finds nothing on its own; with the
 // last few turns it becomes "Why does chromosome condensation happen in prophase?".
 // The model is NOT asked when there is no conversation yet, or the question already names its topic. When it is
 // asked (a small job), a failure never fails the chat: the previous question is searched together with this one.

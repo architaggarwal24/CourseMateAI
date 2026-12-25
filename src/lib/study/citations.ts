@@ -1,11 +1,13 @@
-// Page-linked citations in chat answers (backend services/context_service.py `citation`).
-import type { components } from "@/lib/api/generated/schema";
-import { pageWord, type DocFormat } from "./formats";
+// Page-linked citations in chat answers (server/study/core.ts makes them).
+import type * as Api from "@/lib/api/types";
+import { pageSpelled, type DocFormat } from "./formats";
 
 /** A citation as the server sends it; `doc_format` is missing from answers saved before it was added. */
-export type Citation = components["schemas"]["Citation"] & { doc_format?: DocFormat | null };
+export type Citation = Api.Citation & { doc_format?: DocFormat | null };
 
 const CITE_HREF = "#cite-";
+/** A marker is [n]; [text](url) is a link. */
+const MARKER = /\[(\d{1,2})\](?!\()/g;
 
 /**
  * Turn the answer's [n] markers into links the markdown renderer shows as citation buttons - only numbers the
@@ -15,7 +17,7 @@ export function linkCitations(markdown: string, count: number): string {
   if (!count) return markdown;
   return markdown.split(/(```[\s\S]*?```|`[^`\n]*`)/g).map((part, i) => {
     if (i % 2 === 1) return part;                                   // code: left exactly as it is
-    return part.replace(/\[(\d{1,2})\](?!\()/g, (m, d) => {
+    return part.replace(MARKER, (m, d) => {
       const n = Number(d);
       return n >= 1 && n <= count ? `[\\[${n}\\]](${CITE_HREF}${n})` : m;
     });
@@ -28,24 +30,19 @@ export function citationNumber(href: string | undefined): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-/** "page 4", "slide 4", "part 4": where a passage is, spelled out (lib/study/formats.ts). */
-function spelledPage(name: string, page: number): string {
-  const word = pageWord(name, page);
-  return word.startsWith("p.") ? `page ${page}` : word;
-}
-
 /** "biology.pdf, page 4" ("cells.pptx, slide 4") for screen readers and titles. */
 export function citationText(c: Citation): string {
-  return [c.doc_name, c.page ? spelledPage(c.doc_name ?? "", c.page) : null].filter(Boolean).join(", ") || `source ${c.n}`;
+  return [c.doc_name, c.page ? pageSpelled(c.doc_name ?? "", c.page) : null].filter(Boolean).join(", ") || `source ${c.n}`;
 }
 
-/** The citations an answer refers to, in the order they are first cited (all of them when it cites none). */
+/** The passages an answer cites with [n], in the order they are first cited. */
+export function citedIn(markdown: string, citations: Citation[]): Citation[] {
+  const numbers = new Set([...markdown.matchAll(MARKER)].map((m) => Number(m[1])));
+  return [...numbers].flatMap((n) => citations.find((c) => c.n === n) ?? []);
+}
+
+/** The same, then the passages it was given and does not cite. */
 export function citedFirst(markdown: string, citations: Citation[]): Citation[] {
-  const order: number[] = [];
-  for (const m of markdown.matchAll(/\[(\d{1,2})\](?!\()/g)) {
-    const n = Number(m[1]);
-    if (!order.includes(n) && citations.some((c) => c.n === n)) order.push(n);
-  }
-  if (!order.length) return citations;
-  return [...order.map((n) => citations.find((c) => c.n === n)!), ...citations.filter((c) => !order.includes(c.n))];
+  const cited = citedIn(markdown, citations);
+  return [...cited, ...citations.filter((c) => !cited.includes(c))];
 }

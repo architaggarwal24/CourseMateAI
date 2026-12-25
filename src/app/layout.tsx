@@ -1,7 +1,7 @@
 import { literata } from "@/fonts/looks";
 import type { Metadata, Viewport } from "next";
 import { PageEffects } from "@/components/shell/PageEffects";
-import { ErrorBoundary } from "@/components/shell/ErrorBoundary";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { geistMono } from "@/fonts/geist";
 import { onest, wordmark } from "@/fonts/brand";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -10,7 +10,6 @@ import { LITE_SCRIPT } from "@/lib/lite";
 import { SHARE_IMAGE, SITE_NAME, siteOrigin } from "@/lib/site";
 import "@/styles/tokens.css";
 import "@/styles/accents.css";
-import "@/styles/retro.css";
 import "@/components/ui/ui.css";
 import "@/components/fx/fx.css";
 import "./globals.css";

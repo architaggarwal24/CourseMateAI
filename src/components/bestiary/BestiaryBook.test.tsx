@@ -37,7 +37,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); useHUDSt
 
 const key = (k: string) => act(() => { fireEvent.keyDown(window, { key: k }); });
 
-// Stage B2: the Bestiary as a book (one page at a time here: jsdom has no wide screen, and no motion).
+// The Bestiary as a book (one page at a time here: jsdom has no wide screen, and no motion).
 describe("the Bestiary book", () => {
   it("reads title, contents, then each creature's sketch and words, then the end", () => {
     const l = leaves(DATA.creatures);
@@ -106,7 +106,7 @@ describe("the Bestiary book", () => {
   });
 });
 
-// Stage B3: worn pages and curled turns
+// Worn pages and curled turns
 describe("the book's paper and its turns", () => {
   it("each page has its own ragged outline, the same every time; the spine edge stays straight", () => {
     const a = tornEdge(seedOf("art-minotaur"), "right");
@@ -138,7 +138,7 @@ describe("the book's paper and its turns", () => {
   });
 });
 
-// Round 7: the Scholar's desk - living pages, the side panels, the unlock rituals.
+// The Scholar's desk - living pages, the side panels, the unlock rituals.
 describe("the Scholar's desk", () => {
   beforeEach(() => localStorage.clear());
   const STATS = { attacks: ["Labyrinth Charge", "Horn Gore", "Axe Cleave"], special: "Endless Labyrinth", hp_scale: 1.15, time_scale: 0.93 };

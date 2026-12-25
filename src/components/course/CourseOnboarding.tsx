@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 import { BookMarked, FileText, MessageSquare } from "@/components/ui/icons";
-import { Button, Input, toast } from "@/components/ui";
+import { Button, Input } from "@/components/ui";
+import { toast } from "@/lib/toast";
 import { useCourses } from "@/hooks/useCourses";
 import type { Course } from "@/lib/study/courses";
+import { COURSE_NAME_CHARS } from "@/lib/study/limits";
 
 const IDEAS = ["Biology 101", "Contract law", "Thermodynamics", "UPSC: Polity"];
 
 /**
- * Study starts with a course (round 7): one per subject, holding its PDFs, so every tool (chat, notes, quizzes,
+ * Study starts with a course: one per subject, holding its PDFs, so every tool (chat, notes, quizzes,
  * review, exams) studies the whole subject at once. Shown when someone has no course yet.
  */
 export default function CourseOnboarding({ onCreated }: { onCreated: (c: Course) => void }) {
@@ -43,7 +45,7 @@ export default function CourseOnboarding({ onCreated }: { onCreated: (c: Course)
           <li><span aria-hidden="true">3</span><MessageSquare size={15} aria-hidden="true" />Ask, quiz, review</li>
         </ol>
         <form onSubmit={submit} className="course-onboard__form" noValidate>
-          <Input label="Course name" value={name} placeholder="e.g. Biology 101" autoFocus maxLength={80}
+          <Input label="Course name" value={name} placeholder="e.g. Biology 101" autoFocus maxLength={COURSE_NAME_CHARS}
             error={error ?? undefined} onChange={(e) => { setName(e.currentTarget.value); setError(null); }} />
           <div className="course-onboard__ideas" aria-label="Ideas">
             {IDEAS.map((i) => (

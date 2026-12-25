@@ -1,18 +1,21 @@
-// The /admin page's server side (Stage 4.1): users and their plans, roles, bans, invite codes.
+// The /admin page's server side: users and their plans, roles, bans, invite codes.
 // Rules: only admins get here; only the owner makes or removes admins; nobody can ban, demote or delete the
 // owner; an admin can't ban another admin (only the owner can) or themselves.
+import { BAN_REASON_MAX, GRANT_NOTE_MAX } from "@/lib/admin/limits";
 import { asc, desc, eq, like, or, sql } from "drizzle-orm";
-import { isOwner } from "../auth";
+import { isOwner } from "../auth/owner";
 import type { CurrentUser, RequestContext } from "../context";
 import { session as sessionTable, user as userTable, userPlans, userProgress } from "../db/schema";
 import { checkAchievements } from "../game/progression";
 import { recordRewardEvent } from "../game/store";
 import { HttpError } from "../http";
 import { clearPlan, setPlan } from "./invites";
-import { cleanNote, notePlanChange, planState } from "./plan-notices";
-import { TIER_NAMES, isTier, nowIso, tierFor } from "./plans";
+import { notePlanChange, planState } from "./plan-notices";
+import { cleanNote } from "@/lib/account/plan-tiers";
+import { isTier, tierFor } from "../plans";
+import { TIER_NAMES } from "@/lib/account/plan-tiers";
+import { DAY_MS, stamp } from "../time";
 
-const DAY = 86_400_000;
 
 async function target(ctx: RequestContext, id: number) {
   const row = await ctx.db.select().from(userTable).where(eq(userTable.id, id)).get();
@@ -38,14 +41,14 @@ async function adminUserView(ctx: RequestContext, row: typeof userTable.$inferSe
 
 const GRANT_MAX = 1_000_000;
 
+/** The most a set amount can be (Admin's "Set exactly"). */
+const SET_MAX = 100_000_000;
+
 /**
  * The owner gives (or, with a minus, takes away) XP and coins, to anyone, themselves included. One ledger event
  * (kind "admin_grant", the reason kept as its source), so it shows in the history and levels follow the XP.
  * Taking away never goes below zero: it takes what there is.
  */
-/** The most a set amount can be (Admin's "Set exactly"). */
-const SET_MAX = 100_000_000;
-
 /**
  * The owner only. `give` (the default): add XP and coins; a minus takes away (never below zero). `set`: make them
  * exactly these amounts (null or empty leaves one as it is): the difference is recorded like any grant, so the reward
@@ -72,7 +75,7 @@ export async function grantGame(ctx: RequestContext, actor: CurrentUser, id: num
     return n;
   };
   const t = await target(ctx, id);
-  const note = typeof reason === "string" ? reason.trim().slice(0, 120) : "";
+  const note = typeof reason === "string" ? reason.trim().slice(0, GRANT_NOTE_MAX) : "";
   const now = await ctx.db.select({ xp: userProgress.totalXp, coins: userProgress.coins }).from(userProgress).where(eq(userProgress.userId, id)).get();
   const have = { xp: now?.xp ?? 0, coins: now?.coins ?? 0 };
   let dx: number, dc: number;
@@ -110,7 +113,7 @@ export async function listUsers(ctx: RequestContext, { q = "", offset = 0, limit
 export async function setUserPlan(ctx: RequestContext, actor: CurrentUser, id: number, tier: unknown, days: unknown, note?: unknown) {
   const t = await target(ctx, id);
   if (t.owner) throw new HttpError(400, "owner_plan", "The owner is always on the top plan.");
-  // like banning or changing the role of an admin, changing an admin's plan is the owner's call (audit run 2)
+  // like banning or changing the role of an admin, changing an admin's plan is the owner's call
   if (t.admin && !actor.owner) throw new HttpError(403, "owner_only", "Only the owner can change another admin's plan.");
   const before = await planState(ctx.db, id);
   if (tier === null || tier === "apprentice" && !days) {
@@ -146,14 +149,14 @@ export async function ban(ctx: RequestContext, actor: CurrentUser, id: number, r
     throw new HttpError(400, "invalid_days", "Days must be a whole number from 1 to 3650, or empty for good.", null, { field: "days" });
   }
   await ctx.db.update(userTable).set({
-    banned: true, banReason: typeof reason === "string" && reason.trim() ? reason.trim().slice(0, 200) : null,
-    banExpires: d ? new Date(Date.now() + d * DAY) : null, updatedAt: new Date(),
+    banned: true, banReason: typeof reason === "string" && reason.trim() ? reason.trim().slice(0, BAN_REASON_MAX) : null,
+    banExpires: d ? new Date(Date.now() + d * DAY_MS) : null, updatedAt: new Date(),
   }).where(eq(userTable.id, id));
   await ctx.db.delete(sessionTable).where(eq(sessionTable.userId, id));          // signed out everywhere, now
   return adminUserView(ctx, (await target(ctx, id)).row);
 }
 
-/** Lifting a ban needs the same authority as placing it: only the owner can unban an admin (security audit run 1). */
+/** Lifting a ban needs the same authority as placing it: only the owner can unban an admin. */
 export async function unban(ctx: RequestContext, actor: CurrentUser, id: number) {
   const t = await target(ctx, id);
   if (t.admin && !actor.owner) throw new HttpError(403, "owner_only", "Only the owner can lift an admin's ban.");
@@ -166,6 +169,6 @@ export function inviteView(r: { code: string; tier: string; days: number | null;
   return {
     code: r.code, tier: r.tier, tier_name: TIER_NAMES[r.tier as keyof typeof TIER_NAMES], days: r.days, max_uses: r.maxUses,
     uses: r.uses, note: r.note, created_at: r.createdAt, expires_at: r.expiresAt, revoked: r.revoked,
-    usable: !r.revoked && !expired && r.uses < r.maxUses, now: nowIso(),
+    usable: !r.revoked && !expired && r.uses < r.maxUses, now: stamp(),
   };
 }

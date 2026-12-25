@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/arena", useSearchParams: () => new URLSearchParams("") }));
 
-import SeasonBanner, { SeasonTeaser } from "./SeasonBanner";
+import SeasonBanner from "../arena/SeasonBanner";
+import { SeasonTeaser } from "../today/HeroTeasers";
 import AdventurerCard, { cardLines } from "./AdventurerCard";
 import { activeSeason, SEASONS } from "@/lib/game/seasons";
 
@@ -18,7 +19,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-describe("seasonal events (two worlds, Stage 7)", () => {
+describe("seasonal events", () => {
   it("the dates: Finals Week in December and late April to May, Lantern Night at the end of October; none in between", () => {
     expect(activeSeason(new Date(2026, 11, 5))?.id).toBe("finals");
     expect(activeSeason(new Date(2027, 4, 1))?.id).toBe("finals");
@@ -49,7 +50,7 @@ describe("seasonal events (two worlds, Stage 7)", () => {
   });
 });
 
-describe("the Adventurer card (two worlds, Stage 7)", () => {
+describe("the Adventurer card", () => {
   it("shows who you are in the Hero world, and downloads as an image", async () => {
     body = CARD;
     expect(cardLines(CARD).map(([k]) => k)).toEqual(["Level", "Power", "Best Survival", "Boss Rush", "Bestiary", "Achievements", "Streak"]);

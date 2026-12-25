@@ -1,25 +1,27 @@
-// Exam mode (Stage 4.4; port of backend/services/exam_service.py + core_brains/exam_brain.py): a timed mock test.
+// Exam mode: a timed mock test.
 //   create   questions written in parallel batches (one per topic, or a broad angle each), answers kept on the
 //            server, the clock = questions x seconds per question. One exam in progress per user (409 names it).
 //   answer   save / change / clear an answer and the flag, until graded. No feedback.
 //   submit   graded once (compare-and-set): score, time, per-concept and per-difficulty breakdown; every question
 //            counts for mastery, every miss joins the review queue. Past the deadline (+ grace) it grades on read.
-// The score report is a printable page in the app (Save as PDF), no longer a server-made PDF.
+// The score report is a printable page in the app (Save as PDF).
 import * as log from "../log";
 import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { CurrentUser, RequestContext } from "../context";
 import { conceptMastery, examAnswers, examQuestions, exams, user as userTable } from "../db/schema";
 import { onExamGraded } from "../game/hooks";
 import { HttpError } from "../http";
-import { requireFeature, tierFor } from "../account/plans";
+import { needFeature } from "../plans";
 import { studyDocs } from "./documents";
-import { callerFor } from "../chat";
-import type { Caller } from "../ai/run";
-import { generateData, search } from "./core";
+import { callerFor, type Caller } from "../ai/run";
+import { search } from "./core";
 import * as mastery from "./mastery";
 import { BROAD_QUERIES, EXAM_SYSTEM, examPrompt } from "./prompts";
 import { examQuestions as parseExam, type ExamQuestion } from "./schemas";
-import { newId, questionKey, sameAnswer, stamp, validateTopic } from "./text";
+import { newId, questionKey, sameAnswer, validateTopic } from "./text";
+import { generateData } from "../ai/structured";
+import { stamp } from "../time";
+import { studiedOn } from "./hash";
 
 const LENGTHS = [10, 20, 30] as const;
 const DIFFICULTIES = ["easy", "medium", "hard", "mixed"] as const;
@@ -33,9 +35,8 @@ const CONTEXT_CHARS = 6000;
 type Body = Record<string, unknown>;
 type ExamRow = typeof exams.$inferSelect;
 
-export async function gate(ctx: RequestContext, user: CurrentUser) {
-  requireFeature(await tierFor(ctx.db, user), "exam_mode");
-}
+/** Exam mode comes with a plan: everything exported here asks first. */
+const allowed = (ctx: RequestContext, user: CurrentUser) => needFeature(ctx.db, user, "exam_mode");
 
 const notFound = () => new HttpError(404, "exam_not_found", "That exam doesn't exist.");
 
@@ -122,7 +123,7 @@ function publicExam(r: ExamRow, qs: Q[], now: Date) {
 
 const overdue = (r: ExamRow, now: Date) => now.getTime() > new Date(r.deadline).getTime() + GRACE_MS;
 
-export async function getExam(ctx: RequestContext, userId: number, id: unknown, now = new Date()) {
+async function read(ctx: RequestContext, userId: number, id: unknown, now: Date) {
   let r = await row(ctx, userId, id);
   if (r.status === "active" && overdue(r, now)) {
     await grade(ctx, userId, r, now, true);
@@ -131,30 +132,44 @@ export async function getExam(ctx: RequestContext, userId: number, id: unknown, 
   return publicExam(r, await questions(ctx, r.id), now);
 }
 
-export async function activeExam(ctx: RequestContext, userId: number, now = new Date()) {
+export async function getExam(ctx: RequestContext, user: CurrentUser, id: unknown, now = new Date()) {
+  await allowed(ctx, user);
+  return read(ctx, user.id, id, now);
+}
+
+async function running(ctx: RequestContext, userId: number, now: Date) {
   const r = await ctx.db.select({ id: exams.id }).from(exams).where(and(eq(exams.userId, userId), eq(exams.status, "active"))).orderBy(desc(exams.startedAt)).get();
   if (!r) return null;
-  const e = await getExam(ctx, userId, r.id, now);
+  const e = await read(ctx, userId, r.id, now);
   return e.status === "active" ? e : null;
 }
 
-export async function history(ctx: RequestContext, userId: number, limit = 20) {
-  const rows = await ctx.db.select().from(exams).where(eq(exams.userId, userId)).orderBy(desc(exams.startedAt)).limit(Math.max(1, Math.min(limit || 20, 100))).all();
+export async function activeExam(ctx: RequestContext, user: CurrentUser, now = new Date()) {
+  await allowed(ctx, user);
+  return running(ctx, user.id, now);
+}
+
+export async function history(ctx: RequestContext, user: CurrentUser, limit = 20) {
+  await allowed(ctx, user);
+  const rows = await ctx.db.select().from(exams).where(eq(exams.userId, user.id)).orderBy(desc(exams.startedAt)).limit(Math.max(1, Math.min(limit || 20, 100))).all();
   return rows.map((r) => ({ id: r.id, status: r.status, doc_name: r.docName, session_id: r.sessionId, length: r.length, difficulty: r.difficulty,
                             started_at: r.startedAt, submitted_at: r.submittedAt, score: r.score, total: r.total, accuracy: r.accuracy }));
 }
 
 export async function options(ctx: RequestContext, user: CurrentUser, sessionId: string) {
+  await allowed(ctx, user);
   const study = await studyDocs(ctx, user, sessionId);
-  const rows = await ctx.db.select({ concept: conceptMastery.concept }).from(conceptMastery)
-    .where(and(eq(conceptMastery.userId, user.id), eq(conceptMastery.docHash, study.hash)))
-    .orderBy(desc(sql`${conceptMastery.seen} - ${conceptMastery.correct}`), desc(conceptMastery.seen), conceptMastery.concept).limit(12).all();
+  const { seen, correct, conceptKey } = conceptMastery;
+  const rows = await ctx.db.select({ concept: sql<string>`max(${conceptMastery.concept})` }).from(conceptMastery)
+    .where(and(eq(conceptMastery.userId, user.id), studiedOn(conceptMastery.docHash, study.hash))).groupBy(conceptKey)
+    .orderBy(desc(sql`sum(${seen} - ${correct})`), desc(sql`sum(${seen})`), conceptKey).limit(12).all();
   return { lengths: [...LENGTHS], difficulties: [...DIFFICULTIES], seconds_per_question: SECONDS_PER_QUESTION,
            suggested_topics: rows.map((r) => r.concept), max_topics: MAX_TOPICS };
 }
 
 // ── creating ─────────────────────────────────────────────────────────────────────────────────────────────────
 export async function createExam(ctx: RequestContext, user: CurrentUser, body: Body, now = new Date()) {
+  await allowed(ctx, user);
   const length = body.length === undefined ? 20 : Number(body.length);
   const difficulty = body.difficulty === undefined ? "mixed" : String(body.difficulty);
   const rawTopics = body.topics === undefined ? [] : body.topics;
@@ -167,8 +182,12 @@ export async function createExam(ctx: RequestContext, user: CurrentUser, body: B
     const v = validateTopic(t, "topics");
     if (!topics.some((x) => x.toLowerCase() === v.toLowerCase())) topics.push(v);
   }
-  const running = await activeExam(ctx, user.id, now);
-  if (running) throw new HttpError(409, "exam_in_progress", "Finish (or submit) the exam you started first.", null, { exam_id: running.id });
+  const asked = Date.now();
+  const oneAtATime = async (at: Date) => {
+    const open = await running(ctx, user.id, at);
+    if (open) throw new HttpError(409, "exam_in_progress", "Finish (or submit) the exam you started first.", null, { exam_id: open.id });
+  };
+  await oneAtATime(now);
   const study = await studyDocs(ctx, user, String(body.session_id ?? ""));
   let qs: ExamQuestion[];
   try {
@@ -183,28 +202,31 @@ export async function createExam(ctx: RequestContext, user: CurrentUser, body: B
   }
   qs = qs.slice(0, length);
   const limit = qs.length * SECONDS_PER_QUESTION[difficulty];
+  const start = new Date(now.getTime() + Date.now() - asked);            // the clock starts when the questions are written, not when they were asked for
+  await oneAtATime(start);                                                // (asked for twice at once: the first one written is the exam)
   const id = newId();
   await ctx.db.batch([
     ctx.db.insert(exams).values({
       id, userId: user.id, sessionId: study.id, docHash: study.hash, docName: study.name.slice(0, 200), length: qs.length, difficulty,
-      topicsJson: JSON.stringify(topics.slice(0, MAX_TOPICS)), timeLimitS: limit, startedAt: stamp(now),
-      deadline: stamp(new Date(now.getTime() + limit * 1000)), total: qs.length,
+      topicsJson: JSON.stringify(topics.slice(0, MAX_TOPICS)), timeLimitS: limit, startedAt: stamp(start),
+      deadline: stamp(new Date(start.getTime() + limit * 1000)), total: qs.length,
     }),
     ...qs.map((q, i) => ctx.db.insert(examQuestions).values({
       examId: id, idx: i, question: q.question, optionsJson: JSON.stringify(q.options), correctAnswer: q.correct_answer,
       explanation: q.explanation || null, concept: q.concept || "General", difficulty: q.difficulty || "medium",
     })),
   ] as never);
-  return getExam(ctx, user.id, id, now);
+  return read(ctx, user.id, id, start);
 }
 
 // ── answering and grading ────────────────────────────────────────────────────────────────────────────────────
 export async function answerExam(ctx: RequestContext, user: CurrentUser, id: string, body: Body, now = new Date()) {
+  await allowed(ctx, user);
   const r = await row(ctx, user.id, id);
   const index = Number(body.index);
   if (!Number.isInteger(index) || index < 0) throw new HttpError(422, "validation_error", "Some of the information you entered is invalid.", null, { field: "index" });
   if (r.status !== "active" || overdue(r, now)) {
-    await getExam(ctx, user.id, id, now);
+    await read(ctx, user.id, id, now);
     throw new HttpError(409, "exam_closed", "This exam is over: answers can't be changed.");
   }
   const q = await ctx.db.select().from(examQuestions).where(and(eq(examQuestions.examId, r.id), eq(examQuestions.idx, index))).get();
@@ -259,18 +281,17 @@ async function grade(ctx: RequestContext, userId: number, r: ExamRow, now: Date,
     .onConflictDoUpdate({ target: [examAnswers.examId, examAnswers.idx], set: { correct: !!q.isCorrect } }));
   if (saves.length) await ctx.db.batch(saves as [typeof saves[number], ...typeof saves]);
   // Mastery stays in question order (a concept's wrong streak depends on it).
-  for (const q of qs) {
-    await mastery.record(ctx, userId, r.docHash, q.concept, !!q.isCorrect, {
-      source: "exam", now, question: { question: q.question, correct_answer: q.correctAnswer, explanation: q.explanation },
-    });
-  }
+  await mastery.recordAll(ctx, userId, r.docHash, qs.map((q) => ({
+    concept: q.concept, correct: !!q.isCorrect, question: { question: q.question, correct_answer: q.correctAnswer, explanation: q.explanation },
+  })), { source: "exam", now });
   if (!qs.some((q) => q.answer !== null)) return null;
   const tz = (await ctx.db.select({ tz: userTable.timezone }).from(userTable).where(eq(userTable.id, userId)).get())?.tz ?? null;
   return onExamGraded(ctx, { id: userId, tz }, r.id, score / Math.max(1, qs.length), r.difficulty);
 }
 
 export async function submitExam(ctx: RequestContext, user: CurrentUser, id: string, now = new Date()) {
+  await allowed(ctx, user);
   const r = await row(ctx, user.id, id);
   const rewards = r.status === "active" ? await grade(ctx, user.id, r, now, overdue(r, now)) : null;
-  return { ...(await getExam(ctx, user.id, id, now)), rewards: rewards || null };
+  return { ...(await read(ctx, user.id, id, now)), rewards: rewards || null };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heatLabel, layoutMindMap, MIND_MORE, MIND_ROOT, mindLabel, neighbours, type MapConcept, type MapRelation, type MindNode } from "./concept-map";
+import { layoutMindMap, MIND_MORE, MIND_ROOT, mindLabel, neighbours, type MapConcept, type MapRelation, type MindNode } from "./concept-map";
 
 const c = (id: string, importance = 2, heat: MapConcept["heat"] = "new"): MapConcept => ({
   id, name: id.toUpperCase(), summary: "", importance, pages: [], docs: [], heat, seen: 0, correct: 0,
@@ -84,8 +84,4 @@ describe("mind map layout", () => {
   it("lists a concept's links", () => {
     expect(neighbours("atp", REL).sort()).toEqual(["etc", "glyco", "mito"]);
   });
-});
-
-it("names each heat in words", () => {
-  expect(["new", "weak", "learning", "strong"].map((h) => heatLabel(h as MapConcept["heat"]))).toEqual(["Not tried yet", "Weak", "Learning", "Strong"]);
 });

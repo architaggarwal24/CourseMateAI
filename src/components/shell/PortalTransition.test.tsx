@@ -7,14 +7,14 @@ const motion = vi.hoisted(() => ({ reduce: false }));
 vi.mock("motion/react", async (orig) => ({ ...(await orig<typeof import("motion/react")>()), useReducedMotionConfig: () => motion.reduce }));
 
 import PortalTransition, { COVER_MS, FADE_MS, REVEAL_MS } from "./PortalTransition";
-import PortalLink from "./PortalLink";
+import PortalLink from "../common/PortalLink";
 import { usePortal } from "@/hooks/usePortal";
 import { lastPage, rememberPage } from "@/lib/worlds";
 
 beforeEach(() => { vi.useFakeTimers(); localStorage.clear(); usePortal.setState({ phase: "idle", to: null, href: null }); nav.push.mockReset(); motion.reduce = false; });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
-describe("each world remembers where you were (Stage 2)", () => {
+describe("each world remembers where you were", () => {
   it("the portal goes back to your last page in that world, or the world's home; a page from the other world doesn't count", () => {
     expect(lastPage("hero")).toBe("/arena");
     expect(lastPage("study")).toBe("/today");
@@ -47,6 +47,20 @@ describe("the crossing", () => {
     act(() => { vi.advanceTimersByTime(REVEAL_MS); });
     expect(screen.queryByTestId("portal-fx")).toBeNull();
     expect(usePortal.getState().phase).toBe("idle");
+  });
+
+  it("someone already moving in the new world's menu keeps their place", () => {
+    const { rerender } = render(<PortalTransition world="study" />);
+    act(() => { usePortal.getState().cross("hero", "/arena"); });
+    act(() => { vi.advanceTimersByTime(COVER_MS); });
+    const menu = <nav aria-label="Main"><a href="/arena" aria-current="page">Arena</a><a href="/quests">Quests</a></nav>;
+    vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(document.body);        // (jsdom lays nothing out)
+    rerender(<>{menu}<PortalTransition world="study" /></>);
+    screen.getByRole("link", { name: "Quests" }).focus();
+    rerender(<>{menu}<PortalTransition world="hero" /></>);
+    act(() => { vi.advanceTimersByTime(20); });
+    act(() => { vi.advanceTimersByTime(REVEAL_MS); });
+    expect(document.activeElement?.textContent).toBe("Quests");
   });
 
   it("reduced motion: a quick fade instead of the blocks", () => {

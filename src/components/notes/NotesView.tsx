@@ -1,9 +1,8 @@
 "use client";
 
 import DeskObject from "@/components/study/DeskObject";
-import { rewardText } from "@/lib/game/reward-text";
 import AiLabel from "@/components/study/AiLabel";
-import { useState, useRef, useEffect, useMemo, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Download, RefreshCw, FileText, Zap, Brain, TableCells, List, KeyRound, ScrollText, Printer, Copy } from "@/components/ui/icons";
 import { useRoomKit } from "@/components/looks/kit";
@@ -13,14 +12,13 @@ import Writing from "../study/Writing";
 import ChatMarkdown from "../chat/ChatMarkdown";
 import CitationList from "../chat/CitationList";
 import { Button, Input, Tabs } from "@/components/ui";
-import { generateNotes } from "@/lib/api";
-import { useHUDStore } from "@/hooks/useHUD";
-import { saveSessionData, loadSessionData } from "@/lib/study/sessions";
-import { forgetSession, rememberSession, useDraft } from "@/lib/study/memory";
-import { NothingMade, clearJob, jobErrorToast, startJob, useJob } from "@/lib/study/background";
-import { citedFirst, citationText, type Citation } from "@/lib/study/citations";
+import { generateNotes } from "@/lib/study/tools";
+import { useDraft } from "@/lib/study/memory";
+import { useToolSession } from "@/hooks/useToolSession";
+import { citedIn, citationText, type Citation } from "@/lib/study/citations";
 import { useOpenCitation } from "@/hooks/useOpenCitation";
-import { toast } from "@/components/ui/Toast";
+import { toast } from "@/lib/toast";
+import { useRewards } from "@/hooks/useRewards";
 
 const PdfViewer = dynamic(() => import("../pdf/PdfViewer"), { ssr: false });
 
@@ -42,30 +40,36 @@ const TOPIC_SUGGESTIONS = [
   { label: "Examples",      icon: <Zap size={16} />,      topic: "examples and case studies" },
 ];
 
-/** Saved notes. `detail` is from before round 7 (the old detail level) and still opens. */
+/** Saved notes. `detail` is on notes saved before there were formats; they still open. */
 interface SavedNotes { notes: string; topic: string; format?: string; detail?: string; citations?: Citation[] }
 const savedFormat = (s: SavedNotes) =>
   s.format && NOTE_FORMATS.some((f) => f.id === s.format) ? s.format : /Ultra-detailed|Exam Ready/.test(s.detail ?? "") ? "detailed" : "summary";
 
 /** The passages the notes cite, in order of first use (all of them when the notes cite none). */
 function notesSources(notes: string, citations: Citation[]): Citation[] {
-  const used = new Set([...notes.matchAll(/\[(\d{1,2})\](?!\()/g)].map((m) => Number(m[1])));
-  const cited = citedFirst(notes, citations).filter((c) => used.has(c.n));
+  const cited = citedIn(notes, citations);
   return cited.length ? cited : citations;
+}
+
+const headingsIn = (page: HTMLElement | null): HTMLElement[] =>
+  [...(page?.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6") ?? [])].filter((h) => !h.closest(".notes-sources"));
+/** A heading's words, without its [1] buttons. */
+function headingText(heading: HTMLElement): string {
+  const copy = heading.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll("button").forEach((b) => b.remove());
+  return copy.textContent?.trim() ?? "";
 }
 
 /** The notes as a Markdown file: the [n] markers stay, and a Sources list at the end says which page each one is. */
 export function notesMarkdown(notes: string, citations: Citation[]): string {
-  const used = [...notesSources(notes, citations)].sort((a, b) => a.n - b.n);
+  const used = notesSources(notes, citations).toSorted((a, b) => a.n - b.n);
   if (!used.length) return notes;
   return `${notes.trimEnd()}\n\n## Sources\n\n${used.map((c) => `- [${c.n}] ${c.label || citationText(c)}`).join("\n")}\n`;
 }
 
 /** `documentId` is the workspace's active document (what the notes are about); `historyId` is just this saved set of notes. */
 export default function NotesView({ documentId, restoreSessionId }: { documentId?: string; restoreSessionId?: string }) {
-  const [historyId, setHistoryId] = useState(() => restoreSessionId || crypto.randomUUID());
-  const sessionId = documentId ?? historyId;
-  const refreshIfStale = useHUDStore((s) => s.refreshIfStale);
+  const celebrate = useRewards();
   const kit = useRoomKit(), screen = useRef<HTMLDivElement>(null);        // a room look's highlighters
   const [topic, setTopic] = useDraft("notes", documentId);         // typed but not sent: kept (lib/study/memory.ts)
   const [format, setFormat] = useState("summary");
@@ -78,64 +82,40 @@ export default function NotesView({ documentId, restoreSessionId }: { documentId
 
   const { openCitation, setOpenCitation, closeCitation } = useOpenCitation();
 
-  // Restore from history navigation
-  useEffect(() => {
-    if (restoreSessionId) loadHistorySession(restoreSessionId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Writing notes carries on when you leave this screen (lib/study/background.ts): the job saves them to History and
-  // remembers them as this tool's open notes; this view shows them when it finishes (now, or when you come back).
-  const job = useJob("notes", documentId);
-  const loading = job?.status === "running";
-  const handleGenerate = async (customTopic?: string) => {
-    const finalTopic = customTopic || topic;
-    if (!finalTopic.trim()) { toast.error("Please enter a topic"); return; }
-    const id = historyId, scope = documentId, fmt = format;
-    startJob("notes", scope, finalTopic, async () => {
-      // Use existing sessionId so the PDF uploaded to this session is found on the backend
-      const data = await generateNotes(finalTopic, fmt, sessionId);
-      if (typeof data?.content !== "string" || !data.content) throw new NothingMade("Notes generation failed. Make sure a PDF is uploaded.");
-      const cites = Array.isArray(data.citations) ? data.citations : [];
-      saveSessionData(id, "notes", `${finalTopic}, ${formatLabel(fmt)}`,
-        { notes: data.content, topic: finalTopic, format: fmt, citations: cites } as SavedNotes, finalTopic);
-      rememberSession("notes", scope, id);                 // these notes reopen here next time
-      if (data.rewards?.ok) {
-        toast.success(rewardText(data.rewards.xp_gained, data.rewards.coins_gained));
-        refreshIfStale(5_000);
-      }
-      return id;
-    }, {
-      onError: (e) => jobErrorToast(e, toast, () => handleGenerate(finalTopic)),
-      ready: (label) => toast.success(`Your notes on “${label}” are ready. Open Notes to read them.`),
-      meta: `${formatLabel(fmt).toLowerCase()} notes`,
-    });
-  };
-  // a finished job (started here, or before you left and came back): show its notes
-  useEffect(() => {
-    if (job?.status === "done" && job.sessionId) { loadHistorySession(job.sessionId); clearJob("notes", documentId); }
-    else if (job?.status === "failed") clearJob("notes", documentId);
-  }, [job?.status]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const loadHistorySession = (id: string) => {
-    const data = loadSessionData<SavedNotes>(id);
-    if (!data?.notes) return;
-    setHistoryId(id);
-    rememberSession("notes", documentId, id);
-    setNotes(data.notes);
-    setCitations(Array.isArray(data.citations) ? data.citations : []);
-    setTopic(data.topic || "");
-    setFormat(savedFormat(data));
+  const { id: historyId, open: openNotes, startNew, job, generating: loading, generate } = useToolSession<SavedNotes>("notes", documentId, restoreSessionId, (saved) => {
+    if (!saved.notes) return false;
+    setNotes(saved.notes);
+    setCitations(Array.isArray(saved.citations) ? saved.citations : []);
+    setTopic(saved.topic || "");
+    setFormat(savedFormat(saved));
     setTab("full");
     setShowHistory(false);
+    return true;
+  });
+  const sessionId = documentId ?? historyId;
+
+  const handleGenerate = (customTopic?: string) => {
+    const wanted = customTopic || topic, fmt = format;
+    if (!wanted.trim()) { toast.error("Please enter a topic"); return; }
+    generate(wanted, async () => {
+      const data = await generateNotes(wanted, fmt, sessionId);
+      if (typeof data?.content !== "string" || !data.content) return null;
+      celebrate(data.rewards);
+      return { preview: `${wanted}, ${formatLabel(fmt)}`, topic: wanted,
+        data: { notes: data.content, topic: wanted, format: fmt, citations: Array.isArray(data.citations) ? data.citations : [] } };
+    }, {
+      nothing: "Notes generation failed. Make sure a PDF is uploaded.",
+      ready: `Your notes on “${wanted}” are ready. Open Notes to read them.`,
+      retry: () => handleGenerate(wanted),
+      meta: `${formatLabel(fmt).toLowerCase()} notes`,
+    });
   };
 
   const handleNew = () => {
     setNotes(null);
     setCitations([]);
     setTopic("");
-    forgetSession("notes", documentId);
-    setHistoryId(crypto.randomUUID());                    // the next notes are a new History entry, not these overwritten
+    startNew();
   };
 
   const copyNotes = async () => {
@@ -147,41 +127,29 @@ export default function NotesView({ documentId, restoreSessionId }: { documentId
 
   const wordCount = notes ? notes.split(/\s+/).length : 0;
   const readingTime = Math.max(1, Math.floor(wordCount / 200));
-  const sections = notes ? notes.split("\n").filter((l) => l.startsWith("##")).length : 0;
   const sources = useMemo(() => (notes ? notesSources(notes, citations) : []), [notes, citations]);
   const markdownFile = notes ? notesMarkdown(notes, citations) : "";
   const fileName = topic || "notes";
 
-  const headers = notes
-    ? notes.split("\n").filter((line) => line.startsWith("#")).map((line) => {
-        const level = line.length - line.replace(/^#+/, "").length;
-        const text = line.replace(/^#+\s*/, "");
-        return { text, level };
-      })
-    : [];
-
-  const scrollToSection = (headerText: string) => {
-    setTab("full");
-    setTimeout(() => {
-      if (!notesContentRef.current || !notesScrollRef.current) return;
-      const headings = notesContentRef.current.querySelectorAll("h1, h2, h3, h4, h5, h6");
-      for (const heading of headings) {
-        if (heading.textContent?.trim() === headerText.trim()) {
-          const container = notesScrollRef.current;
-          const headingTop = (heading as HTMLElement).offsetTop;
-          container.scrollTo({ top: headingTop - 24, behavior: "smooth" });
-          break;
-        }
-      }
-    }, 120);
-  };
+  // The outline is what the page shows as headings (the marks around their words, and what looks like one inside code,
+  // are the renderer's business), numbered, so two with one name are two.
+  const [headings, setHeadings] = useState<{ text: string; level: number }[]>([]);
+  useLayoutEffect(() => { setHeadings(headingsIn(notesContentRef.current).map((h) => ({ text: headingText(h), level: Number(h.tagName[1]) }))); }, [notes]);
+  const sections = headings.filter((h) => h.level > 1).length;
+  const [jumpTo, setJumpTo] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (jumpTo === null || tab !== "full") return;
+    const heading = headingsIn(notesContentRef.current)[jumpTo];
+    if (heading) notesScrollRef.current?.scrollTo({ top: heading.offsetTop - 24, behavior: "smooth" });
+    setJumpTo(null);
+  }, [jumpTo, tab]);
 
   return (
     <div ref={screen} className="flex h-full overflow-hidden">
       {showHistory && (
         <HistoryPanel
-          activeMode="notes"
-          onSelect={(id) => loadHistorySession(id)}
+          tool="notes" documentId={documentId}
+          onSelect={(id) => openNotes(id)}
           onNew={() => { handleNew(); setShowHistory(false); }}
           onClose={() => setShowHistory(false)}
         />
@@ -211,7 +179,7 @@ export default function NotesView({ documentId, restoreSessionId }: { documentId
                 <Writing what={job.meta ?? "notes"} topic={job.label} startedAt={job.startedAt}
                   steps={["Finding the passages about it in your PDFs…", "Reading them closely…", "Writing the notes…", "Adding page links to every fact…", "Almost done…"]} />
               )}
-              <form hidden={loading} className="study-card space-y-5 mb-8" onSubmit={(e) => { e.preventDefault(); void handleGenerate(); }}>
+              <form hidden={loading} className="study-card space-y-5 mb-8" onSubmit={(e) => { e.preventDefault(); handleGenerate(); }}>
                 <Input label="What would you like notes on?" value={topic} onChange={(e) => setTopic(e.target.value)}
                        placeholder="e.g. Machine learning basics, Chapter 3 summary, Key definitions" />
                 <fieldset className="note-formats">
@@ -237,7 +205,7 @@ export default function NotesView({ documentId, restoreSessionId }: { documentId
                 <p className="study-suggest-label">Or start with one of these:</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {TOPIC_SUGGESTIONS.map((s) => (
-                    <button type="button" key={s.label} disabled={loading} onClick={() => void handleGenerate(s.topic)} className="study-prompt">
+                    <button type="button" key={s.label} disabled={loading} onClick={() => handleGenerate(s.topic)} className="study-prompt">
                       <span className="text-ink-blue" aria-hidden="true">{s.icon}</span>{s.label}
                     </button>
                   ))}
@@ -278,25 +246,24 @@ export default function NotesView({ documentId, restoreSessionId }: { documentId
             </div>
 
             <div ref={notesScrollRef} className="relative flex-1 min-h-0 overflow-y-auto notes-scroll px-6 py-6">
-              {tab === "full" && (
-                <div ref={notesContentRef} className="notes-canvas mx-auto" data-print="notes">
-                  <ChatMarkdown citations={citations.length}
-                    onCite={citations.length ? (n) => setOpenCitation(citations.find((c) => c.n === n) ?? null) : undefined}>
-                    {notes}
-                  </ChatMarkdown>
-                  <AiLabel what="notes" />
-                  {sources.length > 0 && (
-                    <section className="notes-sources" aria-labelledby="notes-sources-h">
-                      <h2 id="notes-sources-h" className="notes-sources__title">Sources</h2>
-                      <CitationList citations={sources} onOpen={setOpenCitation} />
-                    </section>
-                  )}
-                </div>
-              )}
+              {/* (kept on the page behind the outline, which lists its headings) */}
+              <div ref={notesContentRef} hidden={tab !== "full"} className="notes-canvas mx-auto" data-print="notes">
+                <ChatMarkdown citations={citations.length}
+                  onCite={citations.length ? (n) => setOpenCitation(citations.find((c) => c.n === n) ?? null) : undefined}>
+                  {notes}
+                </ChatMarkdown>
+                <AiLabel what="notes" />
+                {sources.length > 0 && (
+                  <section className="notes-sources" aria-labelledby="notes-sources-h">
+                    <h2 id="notes-sources-h" className="notes-sources__title">Sources</h2>
+                    <CitationList citations={sources} onOpen={setOpenCitation} />
+                  </section>
+                )}
+              </div>
               {tab === "outline" && (
                 <nav aria-label="Outline" className="mx-auto w-full max-w-[72ch] space-y-1">
-                  {headers.length > 0 ? headers.map((h, i) => (
-                    <button key={i} type="button" onClick={() => scrollToSection(h.text)}
+                  {headings.length > 0 ? headings.map((h, i) => (
+                    <button key={i} type="button" onClick={() => { setTab("full"); setJumpTo(i); }}
                       style={{ paddingLeft: `${(h.level - 1) * 20 + 12}px` }}
                       className={`notes-outline__item text-sm ${h.level === 1 ? "mt-3 text-base font-semibold text-fg" : h.level === 2 ? "font-medium text-fg-2" : "text-fg-muted"}`}>
                       {h.text}

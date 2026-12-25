@@ -10,7 +10,7 @@ const plain = { id: "armor_tee", name: "Plain Tee", bonus: {} };
 describe("study bonuses: only the best item for each stat counts", () => {
   it("takes the strongest value per stat, not the sum", () => {
     const b = studyBonuses([crown, cowl, legend, helm, plain]);
-    expect(b.totals).toEqual({ xp_pct: 0.3, coin_pct: 0.2, combo_xp_pct: 0, arena_hints: 2 });
+    expect(b.totals).toEqual({ xp_pct: 0.3, coin_pct: 0.2, combo_xp_pct: 0, arena_hints: 2, streak_freeze_days: 0 });
     expect(b.best).toEqual({ xp_pct: "title_legend", coin_pct: "title_legend", arena_hints: "title_legend" });
   });
 
@@ -19,7 +19,7 @@ describe("study bonuses: only the best item for each stat counts", () => {
     expect(b.stats.map((s) => [s.key, s.label, s.value, s.from])).toEqual([
       ["xp_pct", "XP", "+30%", "Living Legend"],
       ["coin_pct", "Coins", "+20%", "Living Legend"],
-      ["arena_hints", "Hints", "+2", "Living Legend"],
+      ["arena_hints", "Arena hints", "2 a fight", "Living Legend"],
     ]);
     expect(b.stats[0].others).toEqual([{ name: "Glacial Crown", value: "+10%" }, { name: "Archmage's Cowl", value: "+8%" }]);
   });
@@ -30,8 +30,9 @@ describe("study bonuses: only the best item for each stat counts", () => {
     expect(studyBonuses([plain]).totals.xp_pct).toBe(0);
   });
 
-  it("streak freeze keeps the shortest wait, as before", () => {
-    const b = studyBonuses([{ id: "a", name: "A", bonus: { streak_freeze_days: 7 } }, { id: "b", name: "B", bonus: { streak_freeze_days: 3 } }]);
-    expect(b.totals.streak_freeze_days).toBe(3);
+  it("a streak freeze: the pet with the shortest wait", () => {
+    const b = studyBonuses([{ id: "fox", name: "Fox", bonus: { streak_freeze_days: 14 } }, { id: "phoenix", name: "Phoenix", bonus: { streak_freeze_days: 7 } }]);
+    expect(b.totals.streak_freeze_days).toBe(7);
+    expect(b.stats).toEqual([{ key: "streak_freeze_days", label: "Streak freeze", value: "every 7 days", amount: 7, from: "Phoenix", others: [{ name: "Fox", value: "every 14 days" }] }]);
   });
 });

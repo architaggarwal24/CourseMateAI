@@ -3,8 +3,9 @@
 // long pasted text. At most MAX_ATTACHMENTS; each is read as it arrives (pictures shrunk, documents read for text),
 // and a file that can't be attached says why in a toast instead of becoming a card.
 import { useCallback, useState } from "react";
-import { toast } from "@/components/ui/Toast";
-import { MAX_ATTACHMENTS, pastedText, tryPrepareFile, type Attachment } from "@/lib/chat/attachments";
+import { toast } from "@/lib/toast";
+import { pastedText, tryPrepareFile, type Attachment } from "@/lib/chat/attachments";
+import { MAX_ATTACHMENTS } from "@/lib/study/limits";
 
 export function useChatAttachments() {
   const [items, setItems] = useState<Attachment[]>([]);
@@ -35,6 +36,6 @@ export function useChatAttachments() {
   const remove = useCallback((id: string) => setItems((list) => list.filter((a) => a.id !== id)), []);
   const clear = useCallback(() => setItems([]), []);
 
-  return { items, reading: reading > 0, add, addText, remove, clear, setItems };
+  return { items, reading: reading > 0, add, addText, remove, clear };
 }
 

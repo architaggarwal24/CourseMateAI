@@ -2,47 +2,26 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Coins, Lock, Minus, Plus, RotateCcw, Shirt, Swords, Zap, Backpack } from "@/components/ui/icons";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
+import PixelSprite from "@/components/pixel/PixelSprite";
 import { Badge, Button, ButtonLink, Tabs } from "@/components/ui";
+import LevelBar from "./LevelBar";
+import PixelLoader from "@/components/play/PixelLoader";
 import { useMyHero, type HeroBuild, type HeroView } from "@/hooks/useMyHero";
 import { heroFighter } from "@/lib/pixel/appearance";
+import { loadoutCost, MAX_PERKS, MAX_WEAKNESSES, treeProblem } from "@/lib/game/build-rules";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import "./roster.css";
 
 const BRANCH: Record<"o" | "d" | "m", string> = { o: "Offense", d: "Defense", m: "Mind" };
 
-/** Points a build costs, the same sum the server makes (game/build.ts buildCost). */
-export function costOf(v: HeroView, b: HeroBuild): number {
-  const c = v.catalog;
-  return (c.passives.find((p) => p.id === b.passive)?.cost ?? 0) + (c.ultimates.find((u) => u.id === b.ultimate)?.cost ?? 0)
-    + b.perks.reduce((a, id) => a + (c.perks.find((p) => p.id === id)?.cost ?? 0), 0)
-    - b.weaknesses.reduce((a, id) => a + (c.weaknesses.find((w) => w.id === id)?.points ?? 0), 0);
-}
-
-/** Can this node take another point under the tree's rules (tiers open top-down, tier 6 after 5 in its branch)? */
-export function canRaise(v: HeroView, tree: Record<string, number>, id: string): boolean {
-  const n = v.catalog.tree.find((x) => x.id === id)!;
-  const spent = Object.values(tree).reduce((a, x) => a + x, 0);
-  if ((tree[id] ?? 0) >= n.ranks || spent >= v.skill_points) return false;
-  const branch = v.catalog.tree.filter((x) => x.branch === n.branch);
-  if (n.tier > 1 && !(tree[branch[n.tier - 2].id] ?? 0)) return false;
-  if (n.tier === 6 && branch.slice(0, 5).reduce((a, x) => a + (tree[x.id] ?? 0), 0) < 5) return false;
-  return true;
-}
-
-/** Can this node give a point back without stranding a node below it? */
-export function canLower(v: HeroView, tree: Record<string, number>, id: string): boolean {
-  if (!(tree[id] ?? 0)) return false;
-  const next = { ...tree, [id]: (tree[id] ?? 0) - 1 };
-  const n = v.catalog.tree.find((x) => x.id === id)!;
-  const branch = v.catalog.tree.filter((x) => x.branch === n.branch);
-  return branch.every((x) => {
-    if (!(next[x.id] ?? 0)) return true;
-    if (x.tier > 1 && !(next[branch[x.tier - 2].id] ?? 0)) return false;
-    if (x.tier === 6 && branch.slice(0, 5).reduce((a, y) => a + (next[y.id] ?? 0), 0) < 5) return false;
-    return true;
-  });
-}
+const costOf = (v: HeroView, b: HeroBuild) => {
+  const price = (list: { id: string; cost?: number; points?: number }[]) => (id: string) => { const x = list.find((i) => i.id === id); return x?.cost ?? x?.points ?? 0; };
+  return loadoutCost(b, { passive: price(v.catalog.passives), ultimate: price(v.catalog.ultimates), perk: price(v.catalog.perks), weakness: price(v.catalog.weaknesses) });
+};
+/** Can this skill take one more point (or give one back) and the tree still stand? */
+const canMove = (v: HeroView, tree: Record<string, number>, id: string, by: 1 | -1) =>
+  !treeProblem(v.catalog.tree, { ...tree, [id]: (tree[id] ?? 0) + by }, v.skill_points);
 
 function Styles({ v }: { v: HeroView }) {
   const saveBuild = useMyHero((s) => s.saveBuild);
@@ -131,14 +110,14 @@ function Loadout({ v }: { v: HeroView }) {
           {v.catalog.ultimates.map((u) => <Choice key={u.id} item={u} kind="radio" on={draft.ultimate === u.id} onToggle={() => setDraft((d) => ({ ...d, ultimate: u.id }))} />)}
         </div>
       </fieldset>
-      <fieldset className="hb-group"><legend>Perks (up to 3)</legend>
+      <fieldset className="hb-group"><legend>Perks (up to {MAX_PERKS})</legend>
         <div className="hb-choices">
-          {v.catalog.perks.map((p) => <Choice key={p.id} item={p} kind="check" on={draft.perks.includes(p.id)} disabled={!draft.perks.includes(p.id) && draft.perks.length >= 3} onToggle={() => toggle("perks", p.id, 3)} />)}
+          {v.catalog.perks.map((p) => <Choice key={p.id} item={p} kind="check" on={draft.perks.includes(p.id)} disabled={!draft.perks.includes(p.id) && draft.perks.length >= MAX_PERKS} onToggle={() => toggle("perks", p.id, MAX_PERKS)} />)}
         </div>
       </fieldset>
-      <fieldset className="hb-group"><legend>Extra weaknesses (up to 2, each gives points back)</legend>
+      <fieldset className="hb-group"><legend>Extra weaknesses (up to {MAX_WEAKNESSES}, each gives points back)</legend>
         <div className="hb-choices">
-          {v.catalog.weaknesses.map((w) => <Choice key={w.id} item={w} kind="check" on={draft.weaknesses.includes(w.id)} disabled={!draft.weaknesses.includes(w.id) && draft.weaknesses.length >= 2} onToggle={() => toggle("weaknesses", w.id, 2)} />)}
+          {v.catalog.weaknesses.map((w) => <Choice key={w.id} item={w} kind="check" on={draft.weaknesses.includes(w.id)} disabled={!draft.weaknesses.includes(w.id) && draft.weaknesses.length >= MAX_WEAKNESSES} onToggle={() => toggle("weaknesses", w.id, MAX_WEAKNESSES)} />)}
         </div>
       </fieldset>
       <div className="flex flex-wrap gap-2 items-center">
@@ -182,8 +161,8 @@ function SkillTree({ v }: { v: HeroView }) {
                       <p className="m-0 text-xs text-fg-2">{n.text}</p>
                     </div>
                     <div className="hb-node__btns">
-                      <button type="button" className="hb-node__btn" aria-label={`Take a point out of ${n.name}`} disabled={!canLower(v, tree, n.id)} onClick={() => bump(n.id, -1)}><Minus size={12} /></button>
-                      <button type="button" className="hb-node__btn" aria-label={`Put a point in ${n.name}`} disabled={!canRaise(v, tree, n.id)} onClick={() => bump(n.id, 1)}><Plus size={12} /></button>
+                      <button type="button" className="hb-node__btn" aria-label={`Take a point out of ${n.name}`} disabled={!canMove(v, tree, n.id, -1)} onClick={() => bump(n.id, -1)}><Minus size={12} /></button>
+                      <button type="button" className="hb-node__btn" aria-label={`Put a point in ${n.name}`} disabled={!canMove(v, tree, n.id, 1)} onClick={() => bump(n.id, 1)}><Plus size={12} /></button>
                     </div>
                   </li>
                 );
@@ -208,20 +187,17 @@ function SkillTree({ v }: { v: HeroView }) {
 export default function HeroBuilder({ onEditLook }: { onEditLook: () => void }) {
   const v = useMyHero((s) => s.view);
   const load = useMyHero((s) => s.load);
+  const failed = useMyHero((s) => s.failed);
   const [tab, setTab] = useState("style");
   useEffect(() => { void load(); }, [load]);
   const style = useMemo(() => v?.catalog.styles.find((s) => s.id === v.build.style), [v]);
-  if (!v) return <p role="status" className="text-fg-muted">Getting your hero ready…</p>;
-  const pct = v.next_level_xp ? Math.round((100 * v.level_xp) / v.next_level_xp) : 100;
+  if (!v) return <PixelLoader label="Getting your hero ready" onRetry={failed ? () => { void load(); } : undefined} />;
   return (
     <div className="hb mb-6" data-testid="hero-builder">
       <div className="champ-kit__head">
-        <p className="hero-label m-0">Your hero</p>
+        <p className="hero-label !m-0">Your hero</p>
         <span className="champ-kit__level">
-          <span className="sr-only">{`Hero level ${v.level}${v.next_level_xp ? `, ${v.level_xp} of ${v.next_level_xp} XP` : ", max level"}`}</span>
-          <span className="pixel-font" aria-hidden="true">Lv {v.level}</span>
-          <span className="px-hero-card__xp" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
-          <span className="text-xs text-fg-muted" aria-hidden="true">{v.next_level_xp ? `${v.level_xp}/${v.next_level_xp} XP` : "Max"}</span>
+          <LevelBar name="Your hero" p={v} />
         </span>
       </div>
       <p className="m-0 mt-1 text-sm text-fg-2">

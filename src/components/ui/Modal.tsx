@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { animate, motion, useDragControls, useMotionValue, type PanInfo } from "motion/react";
 import ThemeScope, { type Theme } from "@/components/ui/ThemeScope";
-import { reducedMotion, SPRING } from "@/components/fx/motion";
+import { reducedMotion, SPRING } from "@/lib/motion";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 
@@ -18,12 +18,8 @@ export interface ModalProps {
   size?: "md" | "wide";
   /** "alertdialog" for a question that needs an answer (confirm/discard). */
   role?: "dialog" | "alertdialog";
-  /** Clicking the dim backdrop closes the modal. Default true. */
-  closeOnBackdrop?: boolean;
   /** false: a question that must be answered (no backdrop click, no sheet handle or drag; onClose is never called). */
   dismissible?: boolean;
-  /** What gets focus when it opens. Default: the first focusable control inside. */
-  initialFocusRef?: RefObject<HTMLElement | null>;
   className?: string;
 }
 
@@ -64,19 +60,16 @@ const stack: symbol[] = [];
  * (a drag interrupts the entrance), and reduced motion makes both instant.
  */
 export default function Modal({
-  open, onClose: close, title, children, actions, size = "md", role = "dialog", closeOnBackdrop: backdrop = true, initialFocusRef, className, dismissible = true,
+  open, onClose: close, title, children, actions, size = "md", role = "dialog", className, dismissible = true,
 }: ModalProps) {
   // a question that must be answered: nothing closes it but its own buttons
   const onClose = dismissible ? close : () => {};
-  const closeOnBackdrop = dismissible && backdrop;
   const titleId = useId();
   const marker = useRef<HTMLSpanElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const [theme, setTheme] = useState<Theme | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const initialRef = useRef(initialFocusRef);
-  initialRef.current = initialFocusRef;
   const downOnBackdrop = useRef(false);
   const sheet = useMediaQuery(SHEET_QUERY);
   const sheetY = useMotionValue(0);
@@ -99,7 +92,7 @@ export default function Modal({
     document.body.style.overflow = "hidden";
 
     const node = dialog.current!;
-    const first = initialRef.current?.current ?? tabbables(node).find((el) => !el.dataset.sheetHandle) ?? node;
+    const first = tabbables(node).find((el) => !el.dataset.sheetHandle) ?? node;
     first.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -157,7 +150,7 @@ export default function Modal({
             className={cn("ui-modal-overlay", sheet && "ui-modal-overlay--sheet")}
             onMouseDown={e => { downOnBackdrop.current = e.target === e.currentTarget; }}
             onClick={e => {
-              if (closeOnBackdrop && downOnBackdrop.current && e.target === e.currentTarget) onClose();
+              if (dismissible && downOnBackdrop.current && e.target === e.currentTarget) onClose();
               downOnBackdrop.current = false;
             }}
           >

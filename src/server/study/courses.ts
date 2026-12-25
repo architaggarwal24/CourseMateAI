@@ -1,22 +1,22 @@
-// Courses on the Worker (Stage 4.2; the same rules as backend/services/course_service.py): a named group of the
+// Courses on the Worker: a named group of the
 // user's documents, studied together. A course id stands wherever a document id does (GET /documents/{id} answers
-// with the course seen as one document). Deleting a course leaves its documents. Every plan has courses (round 7:
-// Study works inside a course); someone with PDFs from before gets them gathered into a first course.
+// with the course seen as one document). Deleting a course leaves its documents. Every plan has courses (Study works
+// inside a course); someone with PDFs from before gets them gathered into a first course.
 import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { CurrentUser, RequestContext } from "../context";
 import { trashCourse } from "./trash";
 import { conceptMastery, courseDocuments, courses, documents, exams, reviewItems, trash } from "../db/schema";
 import { courseMembers } from "./documents";
-import { MAX_COURSE_DOCUMENTS, MAX_COURSES } from "./limits";
+import { MAX_COURSE_DOCUMENTS } from "./limits";
+import { COURSE_DESCRIPTION_CHARS, COURSE_NAME_CHARS } from "@/lib/study/limits";
 import { HttpError } from "../http";
-import { limits, nowIso, planLimit, requireFeature, tierFor } from "../account/plans";
+import { limits, planLimit, tierFor } from "../plans";
+import { DAY_MS, stamp, utcDay } from "../time";
+import { courseHash } from "./hash";
+import { heat, weakness } from "./mastery";
 
-export { MAX_COURSES };
-const MAX_DOCUMENTS = MAX_COURSE_DOCUMENTS;
 /** The course someone's PDFs from before courses were for everyone are gathered into. */
 const FIRST_COURSE_NAME = "My PDFs";
-const MAX_NAME = 80;
-const MAX_DESCRIPTION = 500;
 
 function notFound(): HttpError {
   return new HttpError(404, "course_not_found", "That course doesn't exist.");
@@ -25,17 +25,29 @@ function notFound(): HttpError {
 function cleanName(name: unknown): string {
   const n = String(name ?? "").split(/\s+/).filter(Boolean).join(" ");
   if (!n) throw new HttpError(400, "invalid_input", "Give the course a name.", null, { field: "name" });
-  return n.slice(0, MAX_NAME);
+  return n.slice(0, COURSE_NAME_CHARS);
 }
 
 function cleanDescription(d: unknown): string | null {
-  return String(d ?? "").trim().slice(0, MAX_DESCRIPTION) || null;
+  return String(d ?? "").trim().slice(0, COURSE_DESCRIPTION_CHARS) || null;
 }
 
-async function gate(ctx: RequestContext, user: CurrentUser) {
-  const tier = await tierFor(ctx.db, user);
-  requireFeature(tier, "courses");
-  return tier;
+/** How far ahead an exam date may be set. */
+const MAX_EXAM_DAYS_AHEAD = 730;
+
+/**
+ * The exam's day, YYYY-MM-DD, or null to clear it. It is the student's own calendar day, so "yesterday" by the
+ * server's clock (UTC) is still accepted: for someone west of Greenwich, late in the evening, that is today.
+ */
+function cleanExamDate(v: unknown, now = new Date()): string | null {
+  if (v === null || v === "") return null;
+  const bad = () => new HttpError(400, "invalid_input", "Pick the exam's date: a day from today to two years from now.", null, { field: "exam_date" });
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw bad();
+  const day = Date.parse(`${v}T00:00:00Z`);
+  if (!Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== v) throw bad();      // 30 February
+  const today = Date.parse(`${utcDay(now)}T00:00:00Z`);
+  if (day < today - DAY_MS || day > today + MAX_EXAM_DAYS_AHEAD * DAY_MS) throw bad();
+  return v;
 }
 
 async function row(ctx: RequestContext, user: CurrentUser, id: string) {
@@ -46,7 +58,7 @@ async function row(ctx: RequestContext, user: CurrentUser, id: string) {
 
 async function ownedDocuments(ctx: RequestContext, user: CurrentUser, ids: unknown): Promise<string[]> {
   const list = [...new Set((Array.isArray(ids) ? ids : []).map(String).filter(Boolean))];
-  if (list.length > MAX_DOCUMENTS) throw new HttpError(400, "invalid_input", `A course holds at most ${MAX_DOCUMENTS} documents.`);
+  if (list.length > MAX_COURSE_DOCUMENTS) throw new HttpError(400, "invalid_input", `A course holds at most ${MAX_COURSE_DOCUMENTS} documents.`);
   if (!list.length) return [];
   const found = await ctx.db.select({ id: documents.id }).from(documents)
     .where(and(inArray(documents.id, list), eq(documents.userId, user.id))).all();
@@ -59,32 +71,34 @@ async function ownedDocuments(ctx: RequestContext, user: CurrentUser, ids: unkno
 async function publicCourse(ctx: RequestContext, c: typeof courses.$inferSelect) {
   const members = await courseMembers(ctx, c.id);
   return {
-    id: c.id, name: c.name, description: c.description, created_at: c.createdAt, updated_at: c.updatedAt,
+    id: c.id, name: c.name, description: c.description, exam_date: c.examDate ?? null, created_at: c.createdAt, updated_at: c.updatedAt,
     documents: members.map((m) => ({ id: m.id, filename: m.filename, status: m.status, chunks: m.chunks, pdf_available: m.pdfStored })),
     ready: members.filter((m) => m.status === "ready").length,
   };
 }
 
 async function setMembers(ctx: RequestContext, courseId: string, ids: string[], now: string) {
-  await ctx.db.delete(courseDocuments).where(eq(courseDocuments.courseId, courseId));
-  if (ids.length) await ctx.db.insert(courseDocuments).values(ids.map((d, i) => ({ courseId, documentId: d, position: i, addedAt: now })));
+  // both or neither: a save that fails halfway must not leave the course empty
+  await ctx.db.batch([
+    ctx.db.delete(courseDocuments).where(eq(courseDocuments.courseId, courseId)),
+    ...(ids.length ? [ctx.db.insert(courseDocuments).values(ids.map((d, i) => ({ courseId, documentId: d, position: i, addedAt: now })))] : []),
+  ]);
 }
 
 export async function listCourses(ctx: RequestContext, user: CurrentUser) {
-  await gate(ctx, user);
   let rows = await ctx.db.select().from(courses).where(eq(courses.userId, user.id)).orderBy(desc(courses.updatedAt)).all();
   // (not while a course waits in the Trash: that one can come back, and a new first course would take its place)
   const binned = rows.length ? null : await ctx.db.select({ id: trash.id }).from(trash).where(and(eq(trash.userId, user.id), eq(trash.kind, "course"))).limit(1).get();
   if (!rows.length && !binned) {
     // PDFs uploaded before Study needed a course: gather them into a first course, so nobody is locked out of them.
     const docs = await ctx.db.select({ id: documents.id }).from(documents).where(eq(documents.userId, user.id))
-      .orderBy(desc(documents.lastUsedAt)).limit(MAX_DOCUMENTS).all();
+      .orderBy(desc(documents.lastUsedAt)).limit(MAX_COURSE_DOCUMENTS).all();
     if (docs.length) {
       // one id per account, so two first visits at once make one course, not two
       const id = `first-course-${user.id}`;
-      // ...unless that first course is in the Trash: then it is restored from there, not made again (audit run 2)
+      // ...unless that first course is in the Trash: then it is restored from there, not made again
       if (await ctx.db.select({ id: trash.id }).from(trash).where(eq(trash.id, id)).get()) return [];
-      const now = nowIso();
+      const now = stamp();
       const made = await ctx.db.insert(courses).values({ id, userId: user.id, name: FIRST_COURSE_NAME, description: null, createdAt: now, updatedAt: now })
         .onConflictDoNothing().returning({ id: courses.id }).all();
       if (made.length) await setMembers(ctx, id, docs.map((d) => d.id), now);
@@ -95,22 +109,22 @@ export async function listCourses(ctx: RequestContext, user: CurrentUser) {
 }
 
 export async function getCourse(ctx: RequestContext, user: CurrentUser, id: string) {
-  await gate(ctx, user);
   return publicCourse(ctx, await row(ctx, user, id));
 }
 
-export async function createCourse(ctx: RequestContext, user: CurrentUser, body: { name?: unknown; description?: unknown; document_ids?: unknown }) {
-  const tier = await gate(ctx, user);
+export async function createCourse(ctx: RequestContext, user: CurrentUser, body: { name?: unknown; description?: unknown; document_ids?: unknown; exam_date?: unknown }) {
+  const tier = await tierFor(ctx.db, user);
   const name = cleanName(body.name);
+  const examDate = body.exam_date === undefined ? null : cleanExamDate(body.exam_date);
   const ids = await ownedDocuments(ctx, user, body.document_ids);
   const n = (await ctx.db.select({ n: count() }).from(courses).where(eq(courses.userId, user.id)).get())?.n ?? 0;
-  const allowed = Math.min(MAX_COURSES, limits(tier).courses);
+  const allowed = limits(tier).courses;
   if (n >= allowed) {
     throw planLimit(tier, "courses", n, allowed, `Your plan holds ${allowed} courses and you have ${n}. Delete one, or upgrade for more.`);
   }
   const id = crypto.randomUUID();
-  const now = nowIso();
-  await ctx.db.insert(courses).values({ id, userId: user.id, name, description: cleanDescription(body.description), createdAt: now, updatedAt: now });
+  const now = stamp();
+  await ctx.db.insert(courses).values({ id, userId: user.id, name, description: cleanDescription(body.description), examDate, createdAt: now, updatedAt: now });
   // Security fix #11: parallel requests can all pass the count above; count again with the row in, and take it back
   // if this one went over (two racing for the last slot may both be refused, never both kept).
   const after = (await ctx.db.select({ n: count() }).from(courses).where(eq(courses.userId, user.id)).get())?.n ?? 0;
@@ -122,13 +136,15 @@ export async function createCourse(ctx: RequestContext, user: CurrentUser, body:
   return getCourse(ctx, user, id);
 }
 
-export async function updateCourse(ctx: RequestContext, user: CurrentUser, id: string, body: { name?: unknown; description?: unknown; document_ids?: unknown }) {
-  await gate(ctx, user);
+export async function updateCourse(ctx: RequestContext, user: CurrentUser, id: string, body: { name?: unknown; description?: unknown; document_ids?: unknown; exam_date?: unknown }) {
   const r = await row(ctx, user, id);
-  const now = nowIso();
+  const now = stamp();
   const set: Partial<typeof courses.$inferInsert> = { updatedAt: now };
   if (body.name !== undefined && body.name !== null) set.name = cleanName(body.name);
   if (body.description !== undefined && body.description !== null) set.description = cleanDescription(body.description);
+  // null clears it. The date the course already has is not checked again: the editor sends it back with every save,
+  // and after the exam it is in the past.
+  if (body.exam_date !== undefined && body.exam_date !== r.examDate) set.examDate = cleanExamDate(body.exam_date);
   if (body.document_ids !== undefined && body.document_ids !== null) await setMembers(ctx, r.id, await ownedDocuments(ctx, user, body.document_ids), now);
   await ctx.db.update(courses).set(set).where(eq(courses.id, r.id));
   return getCourse(ctx, user, id);
@@ -136,7 +152,6 @@ export async function updateCourse(ctx: RequestContext, user: CurrentUser, id: s
 
 /** Into the Trash (study/trash.ts) for 30 days; its PDFs stay in your library. */
 export async function deleteCourse(ctx: RequestContext, user: CurrentUser, id: string) {
-  await gate(ctx, user);
   const r = await row(ctx, user, id);
   await trashCourse(ctx, user, r);
 }
@@ -144,11 +159,10 @@ export async function deleteCourse(ctx: RequestContext, user: CurrentUser, id: s
 /** How the course is going, from stored data only: concept mastery over its documents (and what was studied on the
  *  course as a whole), the review cards due, and the exams taken on it. */
 export async function courseProgress(ctx: RequestContext, user: CurrentUser, id: string) {
-  await gate(ctx, user);
   const r = await row(ctx, user, id);
   const members = await courseMembers(ctx, r.id);
-  const hashes = [...members.map((m) => m.fileHash), `course:${r.id}`];
-  const t = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  const hashes = [...members.map((m) => m.fileHash), courseHash(r.id)];
+  const t = stamp();
   const memberHashes = [...new Set(members.map((m) => m.fileHash))];
   // Every read below in one round trip (a D1 batch); the per-document numbers are one grouped query, not one each.
   const [concepts, cardRows, taken, docRows] = await ctx.db.batch([
@@ -166,9 +180,9 @@ export async function courseProgress(ctx: RequestContext, user: CurrentUser, id:
   ]);
   const cards = cardRows[0];
   const byHash = new Map(docRows.map((d) => [d.hash, d]));
-  const strong = concepts.filter((c) => c.seen >= 2 && c.correct / c.seen >= 0.8 && !c.streak).length;
+  const strong = concepts.filter((c) => heat(c.seen, c.correct, c.streak) === "strong").length;
   const weak = concepts.filter((c) => c.seen > c.correct)
-    .sort((a, b) => (-(a.seen - a.correct) - 1.5 * a.streak) - (-(b.seen - b.correct) - 1.5 * b.streak) || a.concept.localeCompare(b.concept));
+    .sort((a, b) => weakness(b.seen - b.correct, b.streak) - weakness(a.seen - a.correct, a.streak) || a.concept.localeCompare(b.concept));
   const perDoc = members.map((m) => {
     const d = byHash.get(m.fileHash);
     const seen = Number(d?.seen ?? 0);

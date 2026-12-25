@@ -78,7 +78,6 @@
 .mm__node[data-heat="new"] .mm__dot { fill: none; stroke: var(--heat); stroke-width: 1.6; }
 .mm__label { fill: var(--color-text-secondary); font-size: 14px; font-weight: 500; dominant-baseline: central; }
 .mm__node[data-depth="1"] .mm__label { fill: var(--color-text); font-size: 15px; font-weight: 650; }
-@media (prefers-reduced-motion: reduce) { .mm__branch, .mm__node, .mm__pill { transition: none; } }
 /* an umbrella concept in the middle: the subject's name above it */
 .mm__node--root .mm__pill { fill: var(--color-accent); stroke: var(--color-accent); }
 .mm__node--root .mm__label { fill: var(--color-on-accent); font-size: 17px; font-weight: 700; }

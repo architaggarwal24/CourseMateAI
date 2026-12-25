@@ -4,7 +4,7 @@ import { forwardRef, type TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 import { describedBy, FieldFrame, useFieldIds, type FieldProps } from "./field";
 
-export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement>, FieldProps {
+interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement>, FieldProps {
   mono?: boolean;
   onInset?: boolean;
   wrapperClassName?: string;

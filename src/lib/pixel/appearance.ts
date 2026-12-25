@@ -7,6 +7,7 @@ import { CLOTH_COLORS, DEFAULT_HERO_LOOK, EYE_COLORS, HAIR_COLORS, METAL_CLOTH, 
 import { ramp, type Material } from "./color";
 import { HEROES, type HeroDef, type Style } from "./heroes";
 import { HERO_BUILD, type Build, type HumanoidLook, type WeaponKind } from "./rig";
+import { DEFAULT_STYLE } from "@/lib/arena/rules";
 
 const BUILD_SHAPES: Record<BuildId, Build> = {
   slim: { ...HERO_BUILD, shoulderW: 11.5, waistW: 8, thighR: 3.4, shinR: 3.1, armR: 2.9, foreR: 2.5 },
@@ -81,7 +82,7 @@ export const HERO_FIGHTER_ID = "hero";
 
 /** Your hero as a fighter the sprite engine draws: its look on the rig, holding its style's weapon. */
 export function heroFighter(o: { name?: string; style?: string | null; look?: Appearance | null }): HeroDef {
-  const st = HERO_STYLES[o.style ?? "apprentice"] ?? HERO_STYLES.apprentice;
+  const st = HERO_STYLES[o.style ?? DEFAULT_STYLE] ?? HERO_STYLES[DEFAULT_STYLE];
   const from = st.from ? HEROES.find((h) => h.id === st.from) : undefined;
   const look = o.look ?? DEFAULT_HERO_LOOK;
   const base: HeroDef = {
@@ -94,6 +95,6 @@ export function heroFighter(o: { name?: string; style?: string | null; look?: Ap
       weaponGlow: from?.look.weaponGlow ?? (st.glow ? ramp(st.glow, { emissive: true }) : undefined),
     },
   };
-  const h = withAppearance({ ...base, skinKey: `hero:${o.style ?? "apprentice"}` }, look);
-  return { ...h, skinKey: `hero:${o.style ?? "apprentice"}:${appearanceKey(look)}`, name: base.name, title: base.title };
+  const h = withAppearance({ ...base, skinKey: `hero:${o.style ?? DEFAULT_STYLE}` }, look);
+  return { ...h, skinKey: `hero:${o.style ?? DEFAULT_STYLE}:${appearanceKey(look)}`, name: base.name, title: base.title };
 }

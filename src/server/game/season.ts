@@ -1,8 +1,9 @@
-// Seasonal events (the two worlds, Stage 7): during a season (lib/game/seasons.ts) its limited boss can be fought - made
+// Seasonal events: during a season (lib/game/seasons.ts) its limited boss can be fought - made
 // of the concepts you met on a document in the last 30 days, on the season's own stage. Beating it pays once a season.
 // An admin can preview a season out of its dates (to try it).
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { RequestContext } from "../context";
+import { studiedOn } from "../study/hash";
 import { conceptMastery, rewardEvents } from "../db/schema";
 import { activeSeason, seasonById, seasonKey, SEASON_DAYS, SEASON_MIN_CONCEPTS, type Season } from "@/lib/game/seasons";
 import { recordRewardEvent, type Player } from "./store";
@@ -17,13 +18,13 @@ export function seasonFor(preview: unknown, admin: boolean, now = new Date()): S
 
 export async function monthConcepts(ctx: RequestContext, userId: number, docHash: string, now = new Date()): Promise<string[]> {
   const since = new Date(now.getTime() - SEASON_DAYS * 86400_000).toISOString();
-  const rows = await ctx.db.select({ concept: conceptMastery.concept }).from(conceptMastery)
-    .where(and(eq(conceptMastery.userId, userId), eq(conceptMastery.docHash, docHash), gte(conceptMastery.lastSeenAt, since)))
-    .orderBy(desc(conceptMastery.seen)).limit(TARGETS).all();
+  const rows = await ctx.db.select({ concept: sql<string>`max(${conceptMastery.concept})` }).from(conceptMastery)
+    .where(and(eq(conceptMastery.userId, userId), studiedOn(conceptMastery.docHash, docHash), gte(conceptMastery.lastSeenAt, since)))
+    .groupBy(conceptMastery.conceptKey).orderBy(desc(sql`sum(${conceptMastery.seen})`)).limit(TARGETS).all();
   return rows.map((r) => r.concept);
 }
 
-export async function beaten(ctx: RequestContext, userId: number, key: string) {
+async function beaten(ctx: RequestContext, userId: number, key: string) {
   return !!(await ctx.db.select({ id: rewardEvents.id }).from(rewardEvents)
     .where(and(eq(rewardEvents.userId, userId), eq(rewardEvents.kind, "season_boss"), eq(rewardEvents.sourceId, key))).get());
 }

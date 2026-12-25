@@ -4,10 +4,10 @@
 // (which asks first). Restoring puts a PDF back in its courses and a course back with its PDFs.
 import { startTransition, useCallback, useEffect, useOptimistic, useState } from "react";
 import { BookMarked, FileText, RotateCcw, Trash2 } from "@/components/ui/icons";
-import { Badge, Button, EmptyState, Modal, Skeleton, toast } from "@/components/ui";
-import { useCourses } from "@/hooks/useCourses";
-import { useSessionStore } from "@/hooks/useSessions";
-import { deleteForever, fetchTrash, restoreItem, type TrashItem } from "@/lib/study/trash";
+import { Badge, Button, EmptyState, Modal, Skeleton } from "@/components/ui";
+import { toast } from "@/lib/toast";
+import { useDocumentStore } from "@/hooks/useDocuments";
+import { deleteForever, fetchTrash, type TrashItem } from "@/lib/study/trash";
 
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short" });
 
@@ -31,18 +31,15 @@ export default function TrashPanel() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  // Restore is optimistic (UX details, #2): the row leaves the list at once; if the server refuses, it comes back (the
+  // Restore is optimistic: the row leaves the list at once; if the server refuses, it comes back (the
   // optimistic list falls back to `items`, which only changes on success) and the error says why.
   const [shown, hide] = useOptimistic(items, (all: TrashItem[] | null, id: string) => all?.filter((x) => x.id !== id) ?? null);
   function restore(i: TrashItem) {
     startTransition(async () => {
       hide(i.id);
       try {
-        await restoreItem(i.id);
+        await useDocumentStore.getState().restore(i.id);
         setItems((all) => all?.filter((x) => x.id !== i.id) ?? null);
-        // the library and the course list changed: read them again next time they're shown
-        useSessionStore.setState({ documentsLoaded: false });
-        void useCourses.getState().load(true).catch(() => {});
         toast.success(`${i.name} is back`);
       } catch (e) { toast.apiError(e); }
     });

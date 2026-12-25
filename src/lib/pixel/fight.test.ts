@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./canvas", () => ({ toCanvas: () => ({ width: 1, height: 1 }) }));
 vi.mock("./sheets", async (orig) => ({ ...(await orig<typeof import("./sheets")>()), sheetFor: async () => null, stageImageFor: async () => null }));
 
-import { DODGE_EVENTS } from "@/components/arena/BattleScreen";
-import { FIDGET_WAIT, FightScene, MECHANIC_FX, type Beat, type BeatKind, type MechanicEffect } from "./fight";
+import { DODGE_EVENTS } from "@/components/arena/verdict";
+import { AUTO_ADVANCE_MS } from "@/hooks/useArenaBattle";
+import { FightScene } from "./fight";
+import { FIDGET_WAIT, MECHANIC_FX, type Beat, type BeatKind, type MechanicEffect } from "./fight-beats";
 import { BOSS_FIDGET_KEYS, BOSS_FIDGETS, BOSSES, bossAnimFrames } from "./bosses";
 import { FIDGET_KEYS, FIDGETS, HEROES, heroAnims, type Style } from "./heroes";
 
@@ -46,7 +48,7 @@ describe("FightScene plays every new beat", () => {
     vi.spyOn(performance, "now").mockImplementation(() => now);
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); frame = null; now = 0; });
-  const run = (ms: number) => { for (let t = 0; t < ms; t += 16) { now += 16; frame?.(now); } };
+  const run = (ms: number, step = 16) => { for (let t = 0; t < ms; t += step) { now += step; frame?.(now); } };
 
   const scene = (reduced: boolean, onImpact = vi.fn(), onBanner = vi.fn()) =>
     ({ s: new FightScene(fakeCanvas(), { hero: HEROES[0], bossId: "minotaur", reduced, onImpact, onBanner }), onImpact, onBanner });
@@ -78,7 +80,18 @@ describe("FightScene plays every new beat", () => {
     s.destroy();
   });
 
-  it("left idle, both fighters fidget now and then (Stage 7): never the same twice in a row, back to idle after", () => {
+  it("a device that draws four frames a second still sees the finisher and the win in time for the result screen", () => {
+    const { s, onImpact, onBanner } = scene(false);
+    run(1000, 250);
+    s.play({ kind: "hero-strike", signature: true, key: 1 });
+    s.play({ kind: "finisher", text: "FINAL CUT", key: 1 });
+    run(AUTO_ADVANCE_MS.over, 250);
+    expect(onImpact).toHaveBeenCalledWith("boss", 1);
+    expect(onBanner.mock.calls.map(([t]) => t).filter((t) => t === "FINAL CUT" || t === "VICTORY")).toEqual(["FINAL CUT", "VICTORY"]);
+    s.destroy();
+  });
+
+  it("left idle, both fighters fidget now and then: never the same twice in a row, back to idle after", () => {
     const { s } = scene(false);
     const seen = { h: [] as string[], b: [] as string[] };
     const actor = (k: "h" | "b") => (s as unknown as Record<string, { anim: string }>)[k].anim;
@@ -113,7 +126,7 @@ describe("FightScene plays every new beat", () => {
     still.destroy();
   });
 
-  it("knocked down (Stage 4): the champion stays down through a new turn, and a continue brings them back up", () => {
+  it("knocked down: the champion stays down through a new turn, and a continue brings them back up", () => {
     const { s, onBanner } = scene(false);
     run(1000);
     s.play({ kind: "hero-down", key: 1 });
@@ -132,7 +145,7 @@ describe("FightScene plays every new beat", () => {
   });
 });
 
-describe("idle fidgets (Stage 7)", () => {
+describe("idle fidgets", () => {
   const styles = Object.keys(FIDGET_KEYS) as Style[];
   it("every fighting style has three named fidgets, each from its stance and back to it", () => {
     expect(styles.sort()).toEqual(["blade", "fan", "fist", "heavy", "kamas", "lance", "mage", "sword", "twin", "whip"]);

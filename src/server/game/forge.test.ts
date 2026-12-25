@@ -85,14 +85,14 @@ describe("the forge in play", () => {
     const s = await json(await post(saddleRoute, "/api/v1/forge/saddle", b, { pet: "pet_fox" }));
     expect(s.items.find((i: { id: string }) => i.id === "pet_fox")).toMatchObject({ saddled: true, can_saddle: false });
     const m = await json(await mountRoute.PUT(b.request("/api/v1/forge/mount", { method: "PUT", body: { pet: "pet_fox" } })));
-    expect(m.mount).toBe("pet_fox");
     expect(m.items.find((i: { id: string }) => i.id === "pet_fox").worn).toBe(true);
     const row = await db().prepare("SELECT equipped_json FROM user_avatar WHERE user_id = ?").bind(me).first<{ equipped_json: string }>();
     expect(JSON.parse(row!.equipped_json)).toEqual({ mount: "pet_fox" });
-    expect((await json(await mountRoute.PUT(b.request("/api/v1/forge/mount", { method: "PUT", body: { pet: null } })))).mount).toBeNull();
+    const off = await json(await mountRoute.PUT(b.request("/api/v1/forge/mount", { method: "PUT", body: { pet: null } })));
+    expect(off.items.find((i: { id: string }) => i.id === "pet_fox").worn).toBe(false);
   }, 60_000);
 
-  it("two saddles at once with materials for one: one saddle, materials never below zero, the other keeps its coins (security audit run 1)", async () => {
+  it("two saddles at once with materials for one: one saddle, materials never below zero, the other keeps its coins", async () => {
     const b = await person(mail, "two@example.com", "twopets");
     await view(b);
     const me = await uid(b);

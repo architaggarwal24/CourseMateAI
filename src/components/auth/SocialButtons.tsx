@@ -21,12 +21,12 @@ const LOGOS: Record<SocialProvider, React.ReactNode> = {
   ),
 };
 
-/** "Continue with Google / GitHub": one button for each provider the server has set up. */
-export default function SocialButtons({ providers, onError }: { providers: SocialProvider[]; onError: (message: string) => void }) {
+/** "Continue with Google / GitHub": one button for each provider the server has set up. `next`: the page it was asked from. */
+export default function SocialButtons({ providers, next, onError }: { providers: SocialProvider[]; next: string; onError: (message: string) => void }) {
   const [busy, setBusy] = useState<SocialProvider | null>(null);
   async function go(p: SocialProvider) {
     setBusy(p);
-    const failure = await signInWithProvider(p);
+    const failure = await signInWithProvider(p, next);
     if (failure) { setBusy(null); onError(failure.message); }
   }
   return (

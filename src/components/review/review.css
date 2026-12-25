@@ -50,9 +50,6 @@
   .review-grades { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .review-done__stats { grid-template-columns: 1fr; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .review-card { transition: none; }
-}
 
 /* A card you keep forgetting (a "leech"): one quiet line between the answer and the grades, with a way out of the loop. */
 .review-leech {

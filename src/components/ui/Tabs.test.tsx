@@ -57,7 +57,7 @@ describe("Tabs", () => {
   });
 
   it("Home and End jump to the first and last enabled tab", () => {
-    render(<Tabs label="S" tabs={TABS} defaultValue="b" />);
+    render(<Tabs label="S" tabs={TABS} />);
     tab("Beta").focus();
     press("End");
     expect(document.activeElement).toBe(tab("Delta"));

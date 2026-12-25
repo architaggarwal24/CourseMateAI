@@ -1,27 +1,30 @@
 "use client";
 
+import ErrorState from "@/components/ui/ErrorState";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { BookMarked, BookOpen, CheckCircle, Coins, Flame, Hourglass, Plus, Repeat, ScrollText, Swords, Upload } from "@/components/ui/icons";
 import { useToday } from "@/hooks/useToday";
-import DropOverlay from "@/components/shell/DropOverlay";
+import DropOverlay from "@/components/ui/DropOverlay";
+import { examDays, examLabel } from "@/lib/study/courses";
 import { DOCUMENT_ACCEPT, DOCUMENT_KINDS } from "@/lib/study/formats";
 import Meter from "@/components/ui/Meter";
 import { greeting, todaySummary } from "@/lib/study/today";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import ChampionAvatar from "@/components/champion/ChampionAvatar";
-import PortalLink from "@/components/shell/PortalLink";
-import InsightMeter from "@/components/shell/InsightMeter";
+import PortalLink from "@/components/common/PortalLink";
+import InsightMeter from "@/components/common/InsightMeter";
 import { useFocusMode } from "@/hooks/useFocusMode";
 import dynamic from "next/dynamic";
 import "./today.css";
+import { STUDY_TOOLS } from "@/lib/study/sessions";
 
 // News from the Hero world (the weekly invasion, the season) comes after the day's own work: its code (the pixel
 // engine) loads once the page is up, and the section below the first screen is not laid out until it is near
 // (today.css: content-visibility), so Review, Continue and the day's numbers paint first (the Today speed pass).
-const InvasionTeaser = dynamic(() => import("@/components/play/BridgeCards").then((m) => m.InvasionTeaser), { ssr: false });
-const SeasonTeaser = dynamic(() => import("@/components/play/SeasonBanner").then((m) => m.SeasonTeaser), { ssr: false });
+const InvasionTeaser = dynamic(() => import("@/components/today/HeroTeasers").then((m) => m.InvasionTeaser), { ssr: false });
+const SeasonTeaser = dynamic(() => import("@/components/today/HeroTeasers").then((m) => m.SeasonTeaser), { ssr: false });
 
 /** A card on the Today grid: a labelled region (Law of Common Region), one of them filled with the accent. */
 function Tile({ id, title, icon, emphasis, className, children }: {
@@ -43,7 +46,7 @@ function Tile({ id, title, icon, emphasis, className, children }: {
  */
 export default function TodayView() {
   const {
-    name, now, review, hud, quests: questList, questsDone, questsLeft, xpPct, courses, coursesLoaded, latest, upload, addFiles, dragging, session, continueHref,
+    name, now, review, hud, quests: questList, questsDone, questsLeft, xpPct, courses, coursesLoaded, coursesError, retryCourses, latest, upload, addFiles, dragging, session, continueHref, exam,
   } = useToday();
   const { level, coins, streakDays, streakFreezes } = hud;
 
@@ -53,13 +56,13 @@ export default function TodayView() {
       <header className="today__hello">
         <div className="today__hello-text">
         <h1>
-          {/* Study's calm motif (two worlds, Stage 6): a small open book */}
+          {/* Study's calm motif: a small open book */}
           <svg className="study-book" viewBox="0 0 36 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
             <path d="M18 5 C13 2 7 2 2 4 V21 C7 19 13 19 18 22 C23 19 29 19 34 21 V4 C29 2 23 2 18 5 Z" /><path d="M18 5 V22" />
           </svg>
           {greeting(now)}, {name}
         </h1>
-        <p>{todaySummary({ due: review.locked ? 0 : review.due, questsLeft })}</p>
+        <p>{todaySummary({ due: review.locked ? 0 : review.due, questsLeft, exam })}</p>
         </div>
         <button type="button" className="ui-btn ui-btn--secondary today__focus" onClick={() => useFocusMode.getState().start()}>
           <Hourglass size={16} aria-hidden="true" />Start a focus session
@@ -91,7 +94,7 @@ export default function TodayView() {
         <Tile id="today-continue" title="Continue" icon={<BookOpen size={18} />} className="today-tile--wide">
           {continueHref ? (
             <>
-              <p className="today-tile__lead">{session ? `${session.label}, ${session.title ?? "your document"}` : latest?.name}</p>
+              <p className="today-tile__lead">{session ? `${STUDY_TOOLS[session.type]}, ${session.title ?? "your document"}` : latest?.name}</p>
               <p className="today-tile__text">{session ? session.preview || "Pick up where you stopped." : "Ask it anything, or make a quiz from it."}</p>
               <Link href={continueHref} className="ui-btn ui-btn--primary today-tile__cta">Continue</Link>
             </>
@@ -103,7 +106,7 @@ export default function TodayView() {
           )}
         </Tile>
 
-        {/* two numbers to glance at, stacked in one column of the grid (the unslop pass: facts, not cards to read) */}
+        {/* two numbers to glance at, stacked in one column of the grid (facts, not cards to read) */}
         <div className="today-stats">
           <Tile id="today-streak" title="Streak" icon={<Flame size={18} />} className="today-tile--stat">
             <p className="today-big"><span className="num">{streakDays}</span>-day streak</p>
@@ -131,7 +134,7 @@ export default function TodayView() {
           </div>
           <Meter label="XP to the next level" value={xpPct} size="lg" className="today-bar" />
           <InsightMeter compact />
-          {/* the two worlds: the Hero world is through a portal (Stage 2) */}
+          {/* the Hero world is through a portal */}
           <PortalLink to="hero" className="today-portal__go" label="Step into the Hero world" peek={false} />
         </Tile>
 
@@ -142,13 +145,14 @@ export default function TodayView() {
                 <li key={c.id}>
                   <Link href={ROUTES.studyTab("overview", undefined, c.id)} className="today-list__item">
                     <BookMarked size={16} /><span className="today-list__name">{c.name}</span>
-                    <span className="today-tile__meta num">{c.documents.length} PDF{c.documents.length === 1 ? "" : "s"}</span>
+                    <span className="today-tile__meta num">{examLabel(examDays(c.exam_date, now)) ?? `${c.documents.length} PDF${c.documents.length === 1 ? "" : "s"}`}</span>
                     
                   </Link>
                 </li>
               ))}
             </ul>
-          ) : <p className="today-tile__text">{coursesLoaded ? "Your courses show up here once you make one." : "Loading your courses…"}</p>}
+          ) : coursesError ? <ErrorState error={coursesError} onRetry={retryCourses} />
+            : <p className="today-tile__text">{coursesLoaded ? "Your courses show up here once you make one." : "Loading your courses…"}</p>}
           {/* the way to all of them (and to a new one) sits at the foot of the tile, so the tile ends with an action */}
           {coursesLoaded && (
             <Link href={ROUTES.study} className="today-tile__link today-tile__foot">
@@ -176,7 +180,7 @@ export default function TodayView() {
           {latest && <p className="today-tile__hint">PDF, Word, PowerPoint, Excel, text or photos. Or drop files anywhere on this page, or paste one with Ctrl+V.</p>}
         </Tile>
       </div>
-      {/* news from the Hero world, after the day's own work (on a phone it used to push Review off the first screen) */}
+      {/* news from the Hero world, after the day's own work: on a phone, Review stays on the first screen */}
       <div className="today__news">
         <InvasionTeaser />
         <SeasonTeaser sessionId={latest?.id ?? null} />

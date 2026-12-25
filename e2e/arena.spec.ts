@@ -1,7 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
 import { mockApi } from "./fixtures/api";
-import { settle } from "./helpers";
+import { axeClean } from "./helpers";
 
 // A whole battle in a real browser, against a small stand-in for the battle API (same contract as src/server/game/arena.ts;
 // the server's own tests cover the rules). Win, lose and retreat, keyboard answering, the sprites actually painted,
@@ -15,7 +14,7 @@ const BANK = [
 const PROFILE = { name: "Cell Warden", species: "minotaur", origin: "Greek", tagline: "Guardian of cells", intro_taunt: "You will not pass.", weakness: "Nucleus",
   phase2_taunts: ["THE WALLS CLOSE IN!"] };
 
-async function battleServer(page: Page, opts: { signature?: boolean; joins?: string; enrage?: boolean; knock?: boolean; finale?: boolean } = {}) {
+async function battleServer(page: Page, opts: { signature?: boolean; joins?: string; enrage?: boolean; knock?: boolean; finale?: boolean; /** Fields laid over every new battle. */ battle?: object } = {}) {
   await mockApi(page, opts.joins ? { ceremony: opts.joins } : {});
   let battle: any = null, seq = -1, answered = false;
   const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -36,16 +35,16 @@ async function battleServer(page: Page, opts: { signature?: boolean; joins?: str
   };
   const makeBattle = (): any => ({ battle_id: "b1", status: "active", session_id: "s", topic: "cells", difficulty: "medium", phase: 1, rage: false, prepared: true,
         boss: { name: "Cell Warden", hp: 20, max_hp: 20, species: "minotaur", title: "Warden of cells" }, player: { hp: 10, max_hp: 10 }, combo: 0, max_combo: 0, answered: 0, correct: 0, heals_used: 0, fifty_used: 0,
-        mode: "quick", run_id: null, focus: 0, focus_cap: 5, shield: 0, heavy_cost: 2, free_timewarp: false, relics: [],
+        mode: "quick", run_id: null, focus: 0, focus_cap: 5, shield: 0, heavy_cost: 2, relics: [],
         intent: { kind: "attack", name: "Concept Crush", value: 5, description: "Hits for 5 on a wrong answer." },
-        // Phase 3 Stage 2: the creature's mechanic and the champion's kit (meter already full, so U can be tried)
+        // the creature's mechanic and the champion's kit (meter already full, so U can be tried)
         mechanic: { id: "minotaur", name: "Labyrinth Charge", summary: "Every third turn it charges: a right answer can't halve it, a right Guard stuns it.",
           counters: [{ label: "Charge in", value: 2, hint: "turns until it charges" }], locked_moves: [] },
         kit: { champion: "kaien", meter: 100, max: 100, ready: true, active: false, effects: {},
           passive: { name: "Riposte", text: "A right Guard against a blow hits back for half a Strike." },
           ultimate: { name: "Ninth Page Cut", text: "Your next right answer hits x2.5 and cuts through shields." },
-          signature: opts.signature ? { name: "Edge of the Ninth Page", text: "Riposte hits back for 75% of a Strike (not half).", finisher: "Final Cut" } : null } });
-  // Stage 6: a Survival around the same fights (its first boss's win opens a chest)
+          signature: opts.signature ? { name: "Edge of the Ninth Page", text: "Riposte hits back for 75% of a Strike (not half).", finisher: "Final Cut" } : null }, ...opts.battle });
+  // a Survival around the same fights (its first boss's win opens a chest)
   let stage = 0;
   const gauntlet = () => ({ gauntlet_id: "g1", kind: "survival", status: "active", topic: "cells", session_id: "s", power: 42, stage, hearts: battle?.player.hp ?? 10,
     max_hearts: 10, battle_id: "b1", score: 1500, chests: [], answered: 0, correct: 0, next_power: 30 + 5 * stage, next_chest_at: 5 });
@@ -101,7 +100,7 @@ async function battleServer(page: Page, opts: { signature?: boolean; joins?: str
       const knocked = !!opts.knock && !correct;
       if (knocked) { battle.player.hp = 0; battle.down = { deadline: new Date(Date.now() + 10_000).toISOString(), continues: 0, max: 3, coins: 100, can_continue: true }; }
       if (battle.boss.hp === 0) end("won"); else if (battle.player.hp === 0 && !knocked) end("lost");
-      // Stage 3: the first right answer enrages it, and its next blow carries one of its own effects
+      // the first right answer enrages it, and its next blow carries one of its own effects
       const enraged = !!opts.enrage && correct && !battle.rage;
       if (enraged) {
         battle.rage = true; battle.phase = 2;
@@ -134,32 +133,39 @@ async function battleServer(page: Page, opts: { signature?: boolean; joins?: str
   });
 }
 
-async function axeClean(page: Page, label: string) {
+/** Every banner the stage shows, in order (one is on screen for a second or two: easy to miss by polling). */
+const watchBanners = (page: Page) => page.addInitScript(() => {
+  const seen: string[] = ((window as unknown as { __banners: string[] }).__banners = []);
+  new MutationObserver(() => document.querySelectorAll(".px-arena__banner").forEach((b) => {
+    const t = b.textContent ?? "";
+    if (!seen.includes(t)) seen.push(t);
+  })).observe(document, { subtree: true, childList: true, characterData: true });
+});
+const banners = (page: Page) => page.evaluate(() => (window as unknown as { __banners: string[] }).__banners);
+
+async function arenaAxeClean(page: Page, label: string) {
   // On a phone the item bar can sit half under the tab bar until you scroll; axe counts a half-scrolled button as
   // obscured, so bring it into view first, as a player would.
   const items = page.locator(".arena-items");
   if (await items.count()) await items.first().scrollIntoViewIfNeeded();
-  await settle(page);
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
-  const blocking = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-  expect(blocking.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => `${n.target.join(" ")} (${n.any[0]?.message ?? ""})`).join(", ")}`).join("\n"), `axe on ${label}`).toBe("");
+  await axeClean(page, label);
 }
 
 /** Arena v2: every turn starts with a move (Q = Strike). The verdict may already have moved on by itself and an
  *  Enter picked last turn's move again (Strike): then the question is already up. */
 async function strike(page: Page) {
   const move = page.getByRole("heading", { name: "Your move" });
-  await expect(move.or(page.locator(".arena--battle[data-stage=\"asking\"] .arena-question"))).toBeVisible();
+  await expect(move.or(page.locator(".fight[data-stage=\"asking\"] .arena-question"))).toBeVisible();
   if (await move.isVisible()) await page.keyboard.press("q");
 }
 
-/** Stage 5: character select (Enter keeps your champion), then the VS screen (Enter once the questions are ready). */
+/** Character select (Enter keeps your champion), then the VS screen (Enter once the questions are ready). */
 async function throughVs(page: Page, check = false) {
   await expect(page.getByRole("heading", { name: "Select your champion" })).toBeVisible();
-  if (check) await axeClean(page, "character select");
+  if (check) await arenaAxeClean(page, "character select");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Ready. Press Enter to fight.")).toBeVisible();
-  if (check) await axeClean(page, "vs screen");
+  if (check) await arenaAxeClean(page, "vs screen");
   await page.keyboard.press("Enter");
 }
 
@@ -170,7 +176,7 @@ async function summon(page: Page, check = false) {
   await page.getByRole("button", { name: /Summon boss/ }).click();
   await throughVs(page, check);
   await expect(page.getByRole("heading", { name: "Cell Warden" })).toBeVisible();
-  await axeClean(page, "battle: move choice");
+  await arenaAxeClean(page, "battle: move choice");
   await strike(page);
   await expect(page.getByText("Which organelle makes ATP?")).toBeVisible();
 }
@@ -182,7 +188,7 @@ test.beforeEach(async ({ page }, info) => {
 
 test("phones: upright the fight fills the screen (HUD, stage, moves, question all in view); sideways too", async ({ page }, info) => {
   test.skip(!info.project.name.startsWith("mobile"), "phones only");
-  await battleServer(page);
+  await battleServer(page, { battle: { insight: { fifty: true }, hints: 2 } });              // (the fullest its rows get)
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/arena");
   await page.getByRole("button", { name: /Quick Battle/ }).click();
@@ -214,6 +220,14 @@ test("phones: upright the fight fills the screen (HUD, stage, moves, question al
     // its laid-out height (an entrance animation may still be scaling it on screen)
     expect(await b.evaluate((el) => (el as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);   // a finger can hit every answer
   }
+  // the clock keeps its shape: its number in the middle of the ring, and nothing in its row on top of it
+  const middle = (b: { x: number; width: number } | null) => b!.x + b!.width / 2;
+  const ring = (await page.locator(".arena-timer svg").boundingBox())!, number = await page.locator(".arena-timer__num").boundingBox();
+  expect(Math.abs(middle(ring) - middle(number))).toBeLessThan(3);
+  const row = await page.locator(".arena-hud__mid > *").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]));
+  row.forEach(([left], i) => { if (i) expect(left, `thing ${i + 1} in the clock's row`).toBeGreaterThanOrEqual(row[i - 1][1] - 1); });
+  expect(row[0][0]).toBeGreaterThanOrEqual(0);
+  expect(row.at(-1)![1]).toBeLessThanOrEqual(360);
   // sideways: it still takes the whole screen
   await page.setViewportSize({ width: 740, height: 360 });
   await expect(page.getByRole("heading", { name: "Cell Warden" })).toBeVisible();
@@ -221,47 +235,35 @@ test("phones: upright the fight fills the screen (HUD, stage, moves, question al
 });
 
 test("the boss enrages: its roar is the banner, it grows, its HP bar runs red, and its next blow is its own", async ({ page }) => {
-  await page.addInitScript(() => {
-    const seen: string[] = ((window as unknown as { __banners: string[] }).__banners = []);
-    new MutationObserver(() => document.querySelectorAll(".px-arena__banner").forEach((b) => {
-      const t = b.textContent ?? "";
-      if (!seen.includes(t)) seen.push(t);
-    })).observe(document, { subtree: true, childList: true, characterData: true });
-  });
+  await watchBanners(page);
   await battleServer(page, { enrage: true });
   await summon(page);
   await page.keyboard.press("2");
   await expect(page.getByText(/It is enraged/)).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __banners: string[] }).__banners)).toContain("THE WALLS CLOSE IN!");
+  await expect.poll(() => banners(page)).toContain("THE WALLS CLOSE IN!");
   await expect(page.locator(".fight[data-rage]")).toBeVisible();
   await expect(page.getByRole("status", { name: /Boss intent: Labyrinth Rampage/ }).first()).toContainText("Labyrinth Daze");
-  await axeClean(page, "battle: enraged verdict");
+  await arenaAxeClean(page, "battle: enraged verdict");
 });
 
 test("the FINAL MOVE: on its knees, one quick question, the champion's finisher, then the score card", async ({ page }) => {
-  await page.addInitScript(() => {
-    const seen: string[] = ((window as unknown as { __banners: string[] }).__banners = []);
-    new MutationObserver(() => document.querySelectorAll(".px-arena__banner").forEach((b) => {
-      const t = b.textContent ?? "";
-      if (!seen.includes(t)) seen.push(t);
-    })).observe(document, { subtree: true, childList: true, characterData: true });
-  });
+  await watchBanners(page);
   await battleServer(page, { finale: true });
   await summon(page);
   await page.keyboard.press("2");
   await expect(page.getByText(/on its knees: your FINAL MOVE is next/)).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Final move!" })).toBeVisible();
-  await axeClean(page, "battle: final move");
+  await arenaAxeClean(page, "battle: final move");
   await page.keyboard.press("Enter");
   await expect(page.getByText("FINAL MOVE", { exact: true })).toBeVisible();
   await page.keyboard.press("2");
   await expect(page.getByText("Last Page Severance! Your final move ends it.")).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __banners: string[] }).__banners)).toContain("LAST PAGE SEVERANCE");
+  await expect.poll(() => banners(page)).toContain("LAST PAGE SEVERANCE");
   await page.getByRole("button", { name: "See result" }).click();
   const card = page.getByRole("region", { name: "Score card" });
   await expect(card.getByRole("img", { name: "Rank S" })).toBeVisible();
-  await axeClean(page, "result: score card");
+  await arenaAxeClean(page, "result: score card");
 });
 
 test("knocked down: CONTINUE? counts down; C pays coins and the fight goes on", async ({ page }) => {
@@ -272,7 +274,7 @@ test("knocked down: CONTINUE? counts down; C pays coins and the fight goes on", 
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Continue?" })).toBeVisible();
   await expect(page.getByRole("timer", { name: /seconds to continue/ })).toBeVisible();
-  await axeClean(page, "battle: continue");
+  await arenaAxeClean(page, "battle: continue");
   const paid = page.waitForRequest((r) => r.url().endsWith("/continue") && r.method() === "POST");
   await page.keyboard.press("c");
   expect((await paid).postDataJSON()).toEqual({ with: "coins" });
@@ -311,7 +313,7 @@ test("Survival from the hub: power level, the first boss, the chest, and the nex
   await expect(page.getByRole("button", { name: /Boss Rush/ })).toContainText("1/3 hunted");
   await page.getByRole("button", { name: /Survival/ }).click();
   await expect(page.getByRole("heading", { name: "Survival" })).toBeVisible();
-  await axeClean(page, "survival start");
+  await arenaAxeClean(page, "survival start");
   await page.getByLabel("Topic for every fight").fill("cells");
   await page.getByRole("button", { name: /Start Survival/ }).click();
   await throughVs(page);
@@ -327,7 +329,7 @@ test("Survival from the hub: power level, the first boss, the chest, and the nex
   await page.getByRole("button", { name: "See result" }).click();
   await expect(page.getByText(/Boss 1 down/)).toBeVisible();
   await expect(page.getByRole("region", { name: "Chest! Boss 5" })).toContainText("120 coins");
-  await axeClean(page, "survival result with chest");
+  await arenaAxeClean(page, "survival result with chest");
   await page.getByRole("button", { name: "Next boss" }).click();
   await expect(page.getByText("Ready. Press Enter to fight.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Select your champion" })).toBeHidden();
@@ -344,7 +346,7 @@ test("Esc pauses the fight: the question hides and its clock stops; Controls lis
   await expect(dialog).toBeVisible();
   await paused;
   await expect(page.getByText("Which organelle makes ATP?")).toBeHidden();
-  await axeClean(page, "pause menu");
+  await arenaAxeClean(page, "pause menu");
   await dialog.getByRole("button", { name: "Controls" }).click();
   const controls = page.getByRole("dialog", { name: "Controls" });
   await expect(controls.getByRole("region", { name: "In a fight: your move" })).toContainText("Strike");
@@ -377,12 +379,12 @@ test("WIN with the keyboard: the boss is drawn, the HUD is complete, and every s
   await expect(page.getByRole("timer")).toBeVisible();
   await expect(page.getByRole("button", { name: /Heal/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /50\/50/ })).toBeVisible();
-  await axeClean(page, "battle: question");
+  await arenaAxeClean(page, "battle: question");
 
   await page.keyboard.press("2");
   await expect(page.getByText("Correct!")).toBeVisible();
   await expect(page.getByRole("button", { name: /Continue/ })).toBeFocused();
-  await axeClean(page, "battle: verdict");
+  await arenaAxeClean(page, "battle: verdict");
   await page.keyboard.press("Enter");
   await strike(page);
   await expect(page.getByText("Where is DNA stored?")).toBeVisible();
@@ -392,7 +394,7 @@ test("WIN with the keyboard: the boss is drawn, the HUD is complete, and every s
   await page.keyboard.press("Enter");                                       // the focused button: no wait for the slide-in to settle
   await expect(page.getByRole("heading", { name: "Victory!" })).toBeVisible();
   await expect(page.getByText("+50 XP")).toBeVisible();
-  await axeClean(page, "result: victory");
+  await arenaAxeClean(page, "result: victory");
 });
 
 test("LOSE: two wrong answers end the fight; the result screen offers another battle", async ({ page }) => {
@@ -408,7 +410,7 @@ test("LOSE: two wrong answers end the fight; the result screen offers another ba
   await expect(page.getByText("You have fallen.")).toBeVisible();
   await page.getByRole("button", { name: "See result" }).click();
   await expect(page.getByRole("heading", { name: "Defeated" })).toBeVisible();
-  await axeClean(page, "result: defeat");
+  await arenaAxeClean(page, "result: defeat");
   await page.getByRole("button", { name: "Battle again" }).click();
   await expect(page.getByRole("heading", { name: "Quick Battle" })).toBeVisible();
 });
@@ -436,7 +438,7 @@ test("the creature's mechanic is in the HUD, and U casts the champion's ultimate
   await cast;
   await expect(meter).toHaveAttribute("aria-valuenow", "0");
   await expect(page.getByRole("button", { name: /Ninth Page Cut/ })).toBeDisabled();
-  await axeClean(page, "battle: ultimate cast");
+  await arenaAxeClean(page, "battle: ultimate cast");
 });
 
 test.describe("reduced motion", () => {
@@ -446,23 +448,17 @@ test.describe("reduced motion", () => {
     await summon(page);
     await page.keyboard.press("2");
     await expect(page.getByText("Correct!")).toBeVisible();
-    const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && ((a as CSSAnimation).animationName ?? "").startsWith("arena-")).length);
+    const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && ((a as CSSAnimation).animationName ?? "").startsWith("arena-")
+      && Number(a.effect?.getComputedTiming().duration) > 50).length);      // (the reduced-motion rule leaves each at a hair above zero)
     expect(running).toBe(0);
   });
 });
 
-// Stage C1: Kaien with his own mastery weapon ends the fight with his finisher; the win that finishes a Bestiary tier
+// Kaien with his own mastery weapon ends the fight with his finisher; the win that finishes a Bestiary tier
 // brings a champion, met from the result screen.
 test("the signature weapon's finisher ends the fight, and a champion who joins is met from the result", async ({ page }) => {
   await battleServer(page, { signature: true, joins: "asha" });
-  // every banner the stage shows, in order (a banner is on screen for a second or two: easy to miss by polling)
-  await page.addInitScript(() => {
-    const seen: string[] = ((window as unknown as { __banners: string[] }).__banners = []);
-    new MutationObserver(() => document.querySelectorAll(".px-arena__banner").forEach((b) => {
-      const t = b.textContent ?? "";
-      if (!seen.includes(t)) seen.push(t);
-    })).observe(document, { subtree: true, childList: true, characterData: true });
-  });
+  await watchBanners(page);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await summon(page);
@@ -473,11 +469,9 @@ test("the signature weapon's finisher ends the fight, and a champion who joins i
   await strike(page);
   await expect(page.getByText("Where is DNA stored?")).toBeVisible();
   await page.keyboard.press("2");
-  // The scene's clock moves at most 50 ms a frame (lib/pixel/fight.ts), so on a busy machine dropping frames the
-  // finisher and its slow motion take several times longer in real time: wait for the scene, not the wall clock.
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __banners: string[] }).__banners), { timeout: 30_000 })
+  await expect.poll(() => banners(page), { timeout: 30_000 })
     .toEqual(expect.arrayContaining(["FINAL CUT", "VICTORY"]));
-  const order = await page.evaluate(() => (window as unknown as { __banners: string[] }).__banners);
+  const order = await banners(page);
   expect(order.indexOf("FINAL CUT")).toBeLessThan(order.indexOf("VICTORY"));  // the finisher, then the win
   await page.getByRole("button", { name: "See result" }).click();
   await expect(page.getByText("Asha joins you!")).toBeVisible();
@@ -489,14 +483,10 @@ test("the signature weapon's finisher ends the fight, and a champion who joins i
   expect(errors).toEqual([]);
 });
 
-// Stage A2: the taunt (once a fight: the boss rages), then a victory emote from the wheel.
+// The taunt (once a fight: the boss rages), then a victory emote from the wheel.
 test("taunt the boss mid-fight, win, and act out a victory emote", async ({ page }) => {
   await battleServer(page);
-  await page.addInitScript(() => {
-    const seen: string[] = ((window as unknown as { __banners: string[] }).__banners = []);
-    new MutationObserver(() => document.querySelectorAll(".px-arena__banner").forEach((b) => { const t = b.textContent ?? ""; if (!seen.includes(t)) seen.push(t); }))
-      .observe(document, { subtree: true, childList: true, characterData: true });
-  });
+  await watchBanners(page);
   await summon(page);
   const tauntBtn = page.getByRole("button", { name: /^Taunt/ });
   await expect(tauntBtn).toBeEnabled();
@@ -504,7 +494,7 @@ test("taunt the boss mid-fight, win, and act out a victory emote", async ({ page
   await page.keyboard.press("t");
   await sent;
   await expect(page.getByRole("button", { name: /^Taunted/ })).toBeDisabled();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __banners: string[] }).__banners), { timeout: 30_000 }).toContain("ENRAGED!");
+  await expect.poll(() => banners(page), { timeout: 30_000 }).toContain("ENRAGED!");
 
   await page.keyboard.press("2");
   await page.keyboard.press("Enter");                                    // the verdict moves on (or already had)
@@ -518,7 +508,7 @@ test("taunt the boss mid-fight, win, and act out a victory emote", async ({ page
   await expect(wheel.getByRole("button", { name: /Victory Dance, locked/ })).toBeDisabled();
   await wheel.getByRole("button", { name: "GG", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "GG!" })).toBeVisible();
-  await axeClean(page, "result: emote");
+  await arenaAxeClean(page, "result: emote");
 });
 
 test("chiptune: the fight has music and effects, the music switch stops it, and the sound switch is remembered", async ({ page }) => {

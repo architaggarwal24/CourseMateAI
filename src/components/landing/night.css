@@ -16,7 +16,6 @@
 
 /* a paper on the desk */
 .night .sheet { position: relative; border-radius: var(--room-radius-paper); background: var(--room-lines), var(--room-paper); color: var(--room-ink); box-shadow: var(--room-shadow-contact), 0 26px 34px -14px var(--room-shadow-cast), 0 8px 18px var(--room-shadow-cast); }
-.night .sheet--ruled { --room-lines: repeating-linear-gradient(transparent 0 31px, color-mix(in srgb, var(--lamp-blue) 22%, transparent) 31px 32px); }
 .night .sheet--note { background: var(--room-note); }
 .night .sheet--taped::before { content: ""; position: absolute; left: 50%; top: -0.8rem; width: 5.6rem; height: 1.6rem; translate: -50%; rotate: -2deg; background: color-mix(in srgb, var(--room-note) 78%, transparent); }
 
@@ -25,11 +24,11 @@
 .night .ui-btn--sm { min-height: 2.5rem; font-size: 0.97rem; } .night .ui-btn--lg { min-height: 3.1rem; font-size: 1.08rem; }
 @media (pointer: coarse), (max-width: 767px) { .night .ui-btn--sm { min-height: 2.75rem; } }
 .night .ui-btn:is(.ui-btn--primary, .ui-btn--secondary) {
-  --face: var(--color-accent); --rise: 4px; --btn-lift: calc(var(--rise) * -1); background: var(--face); color: var(--color-on-accent);
+  --rise: 4px; --btn-lift: calc(var(--rise) * -1);
   box-shadow: 0 var(--rise) 0 color-mix(in oklab, var(--face) 68%, var(--lamp-black)), 0 calc(var(--rise) + 4px) 8px -2px color-mix(in srgb, var(--lamp-black) 42%, transparent), inset 0 1px color-mix(in srgb, var(--lamp-white) 33%, transparent);
   transition: transform var(--motion-press) ease-out, box-shadow var(--motion-press) ease-out, background-color var(--motion-fast) ease-out;
 }
-.night .ui-btn--secondary { --face: var(--room-paper) !important; color: var(--room-ink) !important; }
+.night .ui-btn--secondary { --face: var(--room-paper); color: var(--room-ink); }
 .night .ui-btn:is(.ui-btn--primary, .ui-btn--secondary):hover:not(:disabled) { --rise: 6px; background: color-mix(in oklab, var(--face) 88%, var(--lamp-white)); }
 .night .ui-btn:is(.ui-btn--primary, .ui-btn--secondary):is(:active, [aria-busy="true"]):not(:disabled) { --rise: 1px; --btn-scale: 1; }
 .night .ui-btn--ghost { color: inherit; } .night .ui-btn--ghost:hover:not(:disabled) { background: var(--surface-tint); color: inherit; }

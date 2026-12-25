@@ -1,27 +1,28 @@
-// Quizzes, flashcards and notes on the Worker (Stage 4.4; the flows of backend/routers/study.py).
+// Quizzes, flashcards and notes on the Worker.
 //   quiz        the topic must be in the document; questions this user hasn't had from their bank for this
 //               document and topic first (no AI call), else a fresh batch, which joins the bank. Correct answers stay
 //               on the server: /quiz/answer grades one question (first answer final), /quiz/finish scores it once.
 //   flashcards  and notes are cached for the same request (GENERATION_CACHE_DAYS).
-// XP, coins and quests (`rewards`) come back with the game in 4.5.
+// Each answer carries what it paid (`rewards`: XP, coins, quests).
 import { fenceMaterial } from "../ai/guard";
-import { and, count, eq, isNull, sql } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNull, like, sql } from "drizzle-orm";
 import type { CurrentUser, RequestContext } from "../context";
 import { quizAnswers, quizBank, quizzes } from "../db/schema";
 import { notFound, studyDocs } from "./documents";
 import { HttpError } from "../http";
-import { generate, type Caller } from "../ai/run";
-import { callerFor } from "../chat";
-import { cacheGet, cacheKey, cachePut, findTopic, generateData, generationFailed, logActivity } from "./core";
+import { callerFor, generate, type Caller } from "../ai/run";
+import { cacheGet, cacheKey, cachePut, findTopic, generationFailed, logActivity } from "./core";
 import * as mastery from "./mastery";
-import { gradeFirst } from "./review";
-import { BadAnswer, flashcardSet, mergeQuestions, quizBatch, type QuizQuestion } from "./schemas";
-import { flashcardSystem, noteFormatFrom, notesMessages, QUIZ_CHECK_SYSTEM, quizCheckPrompt, quizHuman, quizSystem } from "./prompts";
-import { toRetrieval } from "../chat";
+import { batched, gradeFirst } from "./review";
+import { flashcardSet, mergeQuestions, quizBatch, type QuizQuestion } from "./schemas";
+import { flashcardSystem, isNoteFormat, notesMessages, QUIZ_CHECK_SYSTEM, quizCheckPrompt, quizHuman, quizSystem } from "./prompts";
+import { numberedContext, topKFrom, toRetrieval } from "../search/retrieval";
 import type { Found } from "./core";
-import { cleanText, newId, questionKey, sameAnswer, stamp, validateTopic } from "./text";
+import { newId, questionKey, sameAnswer, validateTopic } from "./text";
 import { onFlashcards, onNotes, onQuizFinished, onQuizStarted } from "../game/hooks";
 import { pageLabel } from "@/lib/study/formats";
+import { BadAnswer, generateData } from "../ai/structured";
+import { DAY_MS, stamp } from "../time";
 
 const player = (u: CurrentUser) => ({ id: u.id, tz: u.row.timezone ?? null });
 
@@ -34,12 +35,6 @@ const MAX_BANK_PER_TOPIC = 400;
 
 type Body = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
-
-function topK(v: unknown): number {
-  if (v === undefined || v === null) return 5;
-  if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 20) throw new HttpError(400, "invalid_input", "top_k must be between 1 and 20");
-  return v;
-}
 
 /** Run `jobs` at most `limit` at a time; each settles on its own. */
 async function settleAll<T>(jobs: (() => Promise<T>)[], limit: number): Promise<PromiseSettledResult<T>[]> {
@@ -64,22 +59,23 @@ function firstReal(results: PromiseSettledResult<unknown>[], message: string): H
 // ── quiz ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const passageLabel = (p: Found["passages"][number]) => pageLabel(p.documentName, p.page);
 /** The passages numbered, so a question can say which one its answer comes from. */
-function numberedPassages(found: Pick<Found, "passages">, maxChars = 12_000): string {
+const MAX_CONTEXT_CHARS = 12_000;
+function numberedPassages(found: Pick<Found, "passages">): string {
   let out = "";
   found.passages.forEach((p, i) => {
     const block = `[${i + 1}] (${passageLabel(p)})\n${p.text}\n\n`;
-    if (out.length + block.length <= maxChars) out += block;
+    if (out.length + block.length <= MAX_CONTEXT_CHARS) out += block;
   });
   return out.trim();
 }
 
 /**
- * Round 7, the second pass: another call answers every question from the passages alone. A question whose key it
+ * the second pass: another call answers every question from the passages alone. A question whose key it
  * disagrees with, or that it finds unsupported or ambiguous, is dropped. If the check itself fails, the questions
  * stand (they were written from the same passages).
  */
-async function checkQuiz(ctx: RequestContext, caller: Caller, questions: QuizQuestion[], context: string): Promise<{ kept: QuizQuestion[]; dropped: number; checked: boolean }> {
-  if (!questions.length) return { kept: questions, dropped: 0, checked: false };
+async function checkQuiz(ctx: RequestContext, caller: Caller, questions: QuizQuestion[], context: string): Promise<QuizQuestion[]> {
+  if (!questions.length) return questions;
   const asked = questions.map((q, i) => ({ id: i + 1, question: q.question, options: q.options }));
   type Verdict = { id: number; answer: string; supported: boolean };
   let verdicts: Verdict[];
@@ -96,15 +92,14 @@ async function checkQuiz(ctx: RequestContext, caller: Caller, questions: QuizQue
     }, { temperature: 0, attempts: 1 });
   } catch (e) {
     if (e instanceof HttpError && (e.code === "plan_limit" || e.status === 429)) throw e;     // out of AI calls: say so
-    return { kept: questions, dropped: 0, checked: false };
+    return questions;
   }
   const byId = new Map(verdicts.map((v) => [v.id, v]));
-  const kept = questions.filter((q, i) => {
+  return questions.filter((q, i) => {
     const v = byId.get(i + 1);
     if (!v) return true;                                      // not checked: keep
     return v.supported && sameAnswer(q.options.find((o) => sameAnswer(o, v.answer)) ?? v.answer, q.correct_answer);
   });
-  return { kept, dropped: questions.length - kept.length, checked: true };
 }
 
 /**
@@ -127,7 +122,7 @@ async function writeQuiz(ctx: RequestContext, caller: Caller, found: Pick<Found,
     const p = q.source ? found.passages[q.source - 1] : undefined;
     return p ? { ...q, source_label: passageLabel(p) } : q;
   });
-  const { kept } = await checkQuiz(ctx, caller, labelled, context);
+  const kept = await checkQuiz(ctx, caller, labelled, context);
   if (!kept.length) throw generationFailed("The questions written for this topic didn't hold up against your PDF. Try a narrower topic.");
   return kept;
 }
@@ -148,7 +143,7 @@ async function takeFromBank(ctx: RequestContext, userId: number, docHash: string
     eq(quizBank.questionType, type), eq(quizBank.served, false))).orderBy(quizBank.id).all();
   if (rows.length < n) return null;
   const picked = rows.toSorted(() => Math.random() - 0.5).slice(0, n).sort((a, b) => a.id - b.id);
-  for (const r of picked) await ctx.db.update(quizBank).set({ served: true }).where(eq(quizBank.id, r.id));
+  await ctx.db.update(quizBank).set({ served: true }).where(inArray(quizBank.id, picked.map((r) => r.id)));
   return picked.map((r) => JSON.parse(r.q) as QuizQuestion);
 }
 
@@ -162,14 +157,14 @@ async function addToBank(ctx: RequestContext, userId: number, docHash: string, t
     const { id: _id, ...body } = q as QuizQuestion & { id?: number };
     return { userId, docHash, topicKey: tk, questionType: type, textKey: questionKey(q.question), questionJson: JSON.stringify(body), served: i < served, createdAt: stamp() };
   }).filter((r) => r.textKey);
-  for (const r of rows) await ctx.db.insert(quizBank).values(r).onConflictDoNothing();
+  await batched(ctx, rows.map((r) => ctx.db.insert(quizBank).values(r).onConflictDoNothing()));
 }
 
 const SECRET = ["correct_answer", "explanation", "source", "source_label"];
 const publicQuestion = (q: Record<string, unknown>) => Object.fromEntries(Object.entries(q).filter(([k]) => !SECRET.includes(k)));
 
 export async function createQuiz(ctx: RequestContext, user: CurrentUser, body: Body) {
-  const k = topK(body.top_k);
+  const k = topKFrom(body.top_k);
   const topic = validateTopic(body.topic);
   const type = str(body.question_type);
   if (!(QUESTION_TYPES as readonly string[]).includes(type)) throw new HttpError(422, "validation_error", "Some of the information you entered is invalid.", null, { field: "question_type" });
@@ -197,6 +192,8 @@ export async function createQuiz(ctx: RequestContext, user: CurrentUser, body: B
   return { mode: "quiz", quiz_id: id, content: { questions: stored.map(publicQuestion) }, sources: found.sources };
 }
 
+const RETRY = " (retry)";
+
 async function ownQuiz(ctx: RequestContext, userId: number, quizId: unknown) {
   const row = typeof quizId === "string" && quizId
     ? await ctx.db.select().from(quizzes).where(and(eq(quizzes.id, quizId), eq(quizzes.userId, userId))).get() : undefined;
@@ -204,6 +201,8 @@ async function ownQuiz(ctx: RequestContext, userId: number, quizId: unknown) {
   return { ...row, questions: JSON.parse(row.questionsJson) as (QuizQuestion & { id: number })[] };
 }
 
+/** A question's idea: its own, or the quiz's topic (a retry of a quiz is still about that topic). */
+const conceptOf = (quiz: { topic: string }, q: QuizQuestion) => q.concept || (quiz.topic.endsWith(RETRY) ? quiz.topic.slice(0, -RETRY.length) : quiz.topic);
 const correctOption = (q: QuizQuestion) => q.options.find((o) => sameAnswer(o, q.correct_answer)) ?? q.correct_answer;
 
 export async function answerQuiz(ctx: RequestContext, user: CurrentUser, body: Body) {
@@ -218,7 +217,7 @@ export async function answerQuiz(ctx: RequestContext, user: CurrentUser, body: B
   if (first.length) {
     const hash = await mastery.docHashFor(ctx, user.id, quiz.sessionId);
     if (hash) {
-      await mastery.record(ctx, user.id, hash, q.concept || quiz.topic, correct, {
+      await mastery.record(ctx, user.id, hash, conceptOf(quiz, q), correct, {
         source: "quiz", question: { question: q.question, correct_answer: correctOption(q), explanation: q.explanation },
       });
     }
@@ -254,30 +253,31 @@ async function missedOf(ctx: RequestContext, quiz: Awaited<ReturnType<typeof own
   return {
     missed: missed.map((q) => q.id),
     added_to_review: missed.length,
-    weak_concepts: [...new Set(missed.map((q) => q.concept || quiz.topic))].slice(0, 5),
+    weak_concepts: [...new Set(missed.map((q) => conceptOf(quiz, q)))].slice(0, 5),
   };
 }
 
-/** "Retry the ones I missed": a new quiz of a finished quiz's wrong answers, options in a new order. No AI call. */
-/** How many quizzes one account keeps, and how many may wait unfinished (audit run 3: a retry costs no AI call, so
- *  without a ceiling a script could fill the database with copies; the run 2 ceilings in ./review.ts, for quizzes). */
+/** How many quizzes an account keeps, and how many retries may wait unfinished from one day (a retry costs no AI call, so
+ *  without a ceiling a script could fill the database with copies). */
 const MAX_QUIZZES = 5000;
-const MAX_OPEN_QUIZZES = 50;
+const MAX_OPEN_RETRIES = 50;
 
+/** "Retry the ones I missed": a new quiz of a finished quiz's wrong answers, options in a new order. No AI call. */
 export async function retryQuiz(ctx: RequestContext, user: CurrentUser, body: Body) {
   const quiz = await ownQuiz(ctx, user.id, body.quiz_id);
   const [all, open] = await Promise.all([
     ctx.db.select({ n: count() }).from(quizzes).where(eq(quizzes.userId, user.id)).get(),
-    ctx.db.select({ n: count() }).from(quizzes).where(and(eq(quizzes.userId, user.id), isNull(quizzes.finishedAt))).get(),
+    ctx.db.select({ n: count() }).from(quizzes).where(and(eq(quizzes.userId, user.id), isNull(quizzes.finishedAt), like(quizzes.topic, `%${RETRY}`),
+      gt(quizzes.createdAt, stamp(new Date(Date.now() - DAY_MS))))).get(),
   ]);
-  if (Number(all?.n ?? 0) >= MAX_QUIZZES) throw new HttpError(429, "quiz_limit", "You have a lot of saved quizzes. Delete some from History first.");
-  if (Number(open?.n ?? 0) >= MAX_OPEN_QUIZZES) throw new HttpError(429, "quiz_limit", "Finish one of your open quizzes first.");
+  if (Number(all?.n ?? 0) >= MAX_QUIZZES) throw new HttpError(429, "quiz_limit", "This account has reached the most quizzes it can keep.");
+  if (Number(open?.n ?? 0) >= MAX_OPEN_RETRIES) throw new HttpError(429, "quiz_limit", "You have a lot of retries open today. Finish one first.");
   if (!quiz.finishedAt) throw new HttpError(400, "quiz_incomplete", "Finish the quiz first, then retry the questions you missed.");
   const { missed } = await missedOf(ctx, quiz);
   if (!missed.length) throw new HttpError(400, "nothing_missed", "You got every question right: nothing to retry.");
   const stored = quiz.questions.filter((q) => missed.includes(q.id)).map((q, i) => ({ ...shuffleOptions(q), id: i + 1 }));
   const id = newId();
-  const topic = quiz.topic.endsWith(" (retry)") ? quiz.topic : `${quiz.topic} (retry)`;
+  const topic = quiz.topic.endsWith(RETRY) ? quiz.topic : quiz.topic + RETRY;
   await ctx.db.insert(quizzes).values({
     id, userId: user.id, sessionId: quiz.sessionId, topic, questionType: quiz.questionType, questionsJson: JSON.stringify(stored),
     questionCount: stored.length, createdAt: stamp(),
@@ -293,6 +293,7 @@ export async function makeFlashcards(ctx: RequestContext, user: CurrentUser, bod
   const study = await studyDocs(ctx, user, str(body.session_id));
   const key = cacheKey("flashcards", user.id, study.hash, topic, { num_cards: n });
   let result = await cacheGet<{ cards: unknown[]; total: number; topic: string }>(ctx, key);
+  const replay = !!result;
   if (!result) {
     const found = await findTopic(ctx, study.docs, topic, 12);
     const cards = await generateData(ctx, await callerFor(ctx, user), "strong", [
@@ -304,7 +305,7 @@ export async function makeFlashcards(ctx: RequestContext, user: CurrentUser, bod
     await cachePut(ctx, user.id, key, result);
   }
   await logActivity(ctx, user.id, study.id, "flashcards", "generate", { topic });
-  return { ...result, rewards: await onFlashcards(ctx, player(user)) };
+  return { ...result, rewards: await onFlashcards(ctx, player(user), replay) };
 }
 
 /** "I knew it" / "I didn't": counts for the concept; with front and back the card joins the review queue. */
@@ -330,28 +331,27 @@ export async function reviewDeck(ctx: RequestContext, user: CurrentUser, session
 
 // ── notes ────────────────────────────────────────────────────────────────────────────────────────────────────
 /**
- * Notes in a format the student picks (round 7): summary, detailed (exam-ready), Cornell, outline, key terms or a
+ * Notes in a format the student picks: summary, detailed (exam-ready), Cornell, outline, key terms or a
  * cheat sheet. Written from numbered passages, so every point carries its [n] and the page opens beside the notes.
- * (`detail_level` from older clients still works: "Ultra-detailed" is the detailed format.)
  */
 export async function makeNotes(ctx: RequestContext, user: CurrentUser, body: Body) {
-  const k = Math.max(topK(body.top_k), 8);                     // a page of notes needs more than a chat answer
+  const k = Math.max(topKFrom(body.top_k), 8);                     // a page of notes needs more than a chat answer
   const topic = validateTopic(body.topic);
-  const detail = cleanText(body.detail_level, 60);
-  const format = noteFormatFrom(body.format, detail);
+  const format = isNoteFormat(body.format) ? body.format : "summary";
   const study = await studyDocs(ctx, user, str(body.session_id));
   await logActivity(ctx, user.id, study.id, "notes", "generate", { topic, format });
   const key = cacheKey("notes", user.id, study.hash, topic, { top_k: k, format });
   type Cached = { content: string; sources: string[]; citations?: unknown[] };
   let cached = await cacheGet<Cached>(ctx, key);
+  const replay = !!cached;
   if (!cached) {
     const found = await findTopic(ctx, study.docs, topic, k, 50);
     const r = toRetrieval(found.passages);
-    const context = r.citations.map((c) => `[${c.n}] (${c.label})\n${r.passages[c.n - 1].text}`).join("\n\n");
+    const context = numberedContext(r);
     const { text } = await generate(ctx, await callerFor(ctx, user), "strong", notesMessages(format, context), { temperature: 0.4, maxOutputTokens: 6000 })
       .catch((e) => { throw e instanceof HttpError ? e : generationFailed("Notes generation failed. Please try again."); });
     cached = { content: text.trim(), sources: r.sources, citations: r.citations };
     await cachePut(ctx, user.id, key, cached);
   }
-  return { mode: "notes", format, content: cached.content, sources: cached.sources, citations: cached.citations ?? [], rewards: await onNotes(ctx, player(user)) };
+  return { mode: "notes", format, content: cached.content, sources: cached.sources, citations: cached.citations ?? [], rewards: await onNotes(ctx, player(user), replay) };
 }

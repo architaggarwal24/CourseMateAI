@@ -1,44 +1,42 @@
 "use client";
 
 import { create } from "zustand";
-import { ApiError } from "@/lib/api";
+import { sharedRequest } from "@/lib/api/shared";
 import { createCourse, deleteCourse, fetchCourses, updateCourse, type Course } from "@/lib/study/courses";
 
 /**
  * The signed-in user's courses, for the document switcher and the workspace (a course id stands in for a document
- * id). `locked`: the plan has no courses (the server said feature_locked) - the switcher offers the upgrade instead.
+ * id).
  */
 interface CoursesState {
   courses: Course[];
   loaded: boolean;
-  locked: boolean;
+  /** Why the first load failed; null once the courses are in. (Then the list is unknown, not empty.) */
+  error: unknown;
   load: (force?: boolean) => Promise<void>;
-  create: (name: string, documentIds: string[], description?: string) => Promise<Course>;
-  update: (id: string, change: { name?: string; description?: string; document_ids?: string[] }) => Promise<Course>;
+  create: (name: string, documentIds: string[], description?: string, examDate?: string | null) => Promise<Course>;
+  update: (id: string, change: { name?: string; description?: string; document_ids?: string[]; exam_date?: string | null }) => Promise<Course>;
   remove: (id: string) => Promise<void>;
-  reset: () => void;
 }
 
-let inflight: Promise<void> | null = null;
+const request = sharedRequest();
 
 export const useCourses = create<CoursesState>()((set, get) => ({
   courses: [],
   loaded: false,
-  locked: false,
+  error: null,
   load: (force = false) => {
-    if (inflight) return inflight;
     if (get().loaded && !force) return Promise.resolve();
-    inflight = (async () => {
+    return request.ask(async () => {
       try {
-        set({ courses: await fetchCourses(), loaded: true, locked: false });
+        set({ courses: await fetchCourses(), loaded: true, error: null });
       } catch (e) {
-        set({ loaded: true, locked: e instanceof ApiError && e.code === "feature_locked" });
+        if (!get().loaded) set({ error: e });               // (a list already on screen stays)
       }
-    })().finally(() => { inflight = null; });
-    return inflight;
+    }, { fresh: force });
   },
-  create: async (name, documentIds, description) => {
-    const c = await createCourse(name, documentIds, description);
+  create: async (name, documentIds, description, examDate) => {
+    const c = await createCourse(name, documentIds, description, examDate);
     set((s) => ({ courses: [c, ...s.courses.filter((x) => x.id !== c.id)] }));
     return c;
   },
@@ -51,7 +49,6 @@ export const useCourses = create<CoursesState>()((set, get) => ({
     await deleteCourse(id);
     set((s) => ({ courses: s.courses.filter((x) => x.id !== id) }));
   },
-  reset: () => { inflight = null; set({ courses: [], loaded: false, locked: false }); },
 }));
 
 export function courseById(courses: Course[], id: string | undefined | null): Course | undefined {

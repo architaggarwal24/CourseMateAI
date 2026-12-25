@@ -1,4 +1,4 @@
-// The model providers, spoken to directly over HTTPS (Stage 4.3). A few small clients instead of an SDK keep the
+// The model providers, spoken to directly over HTTPS. A few small clients instead of an SDK keep the
 // Worker under the free plan's 3 MB size limit. Each one answers whole or streams; usage comes from the provider.
 //   gemini   Google AI Studio, generateContent / streamGenerateContent (SSE); "thought" parts are skipped
 //   openai   /v1/chat/completions (SSE, usage in the last chunk); also NVIDIA NIM, which speaks the same API
@@ -6,8 +6,8 @@
 import type { ChatMessage, CallOptions, Llm } from "./run";
 import type { Target } from "./models";
 
-export const DEFAULT_MAX_OUTPUT = 4096;
-/** Providers whose models here can look at pictures (Files stage 3): only these are given a question with images. */
+const DEFAULT_MAX_OUTPUT = 4096;
+/** Providers whose models here can look at pictures: only these are given a question with images. */
 export const SEES_IMAGES: ReadonlySet<string> = new Set(["gemini", "claude", "openai"]);
 /** Tokens a picture (at most 1,600 px) can cost as input, generously: Claude ~2,600, Gemini ~1,600, OpenAI ~1,100. */
 export const IMAGE_TOKENS = 3000;
@@ -136,7 +136,7 @@ function openaiCompatible(t: Target, fetchImpl: typeof fetch, baseUrl: string, n
   const reasoning = newStyle && /^(o\d|gpt-5)/i.test(t.model);
   let effort = thinking ? ollamaEffort() : null;               // dropped for good if the model refuses it
   const body = (messages: ChatMessage[], o: CallOptions, stream: boolean) => {
-    const max = thinking ? Math.max(o.maxOutputTokens ?? DEFAULT_MAX_OUTPUT, OLLAMA_MIN_OUTPUT) : o.maxOutputTokens ?? DEFAULT_MAX_OUTPUT;
+    const max = outputCeiling(t, o);
     return {
       // only role and content go (a picture becomes an image_url part; the API refuses fields it doesn't know)
       model: t.model, messages: messages.map((m) => ({

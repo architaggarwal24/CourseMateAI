@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { mockApi } from "./fixtures/api";
 import { settle } from "./helpers";
 
-// The free tools (SEO stage 3): public pages that work right there, no account.
+// The free tools: public pages that work right there, no account.
 test("the flashcard maker: paste notes, get cards that flip, then the invitation to sign up", async ({ page }) => {
   const { unanswered } = await mockApi(page, { signedIn: false });
   await page.goto("/tools/ai-flashcard-maker");
@@ -35,7 +35,7 @@ test("the revision planner works in the browser, with no request", async ({ page
   expect(calls.filter((u) => !/\/api\/v1\/(auth|hud|me)/.test(u))).toEqual([]);
 });
 
-test("every tool page links to the others, and the hub lists them all", async ({ page }) => {
+test("the hub lists every tool", async ({ page }) => {
   await mockApi(page, { signedIn: false });
   await page.goto("/tools");
   for (const name of ["Flashcard maker", "Quiz generator", "Notes summarizer", "Revision planner"]) {

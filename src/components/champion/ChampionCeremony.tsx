@@ -2,26 +2,27 @@
 
 import { useState } from "react";
 import { Coins, Star } from "@/components/ui/icons";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
-import { Badge, Button, Modal, toast } from "@/components/ui";
-import { lookFor } from "@/components/champion/useChampionLook";
+import PixelSprite from "@/components/pixel/PixelSprite";
+import { Badge, Button, Modal } from "@/components/ui";
+import { toast } from "@/lib/toast";
+import { useLooks } from "@/components/champion/useChampionLook";
 import { ceremonyDue, useChampion } from "@/hooks/useChampion";
 import { useHUDStore } from "@/hooks/useHUD";
-import { useHeroStore } from "@/hooks/useHero";
 import "./ceremony.css";
+import { ROMAN } from "@/lib/game/format";
+import { THORNE_LEVEL } from "@/lib/game/level";
 
-const ROMAN = ["", "I", "II", "III", "IV"];
 
 /** Why the champion joined, in one line. */
 export function joinedBecause(source: string | null): string {
   const tier = source?.match(/^tier([1-4])$/)?.[1];
   if (tier) return `You finished Bestiary tier ${ROMAN[Number(tier)]}.`;
-  if (source === "level") return "You reached level 25.";
+  if (source === "level") return `You reached level ${THORNE_LEVEL}.`;
   return "They answered your call.";
 }
 
 /**
- * The unlock ceremony (Stage C1): a champion who just joined steps out of the light, with their kit and the reward.
+ * The unlock ceremony: a champion who just joined steps out of the light, with their kit and the reward.
  * It shows once per champion, wherever the Hero area is open; closing it (or "Fight as ...") claims the reward.
  */
 export default function ChampionCeremony() {
@@ -29,12 +30,12 @@ export default function ChampionCeremony() {
 
   const celebrate = useChampion((s) => s.celebrate);
   const choose = useChampion((s) => s.choose);
-  const shop = useHeroStore((s) => s.shop);
   const refreshHud = useHUDStore((s) => s.refresh);
   const due = ceremonyDue(progress);
   const [busy, setBusy] = useState(false);
+  const lookOf = useLooks();
   if (!due) return null;
-  const hero = lookFor(due, shop).hero;
+  const { hero } = lookOf(due);
   const p = progress[due];
   const lock = p.unlock!;
 

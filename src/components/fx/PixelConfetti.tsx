@@ -17,9 +17,9 @@ interface Piece { x: number; y: number; vx: number; vy: number; size: number; co
 
 /**
  * A burst of square pixel confetti over its parent (a canvas, drawn with nearest-neighbour squares), fired once when
- * it mounts or when `fire` changes. Decorative (aria-hidden); nothing at all under reduced motion.
+ * it mounts. Decorative (aria-hidden); nothing at all under reduced motion.
  */
-export default function PixelConfetti({ burst = "common", fire = 0, className }: { burst?: Burst; fire?: number; className?: string }) {
+export default function PixelConfetti({ burst = "common", className }: { burst?: Burst; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   // nothing under reduced motion, and nothing in lite mode (a weak device: a full-screen canvas per frame is costly)
   const lite = useLiteMode();
@@ -63,6 +63,6 @@ export default function PixelConfetti({ burst = "common", fire = 0, className }:
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [burst, fire, reduced]);
+  }, [burst, reduced]);
   return <canvas ref={ref} className={className ?? "px-confetti"} aria-hidden="true" />;
 }

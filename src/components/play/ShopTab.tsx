@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Coins, Eye, Lock, ShoppingBag, Swords, Zap } from "@/components/ui/icons";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
+import PixelSprite from "@/components/pixel/PixelSprite";
 import { useChampionLook } from "@/components/champion/useChampionLook";
 import { Badge, Button, EmptyState } from "@/components/ui";
 import { useHUDStore } from "@/hooks/useHUD";
@@ -13,7 +13,9 @@ import { usePurchase } from "./PurchaseFlow";
 import FilterBar from "./FilterBar";
 import ItemCard, { Price } from "./ItemCard";
 import ItemPreview from "./ItemPreview";
-import PixelLoader from "./PixelLoader";
+import { ShopLoader } from "./PixelLoader";
+import { SHOP_LEVEL } from "@/lib/game/level";
+import { ROUTES } from "@/lib/routes";
 
 // Shop categories come from the API (GET /shop -> category_status, in display order); nothing about them is
 // duplicated here. A category's tab opens at the level of its cheapest paid item.
@@ -148,20 +150,20 @@ function PotionSection({ items }: { items: ShopItem[] }) {
 
 /** The left panel when nothing is open: the champion as it looks now, and how to try things on. */
 function ShopChampion() {
-  const { hero, petId, petStage } = useChampionLook({ preview: true });
+  const { hero, pet } = useChampionLook({ preview: true });
   const coins = useHUDStore((s) => s.coins);
   return (
     <div className="side-panel">
       <p className="hero-label">Your champion</p>
       <div className="hero-stage" data-testid="shop-preview">
-        <PixelSprite hero={hero} pet={petId} petStage={petStage} fidget label={`${hero.name}, your champion`} className="hero-stage__sprite" />
+        <PixelSprite hero={hero} pet={pet} fidget label={`${hero.name}, your champion`} className="hero-stage__sprite" />
       </div>
       <p className="side-panel__hint"><Eye size={14} aria-hidden="true" />Pick any item to see it on {hero.name}, with its stats and bonuses.</p>
       <p className="side-panel__coins"><Coins size={14} aria-hidden="true" /><strong className="pixel-font">{coins.toLocaleString("en-US")}</strong> coins to spend</p>
       {/* Mana is bought with real money for AI answers only (server/account/wallet.ts): pointed to here, never sold for coins */}
       <p className="side-panel__hint" data-testid="shop-mana">
         <Zap size={14} aria-hidden="true" />
-        <span>Out of AI for today? <Link href="/account/usage#mana">Mana packs</Link> keep your tutor on the full model. They are paid for in rupees, only pay for AI answers and aren&apos;t coins.</span>
+        <span>Out of AI for today? <Link href={ROUTES.accountMana}>Mana packs</Link> keep your tutor on the full model. They are paid for in rupees, only pay for AI answers and aren&apos;t coins.</span>
       </p>
     </div>
   );
@@ -170,7 +172,6 @@ function ShopChampion() {
 export default function ShopTab() {
   const level = useHUDStore((s) => s.level);
   const shop = useHeroStore((s) => s.shop);
-  const loading = useHeroStore((s) => s.loading);
   const previewId = useHeroStore((s) => s.previewId);
   const setPreview = useHeroStore((s) => s.setPreview);
 
@@ -190,8 +191,8 @@ export default function ShopTab() {
     if (first) setSelected(first.id);
   }, [shop, level]);
 
-  if (loading || !shop) return <PixelLoader label="Opening the shop" />;
-  if (!shop.shop_unlocked) return <LockedNotice title="Shop locked" level={level} need={5} />;
+  if (!shop) return <ShopLoader label="Opening the shop" />;
+  if (!shop.shop_unlocked) return <LockedNotice title="Shop locked" level={level} need={SHOP_LEVEL} />;
 
   const categories = shopCategories(shop);
   const cat = categories.find((c) => c.id === selected) ?? { id: selected, name: selected, icon: "", desc: "", unlockLevel: 5 };

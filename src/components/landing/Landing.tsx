@@ -15,8 +15,7 @@ import "./landing.css";
 
 export interface LandingPlan {
   tier: string; name: string; tagline: string; price_month: number;
-  limits: { documents: number; ai_calls_day: number; courses: number; pdf_mb: number };
-  highlights: string[];
+  limits: { documents: number; ai_calls_day: number; pdf_mb: number };
 }
 
 /** Facts about the game the page quotes, counted from the game's own data (src/app/page.tsx). */
@@ -54,10 +53,7 @@ export default function Landing({ plans, game }: { plans: LandingPlan[]; game: G
 
   return (
     <div className="lp night">
-      <SiteHeader links={[
-        { href: "#how", label: "How it works" }, { href: "#game", label: "The game" }, { href: "/features", label: "Features" },
-        { href: "/tools", label: "Free tools" }, { href: "#plans", label: "Plans" },
-      ]} />
+      <SiteHeader />
 
       <main id="main-content" tabIndex={-1} className="outline-none">
         <section className="lp-hero" aria-labelledby="landing-title">

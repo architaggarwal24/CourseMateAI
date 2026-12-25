@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
-import { ErrorBoundary } from "@/components/shell/ErrorBoundary";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import "./champion.css";
 
 // The pixel engine, the champion's skins and its pet (ChampionAvatarArt) load after the page is up: none of it is

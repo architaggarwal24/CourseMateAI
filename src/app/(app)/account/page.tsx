@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Gauge, History, Loader2, Shield, User, type IconType, Trash2 } from "@/components/ui/icons";
 import { Card } from "@/components/ui";
 import { useAuth } from "@/contexts/AuthContext";
@@ -17,9 +15,6 @@ interface Row { href: string; Icon: IconType; title: string; detail: string }
  */
 export default function ProfilePage() {
   const { user, loading } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => { if (!loading && !user) router.push(ROUTES.login); }, [user, loading, router]);
 
   if (loading) {
     return (

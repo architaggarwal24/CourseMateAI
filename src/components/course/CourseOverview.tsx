@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BookMarked, Brain, FileText, GraduationCap, Layers, MessageSquare, Repeat, Upload } from "@/components/ui/icons";
+import { BookMarked, Brain, CalendarClock, FileText, GraduationCap, Layers, MessageSquare, Repeat, Upload } from "@/components/ui/icons";
 import StudyToolbar from "@/components/study/StudyToolbar";
 import Link from "next/link";
-import { Badge, Button, EmptyState, Skeleton, toast } from "@/components/ui";
+import { Badge, Button, EmptyState, ErrorState, Skeleton } from "@/components/ui";
 import Meter from "@/components/ui/Meter";
 import { ROUTES, type StudyTab } from "@/lib/routes";
-import { fetchCourseProgress, type Course, type CourseProgress } from "@/lib/study/courses";
+import { EXAM_WINDOW_DAYS, examDay, examDays, examLabel, fetchCourseProgress, type Course, type CourseProgress } from "@/lib/study/courses";
+import { featureEnabled, useReview } from "@/hooks/useReview";
+import StudyPane from "@/components/study/StudyPane";
 
 const pct = (x: number | null | undefined) => (x == null ? "–" : `${Math.round(x * 100)}%`);
 
@@ -23,15 +25,20 @@ export default function CourseOverview({ course, onEdit, onUpload, uploading, ha
   hasOtherPdfs?: boolean;
 }) {
   const [p, setP] = useState<CourseProgress | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let alive = true;
     setP(null);
-    fetchCourseProgress(course.id).then((x) => { if (alive) setP(x); }).catch((e) => toast.apiError(e));
+    setError(null);
+    fetchCourseProgress(course.id).then((x) => { if (alive) setP(x); }).catch((e) => { if (alive) setError(e); });
     return () => { alive = false; };
-  }, [course.id, course.updated_at]);
+  }, [course.id, course.updated_at, tries]);
 
   const link = (tab: StudyTab) => ROUTES.studyTab(tab, undefined, course.id);
-  // each tool says in a few words what it does over the whole course (Stage 5: cards, not a row of equal buttons)
+  const days = examDays(course.exam_date), countdown = examLabel(days);
+  const hasReview = useReview((s) => featureEnabled(s.entitlements, "review_queue"));
+  // each tool says in a few words what it does over the whole course (cards, not a row of equal buttons)
   const tools: { tab: StudyTab; label: string; note: string; Icon: typeof Brain }[] = [
     { tab: "chat", label: "Ask the course", note: "Answers that cite the page", Icon: MessageSquare },
     { tab: "quiz", label: "Quiz", note: "Questions across all of it", Icon: Brain },
@@ -40,10 +47,8 @@ export default function CourseOverview({ course, onEdit, onUpload, uploading, ha
     { tab: "review", label: "Review", note: "What's due, spaced out", Icon: Repeat },
   ];
   return (
-    <div className="ws-pane flex flex-col h-full overflow-hidden">
-      <StudyToolbar title={course.name} subtitle={course.description || `${course.documents.length} documents studied together`} />
-      <div className="flex-1 min-h-0 overflow-y-auto px-6 py-8" tabIndex={0} role="region" aria-label="Course overview">
-        <div className="mx-auto w-full max-w-[84ch] course-overview">
+    <StudyPane label="Course overview" width="wide" className="course-overview"
+      toolbar={<StudyToolbar title={course.name} subtitle={course.description || `${course.documents.length} documents studied together`} />}>
           {course.documents.length === 0 ? (
             <EmptyState icon={<BookMarked size={30} />} title="Add your PDFs"
                         description="Lecture slides, chapters, past papers: everything this course covers. Chat, notes, quizzes, review and exams then use all of it together. Pick several at once, or drop them anywhere on this page."
@@ -55,11 +60,24 @@ export default function CourseOverview({ course, onEdit, onUpload, uploading, ha
                         } />
           ) : (
             <>
+              {/* the exam: how far off it is, and (in its last two weeks, on a plan with Review) what Review does about it */}
+              <p className="course-exam" data-near={(countdown && days! <= EXAM_WINDOW_DAYS) || undefined}>
+                <span>
+                  <CalendarClock size={16} aria-hidden="true" />
+                  {countdown ? (
+                    <><b>{countdown}</b> ({examDay(course.exam_date!)}).{days! <= EXAM_WINDOW_DAYS && hasReview && (days ? " Until then, Review also brings up the cards that would come back after it." : " Review brings up the cards that would come back after it.")}</>
+                  ) : course.exam_date && days !== null ? <>The exam was on {examDay(course.exam_date)}.</> : "No exam date yet."}
+                </span>
+                <Button size="sm" className="course-exam__set" onClick={onEdit} aria-label={countdown ? "Change the exam date" : undefined}>
+                  {countdown ? "Change" : course.exam_date ? "Set the next one" : "Set an exam date"}
+                </Button>
+              </p>
+
               <section aria-labelledby="course-progress-title">
                 <h3 id="course-progress-title" className="course-h">Progress</h3>
                 {/* The same grid as the tiles (4 across, 2 on a phone) at a tile's height, so nothing below moves when
                     the numbers arrive. (Skeleton's own inline height wins over a class: it is passed as a prop.) */}
-                {!p ? (
+                {error ? <ErrorState error={error} onRetry={() => setTries((n) => n + 1)} /> : !p ? (
                   <div className="course-tiles" aria-label="Loading progress" role="status">
                     {[0, 1, 2, 3].map((i) => <Skeleton key={i} height="var(--course-tile-h)" className="rounded-[var(--radius-lg)]" />)}
                   </div>
@@ -126,8 +144,6 @@ export default function CourseOverview({ course, onEdit, onUpload, uploading, ha
               </section>
             </>
           )}
-        </div>
-      </div>
-    </div>
+    </StudyPane>
   );
 }

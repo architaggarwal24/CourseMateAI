@@ -2,7 +2,7 @@
 import { requireUser } from "@/server/context";
 import { rateLimit, readJson } from "@/server/http";
 import { api } from "@/server/route";
-import { setRelaxedClock } from "@/server/game/arena";
+import { setRelaxedClock } from "@/server/game/battle-create";
 
 export const dynamic = "force-dynamic";
 

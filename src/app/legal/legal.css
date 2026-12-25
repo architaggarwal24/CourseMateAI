@@ -1,5 +1,5 @@
 /* The policy pages: plain, readable text on the app's surface. */
-/* inside the public site's frame (.landing, Stage 9): the site header and footer come from SiteChrome */
+/* inside the public site's frame (.landing): the site header and footer come from SiteChrome */
 .legal { padding: var(--space-6) var(--space-4) var(--space-8); color: var(--color-text-secondary); }
 .legal__nav { max-width: 46rem; margin: 0 auto var(--space-6); display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
 .landing .legal__nav a { color: var(--color-text-secondary); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }

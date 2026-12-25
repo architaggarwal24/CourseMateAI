@@ -97,7 +97,7 @@ describe("chiptune sound", () => {
     expect(music.playing).toBe(null);
   });
 
-  it("the Hero world's lobby music plays in the background; a fight's track takes over and hands back (two worlds, Stage 4)", () => {
+  it("the Hero world's lobby music plays in the background; a fight's track takes over and hands back", () => {
     vi.useFakeTimers();
     music.background("lobby");
     expect(music.playing).toBe("lobby");

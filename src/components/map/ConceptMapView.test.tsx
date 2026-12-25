@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { json, urlOf } from "@/test/sse";
+import { json } from "@/test/sse";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn(), dismiss: vi.fn() }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<typeof import("@/components/ui/Toast")>()), toast: toasts }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<typeof import("@/lib/toast")>()), toast: toasts }));
 
 import ConceptMapView from "./ConceptMapView";
 
@@ -23,9 +23,9 @@ const BUILDING = { ...NONE, status: "building", stage: "Mapping the concepts and
 
 function server(gets: unknown[], opts: { locked?: boolean } = {}) {
   const log = { gets: 0, posts: 0 };
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(urlOf(input));
-    const method = (typeof input === "object" && "method" in input ? input.method : init?.method) ?? "GET";
+  vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+    const url = new URL(req.url);
+    const method = req.method;
     if (url.pathname !== "/api/v1/concept-map") throw new Error(`unexpected ${url.pathname}`);
     if (opts.locked) {
       return json(403, { error: { code: "feature_locked", message: "The concept map comes with the Sage plan.", action: null,
@@ -64,8 +64,8 @@ describe("concept map", () => {
   it("while the server makes the map inside the POST, the page polls GET and shows its progress line", async () => {
     let finish!: () => void;
     const log = { gets: 0 };
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const method = (typeof input === "object" && "method" in input ? input.method : init?.method) ?? "GET";
+    vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+      const method = req.method;
       if (method === "POST") { await new Promise<void>((r) => { finish = r; }); return json(200, READY); }
       log.gets += 1;
       return json(200, log.gets === 1 ? NONE : BUILDING);
@@ -76,6 +76,13 @@ describe("concept map", () => {
     finish();
     expect(await screen.findByRole("group", { name: "Concept map: 4 concepts" }, { timeout: 4000 })).toBeTruthy();
   }, 15000);
+
+  it("names a place the way its file does: a slide in a PowerPoint, not a page", async () => {
+    server([{ ...READY, documents: [{ id: "d1", name: "cells.pptx", status: "ready" }] }]);
+    render(<ConceptMapView documentId="d1" />);
+    fireEvent.keyDown(within(await screen.findByRole("group", { name: /Concept map/ })).getAllByRole("button")[0], { key: "Enter" });
+    expect(screen.getByRole("region", { name: "ATP" }).textContent).toContain("explained on slide 2");
+  });
 
   it("moves between linked stars with the arrow keys and opens a concept's actions", async () => {
     server([READY]);

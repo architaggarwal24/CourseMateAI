@@ -1,0 +1,8 @@
+// For `npx knip` (unused files, exports and dependencies). Not a dependency of the project: run it when cleaning up.
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  // run by hand or by a tool, not imported by the app
+  "entry": ["open-next.config.ts", "public/sw.js", "scripts/*.{mjs,ts}"],
+  // comes with better-auth (always the same version); one test makes a sign-in code with it
+  "ignoreDependencies": ["@better-auth/utils"]
+}

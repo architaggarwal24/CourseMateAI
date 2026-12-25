@@ -3,25 +3,24 @@
 import { forwardRef, type ButtonHTMLAttributes, type PointerEvent } from "react";
 import { Check, Loader2, X } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
-import { ripple, sparkBurst } from "@/components/fx/motion";
+import { ripple, sparkBurst } from "@/lib/motion";
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost" | "link" | "reward";
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: "sm" | "md" | "lg";
   /** Shows a spinner, disables the button and sets aria-busy. The label stays so the width does not jump. */
   loading?: boolean;
   /** For a square button that holds only an icon (give it an aria-label). */
   icon?: boolean;
-  /** Full-width block button. */
   block?: boolean;
   /** Toggle buttons (a choice in a group): sets aria-pressed. */
   pressed?: boolean;
   /** A burst of sparks from the click point (celebratory actions: claim, buy, summon). Defaults on for "reward". */
   sparks?: boolean;
   /**
-   * A short confirm state after the action (redesign Stage 2): "success" pops a check, "error" a cross and a small
+   * A short confirm state after the action: "success" pops a check, "error" a cross and a small
    * shake. The label stays, so the width does not jump. Drive it with useFeedback().
    */
   feedback?: "success" | "error";

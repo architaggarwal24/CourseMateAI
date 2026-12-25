@@ -6,7 +6,7 @@ import type { ActiveEffect, EffectKind, Question } from "@/lib/arena/types";
 
 const ICON: Record<EffectKind, IconType> = {
   dot: Flame, clock: Snowflake, lock: Lock, silence: VolumeX, curse: Ban, weaken: ArrowDown, blind: EyeOff, fog: CloudFog,
-  shuffle: Shuffle, sap: Zap, drain: Zap,
+  shuffle: Shuffle, sap: Zap,
 };
 
 export function EffectIcon({ kind, size = 14 }: { kind: EffectKind; size?: number }) {
@@ -15,7 +15,7 @@ export function EffectIcon({ kind, size = 14 }: { kind: EffectKind; size?: numbe
 }
 
 /**
- * The effects on your champion (Stage 3): an icon each, with the questions it still lasts. A creature's own effect
+ * The effects on your champion: an icon each, with the questions it still lasts. A creature's own effect
  * (its enraged form's) is marked. Said in words for screen readers, never by colour alone.
  */
 export default function EffectChips({ effects }: { effects: ActiveEffect[] | undefined }) {

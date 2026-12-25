@@ -1,9 +1,6 @@
 // The study limits and the PDF storage key, shared by documents, courses and the Trash. Kept in a file that imports
-// nothing so those three can all use them without importing each other in a circle (see
-// src/server/import-cycles.test.ts for what that broke).
+// nothing, so those three can all use them without importing each other in a circle (src/test/import-cycles.test.ts).
 
-/** Courses one account can have. */
-export const MAX_COURSES = 30;
 /** PDFs one course can hold. */
 export const MAX_COURSE_DOCUMENTS = 20;
 

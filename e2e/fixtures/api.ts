@@ -8,8 +8,8 @@ import dailyQuests from "./daily-quests.json";
 import shop from "./shop.json";
 import avatar from "./avatar.json";
 import achievements from "./achievements.json";
-import providers from "./providers.json";
-import apiKey from "./api-key.json";
+import { FEATURES, FEATURE_NAMES, TIER_NAMES } from "../../src/lib/account/plan-tiers";
+import { limits, plansCatalog } from "../../src/server/plans";
 
 export const DOCUMENT = {
   id: "doc-1", filename: "Cell Biology.pdf", file_hash: "abc123", status: "ready", error: null, chunks: 42,
@@ -19,7 +19,7 @@ export const DOCUMENT = {
 export const DOCUMENT_2 = {
   ...DOCUMENT, id: "doc-2", filename: "Organic Chemistry.pdf", file_hash: "def456", chunks: 31, last_used_at: "2026-10-14T09:00:00Z",
 };
-/** Phase 3 Stage 3B: a course over both documents (GET /courses, and its record through GET /documents/{id}). */
+/** A course over both documents (GET /courses, and its record through GET /documents/{id}). */
 export const COURSE = {
   id: "course-1", name: "Life sciences", description: "Midterm: cells and molecules", created_at: "2026-10-16T09:00:00Z",
   updated_at: "2026-10-16T09:00:00Z", ready: 2,
@@ -51,28 +51,11 @@ const CONCEPT_MAP = {
     ["osmosis", "cell membrane", "crosses"], ["glycolysis", "krebs cycle", "feeds"]].map(([source, target, label]) => ({ source, target, label })),
 };
 
-/** Phase 3 Stage 4a: the plans (GET /plans) and the account's use of its plan (GET /account/usage). */
-const lim = (documents: number, pdf_mb: number, ai_calls_day: number, tokens_month: number, courses: number) =>
-  ({ documents, pdf_mb, ai_calls_day, tokens_month, courses });
-export const PLANS = {
-  invite_only: false, managed_ai: true, payments_enabled: false, currency: "INR",
-  plans: [
-    { tier: "apprentice", name: "Apprentice", tagline: "Try every core tool on a few PDFs.", price_month: 0, price_year: 0, currency: "INR",
-      limits: lim(3, 10, 25, 300000, 0), features: [], highlights: ["Chat, quizzes, notes and flashcards", "The arena and your champion"] },
-    { tier: "scholar", name: "Scholar", tagline: "For a semester: more PDFs and the daily review queue.", price_month: 149, price_year: 1490, currency: "INR",
-      limits: lim(15, 25, 150, 3000000, 0), features: ["review_queue"], highlights: ["Everything in Apprentice", "Spaced-repetition review"] },
-    { tier: "sage", name: "Sage", tagline: "Courses, exams, the concept map and the PDF viewer.", price_month: 299, price_year: 2990, currency: "INR",
-      limits: lim(50, 50, 400, 10000000, 10), features: ["review_queue", "exam_mode", "courses", "concept_map", "pdf_viewer"],
-      highlights: ["Everything in Scholar", "Courses across PDFs", "Mock exams with a report", "Concept map and PDF viewer"] },
-    { tier: "archmage", name: "Archmage", tagline: "Everything, with the most room and the strongest models.", price_month: 599, price_year: 5990, currency: "INR",
-      limits: lim(150, 50, 1200, 30000000, 30), features: ["review_queue", "exam_mode", "courses", "concept_map", "pdf_viewer"],
-      highlights: ["Everything in Sage", "Strongest models first", "The largest limits"] },
-  ],
-};
+/** The plans (GET /plans), and the account's use of its plan (GET /account/usage). */
+export const PLANS = { payments_enabled: false, currency: "INR", plans: plansCatalog({}) };
 const USAGE = {
-  tier: "scholar", tier_name: "Scholar", source: "invite", expires_at: "2026-12-04T09:00:00+00:00", limits: lim(15, 25, 150, 3000000, 0),
+  tier: "scholar", tier_name: "Scholar", source: "invite", expires_at: "2026-12-04T09:00:00+00:00", limits: limits("scholar", {}),
   used: { ai_calls_day: 126, tokens_month: 412000, documents: 1, courses: 0 },
-  own_key: { active: false, exempt: true, calls_today: 0, tokens_month: 0 },
   resets: { ai_calls_day: "2026-11-05T00:00:00+00:00", tokens_month: "2026-12-01T00:00:00+00:00" },
   history: [{ day: "2026-11-04", ai_calls: 126, tokens: 41000 }],
   ai_budget: { limited: true, share: 0.62, resets_at: "2026-11-05T00:00:00+00:00" },
@@ -91,9 +74,9 @@ export interface MockOptions {
   /** Level 5+ with coins, so the shop, inventory and the arena have something to show. */
   advanced?: boolean;
   documents?: typeof DOCUMENT[];
-  /** Stage C1: a champion who just joined and is waiting for their unlock ceremony. */
+  /** a champion who just joined and is waiting for their unlock ceremony. */
   ceremony?: string;
-  /** Stage S1: an item made unlocked and affordable, to buy in the shop. */
+  /** an item made unlocked and affordable, to buy in the shop. */
   buyable?: string;
   /** "You've been upgraded": a plan notice waiting in GET /hud until POST /account/plan-notice marks it shown. */
   planNotice?: Record<string, unknown>;
@@ -136,7 +119,7 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
   // The account's champion (GET / PUT /avatar/champion): one per page, like the server keeps one per account.
   const champion = { champion_id: "kaien", chosen: false };
   const worn = shop.equipped as Record<string, string | undefined>;
-  // Each champion's level, kit and mastery skins (Phase 3 Stage 2), as GET /avatar/champion sends them.
+  // Each champion's level, kit and mastery skins, as GET /avatar/champion sends them.
   const kit = (passive: string, ultimate: string) => ({ passive: { name: passive, text: `${passive}'s rule.` }, ultimate: { name: ultimate, text: `${ultimate}'s effect.` } });
   const mastery = (id: string) => [
     { id: `mastery_${id}_outfit`, slot: "armor", level: 3 }, { id: `mastery_${id}_head`, slot: "headgear", level: 6 }, { id: `mastery_${id}_weapon`, slot: "weapon", level: 10 },
@@ -148,14 +131,14 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
   const championProgress = Object.fromEntries(Object.entries(KITS).map(([id, [p, u]]) => [id, {
     xp: id === "kaien" ? 120 : 0, level: id === "kaien" ? 2 : 1, level_xp: id === "kaien" ? 100 : 0, next_level_xp: id === "kaien" ? 250 : 100,
     battles: id === "kaien" ? 3 : 0, wins: id === "kaien" ? 2 : 0, mastery: mastery(id), kit: { ...kit(p, u), weakness: { name: `${p} Flaw`, text: `${p} has a cost.` } },
-    // champion mastery (Phase 1): Kaien part-way, with one challenge done
+    // champion mastery: Kaien part-way, with one challenge done
     mastery_pct: id === "kaien" ? 8 : 0, passive_learnable: false, mastered: false,
     challenges: [
       { id: "win10", text: "Win 10 fights", progress: id === "kaien" ? 2 : 0, target: 10, done: false },
       { id: "right100", text: "Answer 100 questions right in fights", progress: id === "kaien" ? 100 : 0, target: 100, done: id === "kaien" },
     ],
     signature: { weapon: `mastery_${id}_weapon`, perk: { name: `${p} Edge`, text: `${p}, a little stronger.` }, finisher: `${u} Finale`, owned: false, worn: false },
-    // Stage C1 locks: Asha, Brak and Mira have joined; Vex waits on Bestiary tier IV, Thorne on level 25
+    // Asha, Brak and Mira have joined; Vex waits on Bestiary tier IV, Thorne on level 25
     unlock: id === "vex" ? { unlocked: false, celebrated: false, source: null, how: "Beat every creature in Bestiary tier IV", have: 0, need: 2, reward: { xp: 600, coins: 400 } }
       : id === "thorne" ? { unlocked: false, celebrated: false, source: null, how: "Reach level 25", have: 7, need: 25, reward: { xp: 500, coins: 300 } }
       : { unlocked: true, celebrated: id !== ceremony, source: id === "kaien" ? "free" : "tier1", how: id === "kaien" ? "Free" : "Beat every creature in Bestiary tier I", have: 4, need: 4, reward: { xp: 150, coins: 100 } },
@@ -215,12 +198,8 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
   };
 
   let chestOpened = false;
-  const entitlements = { tier: "archmage", tier_name: "Archmage", features: {
-    review_queue: { enabled: true, name: "Spaced-repetition review", required_tier: "scholar", required_tier_name: "Scholar" },
-    exam_mode: { enabled: true, name: "Exam mode", required_tier: "sage", required_tier_name: "Sage" },
-    courses: { enabled: true, name: "Courses", required_tier: "sage", required_tier_name: "Sage" },
-    concept_map: { enabled: true, name: "Concept map", required_tier: "sage", required_tier_name: "Sage" },
-    pdf_viewer: { enabled: true, name: "PDF viewer", required_tier: "sage", required_tier_name: "Sage" } } };
+  const entitlements = { tier: "archmage", tier_name: TIER_NAMES.archmage, features: Object.fromEntries(Object.entries(FEATURES).map(([f, tier]) =>
+    [f, { enabled: true, name: FEATURE_NAMES[f as keyof typeof FEATURES], required_tier: tier, required_tier_name: TIER_NAMES[tier] }])) };
   const iv = { "1": 60, "2": 330, "3": 600, "4": 8 * 86400 };
   let reviewQueue = signedIn ? [
     { id: 1, front: "Which organelle makes most of the cell's ATP?", back: "Mitochondria", explanation: "Oxidative phosphorylation runs on the inner membrane.",
@@ -233,7 +212,7 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
   const removedCards = new Map<number, (typeof reviewQueue)[number]>();
   const reviewStats = () => ({ due: reviewQueue.length, learning: 0, review: reviewQueue.filter((i) => i.reps > 0).length,
     new: reviewQueue.filter((i) => !i.reps).length, new_waiting: 0, new_left_today: 19, reviewed_today: reviewedToday,
-    total: 2, by_source: { flashcard: 0, arena: 1, quiz: 1, exam: 0 }, next_due_at: "2026-11-12T09:00:00+00:00", locked: false });
+    total: 2, by_source: { flashcard: 0, arena: 1, quiz: 1, exam: 0 }, next_due_at: "2026-11-12T09:00:00+00:00" });
 
   type EQ = { index: number; question: string; options: string[]; answer: string | null; flagged: boolean };
   const EXAM_QS = [
@@ -263,7 +242,7 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
 
   // Nothing outside the app is fetched (web fonts, images): the run is the same offline.
   await page.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(url.hostname), (route) => route.abort());
-  // Better Auth (Stage 4.1): sign-up needs the emailed code; a wrong password is refused.
+  // Better Auth: sign-up needs the emailed code; a wrong password is refused.
   await page.route("**/api/auth/**", async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\/api\/auth/, "");
     if (path === "/sign-up/email") return json(route, 200, { token: null, user: { id: "3", email: "alice@example.com" } });
@@ -284,7 +263,7 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
     if (path === "/daily-quests") return json(route, 200, dailyQuests);
     if (path === "/shop") return json(route, 200, { ...shopData, champion_id: champion.champion_id });
     if (path === "/avatar") return json(route, 200, { ...avatar, champion_id: champion.champion_id, champion_chosen: champion.chosen });
-    // The quest board (Stage Q1): a trial half done, a hunt ready to claim (it finds the Minotaur's lost page),
+    // The quest board: a trial half done, a hunt ready to claim (it finds the Minotaur's lost page),
     // and Kaien's first chapter.
     if (path === "/shop/purchase" && method === "POST") {
       const id = (route.request().postDataJSON() as { item_id: string }).item_id;
@@ -295,7 +274,7 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
       shopData.coins = progress.coins;
       return json(route, 200, { ok: true, item_id: id, coins: progress.coins, message: "Purchased" });
     }
-    // Stage R3: the daily chest (ready to open; opening it pays coins and a potion)
+    // the daily chest (ready to open; opening it pays coins and a potion)
     if (path === "/chest") return json(route, 200, { available: !chestOpened, day: "2026-11-08", streak: chestOpened ? 3 : 2, bonus_pct: 20 });
     if (path === "/chest/open" && method === "POST") {
       if (chestOpened) return json(route, 409, { error: { code: "chest_opened", message: "You've opened today's chest.", action: null, details: null } });
@@ -303,7 +282,7 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
       progress.coins += 54;
       return json(route, 200, { ok: true, streak: 3, bonus_pct: 20, coins: 54, items: [{ id: "potion_health_small", name: "Health Potion", kind: "potion" }], totals: { coins: progress.coins, total_xp: 1450, level: 7 } });
     }
-    // Stage A2: victory emotes (three free, one bought, the rest locked)
+    // victory emotes (three free, one bought, the rest locked)
     if (path === "/emotes") return json(route, 200, { emotes: [
       ...["emote_gg", "emote_bow", "emote_flex"].map((id) => ({ id, name: id.slice(6).toUpperCase(), owned: true, how: "Free" })),
       { id: "emote_laugh", name: "Laugh", owned: true, how: "Shop: 150 coins" },
@@ -349,7 +328,7 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
       }
       return json(route, 200, championState());
     }
-    // The Bestiary (Stage B1): tier I open, the Minotaur beaten (its bane written in), the Hydra's page still dark.
+    // The Bestiary: tier I open, the Minotaur beaten (its bane written in), the Hydra's page still dark.
     if (path === "/bestiary") {
       const TIER: Record<string, number> = { minotaur: 1, cyclops: 1, oni: 1, kitsune: 1, naga: 2, rakshasa: 2, sphinx: 2, fenrir: 2, hydra: 3, kraken: 3, ammit: 3, simurgh: 4, jormungandr: 4 };
       const NAMES: Record<string, [string, string]> = { minotaur: ["Minotaur", "Greek"], cyclops: ["Cyclops", "Greek"], oni: ["Oni", "Japanese"], kitsune: ["Kitsune", "Japanese"] };
@@ -371,10 +350,8 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
       });
     }
     if (path === "/achievements") return json(route, 200, achievements);
-    if (path === "/providers") return json(route, 200, providers);
-    if (path === "/auth/api-key") return json(route, 200, apiKey);
-    // Stage 4.1: accounts on the Worker.
-    if (path === "/auth/config") return json(route, 200, { google: false, email_delivery: true, verification_required: true, invite_only: false });
+    // accounts on the Worker.
+    if (path === "/auth/config") return json(route, 200, { google: false, github: false, email_delivery: true, verification_required: true, turnstile_site_key: null });
     if (path === "/admin/users") return json(route, 200, { users: ADMIN_USERS, total: ADMIN_USERS.length, offset: 0, limit: 25 });
     if (path === "/admin/invites") return json(route, 200, { invites: INVITES });
     if (/^\/admin\/users\/\d+\/plan$/.test(path) && method === "PUT") {
@@ -406,7 +383,7 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
       budget_today: { "plan:apprentice": { spent_usd: 0.12, reserved_usd: 0 }, global: { spent_usd: 0.42, reserved_usd: 0 } } });
     if (path === "/auth/check-username") return json(route, 200, { available: true });
     if (path === "/documents") return json(route, 200, { documents: signedIn ? documents : [] });
-    // The free tools (SEO stage 3): a result for each tool, no account needed
+    // The free tools: a result for each tool, no account needed
     if (path === "/tools/run" && method === "POST") {
       const tool = (route.request().postDataJSON() ?? {}).tool;
       if (tool === "flashcards") return json(route, 200, { tool, remaining: 4, cards: [
@@ -448,7 +425,6 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
     if (path === "/arena/runs/active") return json(route, 200, { ok: true, run: null });
     if (path === "/arena/power") return json(route, 200, { ok: true, power: { power: 30, from_score: 10, from_hunts: 10, best_scores: [], hunted: ["minotaur", "cyclops"] },
       rush: { unlocked: false, hunted: 2, need: 3, bosses: [], wins: 0, best: null }, survival: { best: null }, active: null });
-    if (path === "/arena/gauntlets/active") return json(route, 200, { ok: true, gauntlet: null });
     if (path === "/arena/season") return json(route, 200, { ok: true, season: { id: "finals", name: "Finals Week", tagline: "The Exam Warden rises from everything you studied this month.",
       boss: "sphinx", boss_name: "The Exam Warden", stage: "exam-hall", tint: "#fde68a", reward: { xp: 200, coins: 250 } }, ready: true, concepts: ["ATP", "DNA", "RNA"], needed: 3, beaten: false });
     if (path === "/adventurer") return json(route, 200, { ok: true, name: "alice", champion: "kaien", level: 7, streak: 4, power: 58, survival_best: 7, rush_wins: 1,
@@ -459,11 +435,11 @@ export async function mockApi(page: Page, { signedIn = true, advanced = true, do
     if (path === "/arena/battles/active") return json(route, 200, { ok: true, battle: null });
     if (path === "/history") return json(route, 200, { history: [] });
 
-    // Phase 3 Stage 3A: the plan, and a small review queue that empties as it is graded.
+    // the plan, and a small review queue that empties as it is graded.
     if (path === "/entitlements") return json(route, 200, entitlements);
     if (path === "/review/stats") return json(route, 200, reviewStats());
     if (path === "/review/queue") return json(route, 200, { ok: true, items: reviewQueue, stats: reviewStats() });
-    // Round 7: Remove hides a card (until it's missed again); POST puts it back (Undo)
+    // Remove hides a card (until it's missed again); POST puts it back (Undo)
     const cardPath = path.match(/^\/review\/cards\/(\d+)$/);
     if (cardPath && (method === "DELETE" || method === "POST")) {
       const id = Number(cardPath[1]);

@@ -2,7 +2,7 @@
 
 > Paste this file at the start of a new chat. It covers how the owner works, what the app is, what has been built,
 > and what's left (the top 5 first). Deep detail lives in the code comments and the other files in `docs/`.
-> Last updated: 24 Dec 2026 (after the redesign: three looks, the night-desk public site, script rules, browser tests in CI).
+> Last updated: 25 Dec 2026 (after the redesign, the research pass, and its follow-up: exam dates and the radio's volume).
 
 ---
 
@@ -68,12 +68,15 @@ aspirants, and college students anywhere). Live at <https://coursemateai.archita
 
 - One **Next.js 16.4** app (App Router, Turbopack, React 19, TypeScript, Tailwind 4) on **Cloudflare Workers** via
   OpenNext. This Next has breaking changes: read `node_modules/next/dist/docs/` before using an API (AGENTS.md).
-- **Cloudflare:** D1 through Drizzle (22 migrations), R2 for PDFs, Vectorize + Workers AI, Cloudflare Email.
+- **Cloudflare:** D1 through Drizzle (29 migrations, 0000 to 0028), R2 for PDFs, Vectorize + Workers AI, Cloudflare Email.
 - **Better Auth** for accounts. **AI:** hand-written clients for Gemini, OpenAI, Anthropic, NVIDIA NIM and Ollama Cloud,
   routed per plan and job (fast / strong / premium / small, set in Admin), with fallbacks, metering and a daily
   spend cap.
-- **Tests:** vitest (1,865 tests in 167 files, `src/**` only) and Playwright (29 specs) with axe, against a mocked
+- **Tests:** vitest (2,559 tests in 219 files, `src/**` only) and Playwright (43 specs) with axe, against a mocked
   API (`e2e/fixtures/api.ts`). The specs run in the Current look; `E2E_LOOK=lamplight` runs them in the room.
+- **Browsers:** `browserslist` in `package.json` is the floor (Chrome and Edge 111, Firefox 115, Safari 16.4). Check a
+  newer browser feature against it before using it in `src/components`, `src/hooks` or `src/lib`. `npx knip` reports
+  unused files and exports (`knip.jsonc`); it reports none today.
 - **Layout:** `src/app` routes only (thin); `src/server/<feature>` the Worker; `src/components/<feature>`;
   `src/lib/<feature>` browser logic and public-site content; `src/hooks`; `e2e`; `migrations`; `docs`. Components
   PascalCase, hooks `useX.ts`, the rest kebab-case; tests sit beside their file.
@@ -103,6 +106,8 @@ aspirants, and college students anywhere). Live at <https://coursemateai.archita
 | 14–15 Nov | SEO pass | See below. |
 | Dec | Redesign | Lamplight, Custom and its studio next to the frozen Current look; the public site as a night desk (`DESIGN.md`). Terms checked on the server, a hash-based CSP (`scripts/csp.mjs`), browser tests on GitHub. |
 | 24–25 Dec | Research pass + cleanup | What the research says a study app should do, checked against the app (`docs/research-notes.md`): the relaxed clock (`POST /api/v1/arena/clock`, migration 0027), a wrong answer's verdict that stays long enough to read, the tutor offered on a card forgotten four times, the daily review worth 150 XP. Arena layout fixes. Cleanup: about 390 exports nothing imported made private, dead code and files removed, shared hooks (`useSavedSessions`, `useOpenCitation`, `useDocumentOutcome`), and `scripts/dedupe-chunks.mjs` took the Worker from 2.9 to 2.44 MB gzip. |
+| 25 Dec | Research follow-up | A course can have an exam date (`courses.exam_date`, migration 0028): counted down on the course and on Today, and in its last two weeks Review brings forward the cards that would come back after it, a fair share a day (`examAhead` in `server/study/review.ts`, `review_logs.early`). Radio and focus sounds have three volumes (`lib/sound/ambient.ts`, `VolumeKnob`, `VolumeSwitch`). The last unused exports are gone (knip reports none) and the browser floor is written down. |
+| 25 Dec | Shop bonuses, one fighter a run, bug hunt | Arena hints and streak freezes from worn gear work; one champion fights a whole expedition, Boss Rush or Survival (migration 0029: `kit_json`, `streak_gear_on`). A bug hunt through the server and the main screens: every promise a kit, relic, mount or quest makes checked against the code, thousands of random turns played, each fault fixed with a test. A course's weak spots now include its PDFs' (`studiedOn` in `server/study/hash.ts`), weekly trials count from the week's first deed (`server/game/trials.ts`), and an exam is graded in a few database trips (`recordAll` in `server/study/mastery.ts`). The fight scene keeps real time however few frames a device draws (`lib/pixel/fight.ts`), so a slow phone sees the finisher and VICTORY before the result screen. |
 
 **The SEO pass (research doc: "CourseMateAI SEO Research and Plan", a Claude Doc):**
 1. **Technical (done):** `siteJsonLd` (Organization, WebSite, WebApplication with INR offers), `lastModified` on every
@@ -159,8 +164,8 @@ Also on 15 Nov: `README.md` for GitHub, and a log hint when a D1 table is missin
 - **Product:** review days are UTC while quests and streaks use local days (for India that is a 5:30 am turnover,
   close to Anki's 4 am: `docs/research-notes.md`); the concept map is built in one long
   request (Worker time limits); D1 has no transactions, so every "exactly once" step is a compare-and-set.
-- **Code:** misleading leftover names (`--glass-*`, `.text-gradient`, `text-ink-gold`); `lib/api/generated/schema.d.ts`
-  is kept by hand (a guard test checks every path has a route).
+- **Code:** misleading leftover names (`--glass-*`, `.text-gradient`, `text-ink-gold`).
+  The browser names API routes as text; `lib/api/paths.test.ts` checks each has a route that answers the method.
 - **Local setup:** a fresh clone has an empty local database; run `npm run db:migrate:local` before `npm run dev`
   (the README says so).
 
@@ -177,8 +182,10 @@ an exam date on each course that Review plans towards (`docs/research-notes.md`,
 - In the sandbox, Playwright needs
   `PW_CHROMIUM_PATH=$(ls -d /opt/pw-browsers/chromium_headless_shell-1243/*/)chrome-headless-shell`. The full vitest
   run takes about 11 minutes there; run it in the background.
-- **Guard tests:** `flat.test.ts` (no gradients, blur, coloured glows), `icons.test.tsx`, `study-screens.test.ts`,
-  `kit-usage.test.ts`, `import-cycles.test.ts`, `queries.test.ts` (D1 round trips per hot route), `perf.test.ts`, the
+- **Guard tests:** rules for the whole codebase live in `src/test` (`house-rules`, `import-cycles`, `signs`, `public-bundle`,
+  `shell-bundle`, `repo-files`); also `flat.test.ts` (no gradients, blur, coloured glows), `icons.test.tsx`,
+  `queries.test.ts` (D1 round trips per hot route), `perf.test.ts`, `account/export.test.ts` (every table with a
+  person's data is in the download, or on the list of what is left out and why), the
   ban on `console.*` in server code (use `server/log.ts`), and the legal dates tied together (`lib/legal.ts`).
 - Call `settle(page)` before every axe scan; never fade text with `opacity`.
 - **Themes:** `html[data-mode]` light/dark; `[data-theme="play"]` is Hero. Use `--color-text*`, not `--color-fg*`.

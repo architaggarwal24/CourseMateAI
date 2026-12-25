@@ -3,24 +3,23 @@
 import { useState } from "react";
 import { Clock, Trash2, X, Plus } from "@/components/ui/icons";
 import { Button, EmptyState, Tabs } from "@/components/ui";
-import { MODE_META, formatWhen, modeMeta } from "./session-meta";
+import { useRouter } from "next/navigation";
+import { ROUTES } from "@/lib/routes";
+import { STUDY_TOOLS, type SessionMeta, type StudyTool } from "@/lib/study/sessions";
+import { HISTORY_FILTERS, TOOL_ICON, formatWhen, type HistoryFilter } from "./session-meta";
 import { useSavedSessions } from "@/hooks/useSavedSessions";
 
-interface HistoryPanelProps {
-  /** Which tab to show by default ("all" | "chat" | "quiz" | "notes" | "flashcards") */
-  activeMode?: string;
-  /** Called when user clicks a session to restore it */
-  onSelect: (sessionId: string, type: string) => void;
-  /** Called when user clicks "+ New" */
-  onNew: () => void;
-  onClose: () => void;
-}
-
-const TABS = ["all", "chat", "quiz", "notes", "flashcards"] as const;
-type PanelTab = typeof TABS[number];
-
-export default function HistoryPanel({ activeMode = "all", onSelect, onNew, onClose }: HistoryPanelProps) {
-  const [tab, setTab] = useState<PanelTab>(TABS.includes(activeMode as PanelTab) ? (activeMode as PanelTab) : "all");
+/** The saved sessions beside a study tool. One of this tool's, on this course or PDF, opens here (`onSelect`); any other
+ *  opens in its own tool, on what it was made on. */
+export default function HistoryPanel({ tool, documentId, onSelect, onNew, onClose }: {
+  tool: StudyTool; documentId?: string; onSelect: (sessionId: string) => void; onNew: () => void; onClose: () => void;
+}) {
+  const router = useRouter();
+  const open = (id: string, meta: SessionMeta) => {
+    if (meta.type === tool && (!meta.doc || meta.doc === documentId)) onSelect(id);
+    else router.push(ROUTES.studyTab(meta.type, id, meta.doc ?? documentId));
+  };
+  const [tab, setTab] = useState<HistoryFilter>(tool);
   const { sessions: visible, remove: handleDelete } = useSavedSessions();
   const filtered = tab === "all" ? visible : visible.filter(([, m]) => m.type === tab);
 
@@ -39,9 +38,9 @@ export default function HistoryPanel({ activeMode = "all", onSelect, onNew, onCl
       <Tabs
         label="History filter"
         value={tab}
-        onChange={(id) => setTab(id as PanelTab)}
+        onChange={(id) => setTab(id as HistoryFilter)}
         className="px-2 [&_.ui-tab]:px-2.5 [&_.ui-tab]:text-xs"
-        tabs={TABS.map((t) => ({ id: t, label: t === "all" ? "All" : MODE_META[t].label }))}
+        tabs={HISTORY_FILTERS.map(([id, label]) => ({ id, label }))}
       />
 
       <div className="flex-1 overflow-y-auto">
@@ -50,15 +49,15 @@ export default function HistoryPanel({ activeMode = "all", onSelect, onNew, onCl
         ) : (
           <ul className="m-0 list-none p-0">
             {filtered.map(([id, meta]) => {
-              const mode = modeMeta(meta.type);
+              const label = STUDY_TOOLS[meta.type];
               const when = formatWhen(meta.updated);
               return (
                 <li key={id} className="history-item group relative border-b border-[color:var(--color-border)] last:border-0">
-                  <button type="button" onClick={() => onSelect(id, meta.type)}
+                  <button type="button" onClick={() => open(id, meta)}
                           className="block w-full px-4 py-3 pr-11 text-left">
                     <span className="flex items-center gap-2 text-xs text-fg-muted">
-                      <span className="text-fg-2">{mode.icon(14)}</span>
-                      <span className="font-medium text-fg-2">{mode.label}</span>
+                      <span className="text-fg-2">{TOOL_ICON[meta.type](14)}</span>
+                      <span className="font-medium text-fg-2">{label}</span>
                       <time dateTime={meta.updated} title={when.full}>{when.text}</time>
                     </span>
                     <span className="mt-1.5 block text-sm leading-[1.5] text-fg line-clamp-2">
@@ -67,7 +66,7 @@ export default function HistoryPanel({ activeMode = "all", onSelect, onNew, onCl
                     {meta.title && <span className="mt-0.5 block text-xs text-fg-muted truncate">{meta.title}</span>}
                   </button>
                   <Button size="sm" variant="ghost" icon onClick={() => handleDelete(id)}
-                          aria-label={`Delete ${mode.label.toLowerCase()} session`} title="Delete session"
+                          aria-label={`Delete ${label.toLowerCase()} session`} title="Delete session"
                           className="absolute right-2 top-2">
                     <Trash2 size={14} />
                   </Button>

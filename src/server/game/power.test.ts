@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { bossPower, huntPower, matchBoss, powerFrom } from "./power";
-import { rushPlan, survivalTarget } from "./gauntlet";
+import { rushPlan, survivalTarget } from "./gauntlet-run";
 
-describe("power level and boss matching (Stage 6)", () => {
+describe("power level and boss matching", () => {
   it("power: a base, the five best score cards (/40), and each creature hunted by its tier", () => {
     expect(powerFrom([], [])).toEqual({ power: 10, from_score: 0, from_hunts: 0 });
     // the five best of six count: (4000+3000+2000+2000+1000)/5 = 2400 -> 60

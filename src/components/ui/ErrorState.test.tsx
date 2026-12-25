@@ -2,49 +2,43 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ApiError, parseApiError } from "@/lib/api/errors";
 import ErrorState from "./ErrorState";
-import { ToastHost, toast } from "./Toast";
+import { ToastHost } from "./Toast";
+import { toast } from "@/lib/toast";
 
 const apiErr = (status: number, code: string, message: string, action: string | null, details: object | null = null, header?: string) =>
   parseApiError(status, { error: { code, message, action, details } }, undefined, header);
 
 /** One row per error code: what is raised, the button it must show, and where that button leads (if it is a link). */
-interface Case { code: string; make: () => Error; button: string; href?: string; callback?: "onRetry" | "onReupload" }
+interface Case { code: string; make: () => Error; button: string; href?: string }
 const CASES: Case[] = [
-  { code: "provider_key_rejected", make: () => apiErr(400, "provider_key_rejected", "Your API key was rejected.", "settings"),
-    button: "Open Settings", href: "/account/settings" },
-  { code: "provider_quota", make: () => apiErr(429, "provider_quota", "You have used up your quota.", "settings",
-      { usage_url: "https://aistudio.google.com/usage", provider: "gemini" }), button: "Check usage", href: "https://aistudio.google.com/usage" },
-  { code: "provider_unreachable", make: () => apiErr(502, "provider_unreachable", "The provider can't be reached.", "retry"),
-    button: "Retry", callback: "onRetry" },
+  { code: "ai_unavailable", make: () => apiErr(502, "ai_unavailable", "The AI can't be reached.", "retry"), button: "Retry" },
   { code: "session_expired", make: () => apiErr(400, "session_expired", "Your document has expired.", "reupload"),
-    button: "Re-upload", callback: "onReupload" },
+    button: "Re-upload", href: "/study" },
   { code: "unauthenticated", make: () => apiErr(401, "unauthenticated", "Please log in.", "relogin"),
-    button: "Log in", href: "/login" },
-  { code: "network_error", make: () => new TypeError("Failed to fetch"), button: "Retry", callback: "onRetry" },
+    button: "Log in", href: "/login?next=%2F" },
+  { code: "network_error", make: () => new TypeError("Failed to fetch"), button: "Retry" },
 ];
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { act(() => toast.dismiss()); cleanup(); vi.useRealTimers(); });
 
 describe.each(["inline ErrorState", "toast.apiError"] as const)("%s", (surface) => {
-  const show = (error: unknown, handlers: { onRetry?: () => void; onReupload?: () => void } = {}) => {
+  const show = (error: unknown, handlers: { onRetry?: () => void } = {}) => {
     if (surface === "inline ErrorState") render(<ErrorState error={error} {...handlers} />);
     else { render(<ToastHost />); act(() => { toast.apiError(error, handlers); }); }
   };
 
   it.each(CASES)("$code offers '$button'", (c) => {
-    const onRetry = vi.fn(), onReupload = vi.fn();
-    show(c.make(), { onRetry, onReupload });
+    const onRetry = vi.fn();
+    show(c.make(), { onRetry });
     const alert = screen.getByRole("alert");
     if (c.code !== "network_error") expect(alert.textContent).toContain((c.make() as Error).message);
     const control = screen.getByRole(c.href ? "link" : "button", { name: c.button });
     if (c.href) {
       expect(control.getAttribute("href")).toBe(c.href);
-      if (c.code === "provider_quota") expect(control.getAttribute("target")).toBe("_blank");
     } else {
       fireEvent.click(control);
-      expect(c.callback === "onRetry" ? onRetry : onReupload).toHaveBeenCalledTimes(1);
-      expect(c.callback === "onRetry" ? onReupload : onRetry).not.toHaveBeenCalled();
+      expect(onRetry).toHaveBeenCalledTimes(1);
     }
   });
 
@@ -67,11 +61,6 @@ describe.each(["inline ErrorState", "toast.apiError"] as const)("%s", (surface) 
   it("rate_limited uses details.retry_after_seconds when the header is absent", () => {
     show(apiErr(429, "rate_limited", "Too many requests.", "retry", { retry_after_seconds: 9 }), { onRetry: vi.fn() });
     expect(screen.getByRole("button", { name: /Retry in 9s/ })).toBeTruthy();
-  });
-
-  it("Re-upload without a handler goes to the Study page", () => {
-    show(apiErr(400, "session_expired", "Gone.", "reupload"));
-    expect(screen.getByRole("link", { name: "Re-upload" }).getAttribute("href")).toBe("/study");
   });
 
   it("an error with no action shows the message and no button", () => {
@@ -106,13 +95,6 @@ describe("toast.apiError specifics", () => {
     act(() => { toast.dismiss(); toast.apiError(apiErr(429, "rate_limited", "Slow.", "retry", null, "20"), { onRetry: vi.fn() }); });
     act(() => { vi.advanceTimersByTime(21000); });
     expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
-  });
-
-  it("can leave out a button the screen is already on (Settings)", () => {
-    render(<ToastHost />);
-    act(() => { toast.apiError(apiErr(400, "provider_key_rejected", "Rejected.", "settings"), { without: ["settings"] }); });
-    expect(screen.getByRole("alert").textContent).toContain("Rejected.");
-    expect(screen.queryByRole("link", { name: "Open Settings" })).toBeNull();
   });
 
   it("a retryable error with nothing to retry shows no button", () => {

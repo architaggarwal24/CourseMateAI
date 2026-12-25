@@ -8,10 +8,13 @@ const nav = vi.hoisted(() => ({ query: "", push: vi.fn(), replace: vi.fn() }));
 
 vi.mock("@/lib/api", async (orig) => ({
   ...(await orig<typeof import("@/lib/api")>()),
-  rawApi: { GET: api.GET, POST: api.POST, PUT: api.PUT }, claimQuest: api.claimQuest, fetchHUD: api.fetchHUD,
+  rawApi: { GET: api.GET, POST: api.POST, PUT: api.PUT },
+}));
+vi.mock("@/lib/game/api", () => ({
+  claimQuest: api.claimQuest, fetchHUD: api.fetchHUD,
   fetchAchievements: vi.fn(async () => ({ achievements: [], unlocked: {}, progress: {} })),
 }));
-vi.mock("@/components/ui/Toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn(), dismiss: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn(), dismiss: vi.fn() } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { username: "ada" } }) }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push, replace: nav.replace }),
@@ -93,8 +96,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);   // (jsdom has no canvas; the avatar just draws nothing)
   nav.query = "tab=shop";
-  useHeroStore.getState().reset();
-  useChampion.getState().reset();
+  useHeroStore.setState(useHeroStore.getInitialState(), true);
+  useChampion.setState(useChampion.getInitialState(), true);
   useHUDStore.setState({ guestMode: false, coins: 250, level: 6, xp: 900, xpInto: 40, xpToNext: 100, streakDays: 4, quests: [], buffs: {}, _epoch: 0, _seq: 0, _lastRefresh: Date.now() });
   startServer();
 });
@@ -162,7 +165,7 @@ describe("<PlayArea />", () => {
     const shopReads = () => api.GET.mock.calls.filter(([p]) => p === "/shop").length;
     const readsBefore = shopReads();
     fireEvent.click(within(card()).getByRole("button", { name: "Buy" }));
-    // Stage S1: a "Buy it?" screen first (what it costs, what's left), then a reveal once it's bought
+    // a "Buy it?" screen first (what it costs, what's left), then a reveal once it's bought
     const ask = await screen.findByRole("dialog", { name: "Buy New Hat?" });
     expect(within(ask).getByTestId("buy-confirm").textContent).toMatch(/After/);
     fireEvent.click(within(ask).getByRole("button", { name: /^Buy for/ }));
@@ -279,7 +282,7 @@ describe("<PlayArea />", () => {
   });
 });
 
-describe("<PlayArea />: champion levels and mastery skins (Phase 3 Stage 2)", () => {
+describe("<PlayArea />: champion levels and mastery skins", () => {
   const progress = (over: Record<string, any> = {}) => ({
     xp: 120, level: 2, level_xp: 100, next_level_xp: 250, battles: 4, wins: 2,
     mastery: [{ id: "mastery_kaien_head", slot: "headgear", level: 3 }, { id: "mastery_kaien_weapon", slot: "weapon", level: 6 }],
@@ -309,7 +312,7 @@ describe("<PlayArea />: champion levels and mastery skins (Phase 3 Stage 2)", ()
     const kit = await screen.findByTestId("champion-kit");
     expect(within(kit).getByText(/Passive: Riposte/)).toBeTruthy();
     expect(within(kit).getByText(/Ultimate: Blade Storm/)).toBeTruthy();
-    expect(within(kit).getByText("Kaien level 2, 120 of 250 XP")).toBeTruthy();
+    expect(within(kit).getByText("Kaien level 2, 20/150 XP")).toBeTruthy();
     const list = within(kit).getByRole("list", { name: "Kaien's mastery skins" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining("Unlocked"), expect.stringContaining("Unlocks at Lv 6")]);

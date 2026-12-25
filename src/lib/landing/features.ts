@@ -1,8 +1,9 @@
-// The public feature pages (SEO P1, round 7): one page per real, shipped capability, written from what the app does
-// today (checked against the code: src/server/account/plans.ts for plans, src/server/study/* and src/server/game/* for
+// The public feature pages (SEO P1): one page per real, shipped capability, written from what the app does
+// today (checked against the code: src/server/plans.ts for plans, src/server/study/* and src/server/game/* for
 // behaviour). No invented numbers, reviews, users or outcomes. When a feature changes, change its page here.
 // Plan names come from the plan catalogue, so a page never claims a feature on the wrong plan.
-import { FEATURES, TIER_NAMES } from "../account/plan-tiers";
+import { FEATURES, OCR_PAGES_DAY, TIER_NAMES } from "../account/plan-tiers";
+import { DOCUMENT_KINDS } from "../study/formats";
 
 interface FeatureSection { h2: string; text: string; points?: string[] }
 export interface FeaturePage {
@@ -75,7 +76,7 @@ export const FEATURE_PAGES: FeaturePage[] = [
     plan: `Chat and notes are on every plan, including the free one. The concept map and the PDF page viewer come with ${plan("concept_map")}.`,
     faq: [
       { q: "Does it make things up?", a: "It answers from the passages it finds in your PDFs and marks each point with its page. When your material doesn't cover the question, the answer says so and is labelled as a general explanation." },
-      { q: "What files can I use?", a: "PDFs with a text layer: lecture slides, book chapters, notes exported to PDF. Scanned pages without a text layer can't be read yet." },
+      { q: "What files can I use?", a: `${DOCUMENT_KINDS}: lecture slides, book chapters, your notes. Scanned pages and photos are read with AI, up to ${OCR_PAGES_DAY.apprentice} a day on the free plan and more on the paid ones.` },
       { q: "Who can see my PDFs?", a: "Only you. Your files are private to your account, and you can delete any of them, or your whole account, at any time." },
     ],
   },

@@ -9,7 +9,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth }));
 import TodayView from "./TodayView";
 import { useReview } from "@/hooks/useReview";
 import { useHUDStore } from "@/hooks/useHUD";
-import { useSessionStore } from "@/hooks/useSessions";
+import { useDocumentStore } from "@/hooks/useDocuments";
 import { useCourses } from "@/hooks/useCourses";
 import { saveMetadata } from "@/lib/study/sessions";
 import { resetFileDropForTests } from "@/hooks/useFileDrop";
@@ -23,9 +23,9 @@ beforeEach(() => {
   useHUDStore.setState({ guestMode: false, level: 7, coins: 1240, xpInto: 150, xpToNext: 400, streakDays: 6, streakFreezes: 1,
     quests: [{ quest_type: "chat", title: "Ask 10 questions", current_count: 10, target_count: 10, completed: true },
       { quest_type: "quiz", title: "Complete 3 quizzes", current_count: 1, target_count: 3, completed: false }], refresh: vi.fn() } as never);
-  useSessionStore.setState({ documentsOwner: "1", documentsLoaded: true, loadDocuments: vi.fn(async () => {}),
+  useDocumentStore.setState({ documentsOwner: "1", documentsLoaded: true, loadDocuments: vi.fn(async () => {}),
     documents: { d1: doc("d1", "Mitosis.pdf", "2026-11-05T10:00:00Z"), d2: doc("d2", "Enzymes.pdf", "2026-11-04T10:00:00Z") } } as never);
-  useCourses.setState({ loaded: true, locked: false, load: vi.fn(async () => {}), courses: [
+  useCourses.setState({ loaded: true, load: vi.fn(async () => {}), courses: [
     { id: "c1", name: "Biology", description: null, ready: 2, created_at: "", updated_at: "", documents: [{ id: "d1", filename: "Mitosis.pdf", status: "ready" }, { id: "d2", filename: "Enzymes.pdf", status: "ready" }] },
     { id: "c2", name: "Chemistry", description: null, ready: 0, created_at: "", updated_at: "", documents: [] },
   ] } as never);
@@ -38,6 +38,17 @@ describe("Today", () => {
     render(<TodayView />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Good (morning|afternoon|evening), Archit$/);
     expect(screen.getByText("Two things left today: your review and 1 quest.")).toBeTruthy();
+  });
+
+  it("courses that couldn't be loaded say so and offer Retry, never 'make a course'", () => {
+    const load = vi.fn(async () => {});
+    useCourses.setState({ courses: [], loaded: false, error: new TypeError("offline"), load });
+    render(<TodayView />);
+    const tile = screen.getByRole("region", { name: "Your courses" });
+    expect(within(tile).queryByText(/Make a course|Loading your courses/)).toBeNull();
+    load.mockClear();
+    within(tile).getByRole("button", { name: "Retry" }).click();
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
   it("puts the review first, the one filled card: what's due, how far through today, and the way in", () => {
@@ -85,7 +96,7 @@ describe("Today", () => {
   it("shows the streak, the quests, your level and coins, and your courses", () => {
     render(<TodayView />);
     expect(screen.getByRole("region", { name: "Streak" }).textContent).toContain("6-day streak");
-    // Stage 5: the week at a glance, one mark per streak day (up to seven)
+    // the week at a glance, one mark per streak day (up to seven)
     expect(screen.getByRole("region", { name: "Streak" }).querySelectorAll(".today-week > [data-on]")).toHaveLength(6);
     const quests = screen.getByRole("region", { name: "Daily quests" });
     expect(quests.textContent).toContain("1 of 2 done");
@@ -100,15 +111,9 @@ describe("Today", () => {
     expect(screen.getByRole("button", { name: "Add files to Biology" })).toBeTruthy();
   });
 
-  it("sends a visitor who isn't signed in to log in", () => {
-    auth.user = null;
-    render(<TodayView />);
-    expect(nav.replace).toHaveBeenCalledWith("/login");
-  });
-
   it("a PDF dropped or pasted anywhere on Today goes into the latest course, like the button", async () => {
     const uploaded: { name: string; course?: string }[] = [];
-    useSessionStore.setState({ uploadDocument: vi.fn(async (_id: string | undefined, file: File, courseId?: string) => {
+    useDocumentStore.setState({ uploadDocument: vi.fn(async (_id: string | undefined, file: File, courseId?: string) => {
       uploaded.push({ name: file.name, course: courseId });
       return doc("d9", file.name, "2026-11-06T10:00:00Z");
     }) } as never);

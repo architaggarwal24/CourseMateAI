@@ -3,20 +3,23 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Flame, Skull, Swords, Target, Trophy } from "@/components/ui/icons";
 import GearChips from "@/components/champion/GearChips";
-import PixelSprite from "./pixel/PixelSprite";
-import { useFighter, useFighterPet } from "./pixel/useFighter";
+import PixelSprite from "../pixel/PixelSprite";
+import { useChampionLook } from "@/components/champion/useChampionLook";
 import { bossById } from "@/lib/pixel/bosses";
 
 const huntName = (species: string) => bossById(species)?.name ?? "creature";
 import FileUploader from "@/components/pdf/FileUploader";
 import { Badge, Button, Input } from "@/components/ui";
 import { previewEquipped, useHeroStore } from "@/hooks/useHero";
-import { totalGear } from "@/lib/game/gear";
+import { GEAR_SLOTS, totalGear } from "@/lib/game/gear";
 import { fetchLeaderboard, fetchWeakConcepts } from "@/lib/arena/api";
-import { DIFFICULTIES, DIFFICULTY_BLURB, DIFFICULTY_LABEL, type Difficulty, type LeaderboardEntry, type WeakConceptsResponse } from "@/lib/arena/types";
+import { DIFFICULTY_BLURB, DIFFICULTY_LABEL, type Difficulty, type LeaderboardEntry, type WeakConceptsResponse } from "@/lib/arena/types";
+import { DIFFICULTIES, NEMESIS_MIN_CONCEPTS } from "@/lib/arena/rules";
+import BoardRows from "./BoardRows";
 import ForgingWait from "./ForgingWait";
+import { fightTime } from "@/lib/game/format";
+import { TOPIC_CHARS } from "@/lib/study/limits";
 
-const mmss = (seconds: number) => `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`;
 
 /** Pick a document, a topic and a difficulty; the server builds the boss. */
 export default function SummonPanel({ sessionId, starting, onSummon, mode = "quick", onBack, initialTopic, hunt = null, onCancelHunt }: {
@@ -33,8 +36,7 @@ export default function SummonPanel({ sessionId, starting, onSummon, mode = "qui
   onCancelHunt?: () => void;
 }) {
   const nemesis = mode === "nemesis";
-  const fighter = useFighter();
-  const pet = useFighterPet();
+  const { hero: fighter, pet } = useChampionLook();
   const [weak, setWeak] = useState<WeakConceptsResponse | null>(null);
   useEffect(() => {
     if (!nemesis || !sessionId) return;
@@ -47,7 +49,7 @@ export default function SummonPanel({ sessionId, starting, onSummon, mode = "qui
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const shop = useHeroStore((s) => s.shop);
   const equipped = previewEquipped(shop, null);
-  const worn = ["weapon", "armor", "headgear", "pet"].map((k) => shop?.items.find((i) => i.id === equipped[k]));
+  const worn = GEAR_SLOTS.map((k) => shop?.items.find((i) => i.id === equipped[k]));
   const gear = totalGear(worn as never);
 
   // The board for this topic and difficulty (what the server has recorded), after the player stops typing.
@@ -125,7 +127,7 @@ export default function SummonPanel({ sessionId, starting, onSummon, mode = "qui
 
           {nemesis ? (
             <div className="arena-weak">
-              <h3 className="arena-board__title !p-0 !border-0 mb-2">Your weak spots</h3>
+              <h3 className="arena-board__title !p-0 !border-0 !mb-2">Your weak spots</h3>
               {weak === null ? <p className="arena__sub">Reading your mistakes…</p>
                 : weak.concepts.length === 0 ? <p className="arena__sub">No mistakes recorded on this document yet. Take a quiz or review flashcards first.</p>
                 : (
@@ -139,7 +141,7 @@ export default function SummonPanel({ sessionId, starting, onSummon, mode = "qui
                   </ul>
                 )}
               {weak && !weak.nemesis_ready && weak.concepts.length > 0 && (
-                <p className="arena__sub mt-2">Miss at least 3 different concepts to awaken your Nemesis ({weak.missed_total}/3).</p>
+                <p className="arena__sub !mt-2">Miss at least {NEMESIS_MIN_CONCEPTS} different concepts to awaken your Nemesis ({weak.missed_total}/{NEMESIS_MIN_CONCEPTS}).</p>
               )}
             </div>
           ) : (
@@ -148,7 +150,7 @@ export default function SummonPanel({ sessionId, starting, onSummon, mode = "qui
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               placeholder="e.g. Photosynthesis, World War II"
-              maxLength={200}
+              maxLength={TOPIC_CHARS}
               autoComplete="off"
             />
           )}
@@ -158,7 +160,7 @@ export default function SummonPanel({ sessionId, starting, onSummon, mode = "qui
               <Trophy size={16} aria-hidden="true" />
               <span>Your best</span>
               <Badge tone="reward">{mine.grade}</Badge>
-              <span>{mine.accuracy}% in {mmss(mine.time)}</span>
+              <span>{mine.accuracy}% in {fightTime(mine.time)}</span>
             </p>
           )}
 
@@ -166,15 +168,7 @@ export default function SummonPanel({ sessionId, starting, onSummon, mode = "qui
             <div>
               <h3 className="arena-board__title">Top {Math.min(5, entries.length)}: {DIFFICULTY_LABEL[difficulty]}</h3>
               <ol className="arena-board">
-                {entries.slice(0, 5).map((e) => (
-                  <li key={`${e.rank}-${e.username}`} className="arena-board__row" data-me={e.is_me ? "true" : undefined}>
-                    <span>{e.rank}.</span>
-                    <span className="arena-board__name">{e.username}</span>
-                    <span className="arena-board__grade pixel-font">{e.grade}</span>
-                    <span>{e.accuracy}%</span>
-                    <span>{mmss(e.time)}</span>
-                  </li>
-                ))}
+                <BoardRows entries={entries} />
               </ol>
             </div>
           )}

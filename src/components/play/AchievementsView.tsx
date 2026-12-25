@@ -1,66 +1,44 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Coins, Trophy, Lock, Star, Zap, Flame, Swords, TrendingUp, Shield } from "@/components/ui/icons";
-import { fetchAchievements } from "@/lib/api";
+import { BookOpen, Coins, Flame, Lock, Shield, Star, Sword, Swords, TrendingUp, Trophy, Zap, type IconType } from "@/components/ui/icons";
+import { fetchAchievements, type Achievement } from "@/lib/game/api";
 import { useHUDStore } from "@/hooks/useHUD";
 import { Badge } from "@/components/ui";
 import FilterBar from "./FilterBar";
 import PixelLoader from "./PixelLoader";
-import { RARITIES, RARITY_LABEL, isRarity, rarityClass, type Rarity } from "@/lib/game/rarity";
+import { RARITIES, RARITY_LABEL, rarityClass, type Rarity } from "@/lib/game/rarity";
 
-// An achievement's tier is its rarity: colours come from the rarity tokens (lib/game/rarity.ts), never from here.
-const tierOf = (tier: unknown): Rarity => (isRarity(tier) ? tier : "common");
-
-// ── Achievement icon by unlock_type ────────────────────────────────────────
-function AchievementIcon({ type, unlocked }: { type: string; unlocked: boolean }) {
-  const cls = `w-8 h-8 ${unlocked ? "" : "text-fg-muted"}`;
-  if (type.includes("quiz"))          return <Star className={cls} />;
-  if (type.includes("streak"))        return <Flame className={cls} />;
-  if (type.includes("boss"))          return <Swords className={cls} />;
-  if (type.includes("level"))         return <TrendingUp className={cls} />;
-  if (type.includes("accuracy"))      return <Zap className={cls} />;
-  if (type.includes("nightmare"))     return <Shield className={cls} />;
-  return <Trophy className={cls} />;
-}
-
-// ── Progress bar helpers ───────────────────────────────────────────────────
-const STAT_LABEL: Record<string, string> = {
-  total_quizzes_completed:   "quizzes",
-  streak_days:               "day streak",
-  total_bosses_defeated:     "bosses defeated",
-  current_level:             "level",
-  best_quiz_accuracy:        "% accuracy",
-  nightmare_bosses_defeated: "nightmare clears",
+/** What an achievement can count: its icon, and what the number under the bar is a number of. */
+export const COUNTED: Record<string, { Icon: IconType; label: string }> = {
+  total_quizzes_completed: { Icon: Star, label: "quizzes" },
+  streak_days: { Icon: Flame, label: "day streak" },
+  total_bosses_defeated: { Icon: Swords, label: "bosses defeated" },
+  current_level: { Icon: TrendingUp, label: "level" },
+  best_quiz_accuracy: { Icon: Zap, label: "% accuracy" },
+  nightmare_bosses_defeated: { Icon: Shield, label: "nightmare clears" },
+  bestiary_creatures_defeated: { Icon: BookOpen, label: "creatures beaten" },
+  bestiary_banes_found: { Icon: Sword, label: "banes found" },
 };
 
-function relativeDate(iso: string) {
-  try {
-    const d = new Date(iso);
-    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  } catch { return iso; }
-}
+const onDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-// ── Main component ─────────────────────────────────────────────────────────
 export default function AchievementsView() {
   const guestMode = useHUDStore((s) => s.guestMode);
-  const [achievements, setAchievements] = useState<any[]>([]);
+  const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [unlocked, setUnlocked] = useState<Record<string, string>>({});
   const [progress, setProgress] = useState<Record<string, number>>({});
-  const [loading, setLoading] = useState(true);
+  const [load, setLoad] = useState<"loading" | "failed" | "ready">("loading");
+  const [tries, setTries] = useState(0);
   const [filter, setFilter] = useState<"all" | "unlocked" | "locked">("all");
   const [tierFilter, setTierFilter] = useState<"all" | Rarity>("all");
 
   useEffect(() => {
+    setLoad("loading");
     fetchAchievements()
-      .then((d) => {
-        setAchievements(d?.achievements ?? []);
-        setUnlocked(d?.unlocked ?? {});
-        setProgress(d?.progress ?? {});
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+      .then((d) => { setAchievements(d.achievements); setUnlocked(d.unlocked); setProgress(d.progress); setLoad("ready"); })
+      .catch(() => setLoad("failed"));
+  }, [tries]);
 
   const tiers = ["all", ...RARITIES] as const;
   const unlockedCount = achievements.filter((a) => unlocked[a.achievement_id]).length;
@@ -73,9 +51,9 @@ export default function AchievementsView() {
     return true;
   });
 
-  if (loading) return <PixelLoader label="Opening the trophy case" />;
+  if (load !== "ready") return <PixelLoader label="Opening the trophy case" onRetry={load === "failed" ? () => setTries((n) => n + 1) : undefined} />;
 
-  const count = (pred: (a: any) => boolean) => achievements.filter(pred).length;
+  const count = (pred: (a: Achievement) => boolean) => achievements.filter(pred).length;
   const pctDone = achievements.length ? Math.round((unlockedCount / achievements.length) * 100) : 0;
 
   return (
@@ -103,7 +81,7 @@ export default function AchievementsView() {
           <FilterBar label="Tier" value={tierFilter} onChange={setTierFilter} options={tiers.map((t) => ({
             id: t, label: t === "all" ? "Every tier" : RARITY_LABEL[t],
             icon: t === "all" ? undefined : <span className={`ach__dot ${rarityClass(t)}`} aria-hidden="true" />,
-            count: t === "all" ? undefined : count((a) => tierOf(a.tier) === t),
+            count: t === "all" ? undefined : count((a) => a.tier === t),
           }))} />
         </div>
       </header>
@@ -118,16 +96,16 @@ export default function AchievementsView() {
           <ul className="ach__grid">
             {filtered.map((a) => {
               const isUnlocked = !!unlocked[a.achievement_id];
-              const tier = tierOf(a.tier);
+              const tier = a.tier;
               const statValue = progress[a.unlock_type] ?? 0;
-              const threshold = parseInt(a.unlock_threshold) || 1;
+              const threshold = a.unlock_threshold;
               const pct = Math.min(100, Math.round((statValue / threshold) * 100));
-              const statLabel = STAT_LABEL[a.unlock_type] ?? a.unlock_type;
+              const { Icon, label } = COUNTED[a.unlock_type];
               return (
                 <li key={a.achievement_id} className={`ach-card ${rarityClass(tier)}`} data-unlocked={isUnlocked || undefined}>
                   <div className="ach-card__top">
                     <span className="ach-card__icon">
-                      {isUnlocked ? <AchievementIcon type={a.unlock_type} unlocked={true} /> : <Lock size={20} role="img" aria-label="Locked" />}
+                      {isUnlocked ? <Icon size={32} /> : <Lock size={20} role="img" aria-label="Locked" />}
                     </span>
                     <div className="min-w-0 flex-1">
                       <h3 className="ach-card__name">{a.name}</h3>
@@ -137,15 +115,15 @@ export default function AchievementsView() {
                   </div>
                   {!isUnlocked && !guestMode && (
                     <div className="ach-card__progress">
-                      <span className="ach-card__line"><span>{statValue} / {threshold} {statLabel}</span><span>{pct}%</span></span>
+                      <span className="ach-card__line"><span>{statValue} / {threshold} {label}</span><span>{pct}%</span></span>
                       <span className="px-meter px-meter--thin" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
                     </div>
                   )}
                   <div className="ach-card__foot">
-                    <span>{isUnlocked ? `Unlocked ${relativeDate(unlocked[a.achievement_id])}` : "Reward"}</span>
+                    <span>{isUnlocked ? `Unlocked ${onDate(unlocked[a.achievement_id])}` : "Reward"}</span>
                     <span className="ach-card__reward">
-                      {parseInt(a.reward_xp) > 0 && <span className="text-ink-purple">+{a.reward_xp} XP</span>}
-                      {parseInt(a.reward_coins) > 0 && <span className="text-ink-gold inline-flex items-center gap-1">+{a.reward_coins}<Coins size={12} aria-label="coins" /></span>}
+                      {a.reward_xp > 0 && <span className="text-ink-purple">+{a.reward_xp} XP</span>}
+                      {a.reward_coins > 0 && <span className="text-ink-gold inline-flex items-center gap-1">+{a.reward_coins}<Coins size={12} aria-label="coins" /></span>}
                     </span>
                   </div>
                 </li>

@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-// Stage 4.6: the Python backend is gone. An /api path no route answers is a JSON 404, never a forward.
+// An /api path no route answers is a JSON 404, never a forward.
 import { describe, expect, it, vi } from "vitest";
 import * as catchAll from "@/app/api/[...path]/route";
 

@@ -1,4 +1,4 @@
-// Stage 3: what a boss's blows do to the champion besides hearts, and its enraged signature blow.
+// What a boss's blows do to the champion besides hearts, and its enraged signature blow.
 import { describe, expect, it } from "vitest";
 import * as fx from "./effects";
 import { CREATURES } from "./bestiary";
@@ -74,7 +74,7 @@ describe("effects", () => {
     expect(fx.silenced(boss) && fx.cursed(boss)).toBe(true);
     expect(fx.weakenMult(boss)).toBe(0.75);
     expect(fx.questionFx(boss)).toEqual({ blind: 4, fog: 3, shuffle: 1 });
-    expect(fx.land(boss, fx.effectById("sap")!).sapped).toBe(20);
+    expect(fx.land(boss, fx.effectById("sap")!)).toBe(20);
     expect(boss.kit.meter).toBe(60);
     const stun: Record<string, any> = { player_effects: [] };
     fx.land(stun, fx.effectById("stun")!, seq(0));

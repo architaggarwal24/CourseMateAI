@@ -1,5 +1,5 @@
-// The Today page's numbers, from what the app already has: the review queue's stats, the saved sessions in this
-// browser and the daily quests. Pure functions, so the page stays a thin view.
+// The Today page's numbers, from what the app already has: the review queue's stats and the daily quests. Pure functions, so the page stays a thin view.
+import { EXAM_WINDOW_DAYS } from "@/lib/study/courses";
 import type { ReviewStats } from "@/lib/study/review";
 
 export function greeting(now = new Date()): string {
@@ -27,24 +27,12 @@ export function reviewProgress(stats: Pick<ReviewStats, "due" | "reviewed_today"
   };
 }
 
-const LABELS: Record<string, string> = { chat: "Chat", quiz: "Quiz", notes: "Notes", flashcards: "Flashcards" };
-
-export interface LastSession { id: string; type: string; label: string; preview: string; title?: string }
-
-/** The most recently saved study session (chat, quiz, notes or flashcards) in this browser. */
-export function lastSession(meta: Record<string, { type: string; preview: string; updated: string; title?: string }>): LastSession | null {
-  const entries = Object.entries(meta).filter(([, m]) => m.type in LABELS)
-    .sort((a, b) => new Date(b[1].updated).getTime() - new Date(a[1].updated).getTime());
-  if (!entries.length) return null;
-  const [id, m] = entries[0];
-  return { id, type: m.type, label: LABELS[m.type], preview: m.preview, ...(m.title ? { title: m.title } : {}) };
-}
-
 const WORDS = ["No", "One", "Two"];
 
-/** One line: how many things are left today, and what they are. */
-export function todaySummary({ due, questsLeft }: { due: number; questsLeft: number }): string {
+/** One line: how many things are left today, and what they are; then the exam, if one is near. */
+export function todaySummary({ due, questsLeft, exam }: { due: number; questsLeft: number; exam?: { name: string; days: number } | null }): string {
   const parts = [due > 0 && "your review", questsLeft > 0 && `${questsLeft} ${questsLeft === 1 ? "quest" : "quests"}`].filter(Boolean) as string[];
-  if (!parts.length) return "You're all caught up today.";
-  return `${WORDS[parts.length]} ${parts.length === 1 ? "thing" : "things"} left today: ${parts.join(" and ")}.`;
+  const left = parts.length ? `${WORDS[parts.length]} ${parts.length === 1 ? "thing" : "things"} left today: ${parts.join(" and ")}.` : "You're all caught up today.";
+  if (!exam || exam.days < 0 || exam.days > EXAM_WINDOW_DAYS) return left;
+  return `${left} ${exam.name} exam ${exam.days === 0 ? "today" : exam.days === 1 ? "tomorrow" : `in ${exam.days} days`}.`;
 }

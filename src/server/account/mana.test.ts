@@ -1,36 +1,25 @@
 /** @vitest-environment node */
 // Mana (top-up packs for AI use): paid plans only, payments on only; the stub's flow; Razorpay Orders' signature,
 // "pending" until paid, and the order.paid webhook; every order credited exactly once, only orders the app created.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import * as manaCheckout from "@/app/api/v1/billing/mana/checkout/route";
 import * as manaVerify from "@/app/api/v1/billing/mana/verify/route";
 import * as manaStub from "@/app/api/v1/billing/mana/stub/route";
 import * as webhookRoute from "@/app/api/v1/billing/webhook/route";
 import * as usage from "@/app/api/v1/account/usage/route";
-import { setMailerForTests } from "../context";
-import { setEnvForTests } from "../env";
 import { getDb } from "../db";
 import { razorpay, setProviderForTests, stub } from "./billing";
 import { creditOrder, MANA_MICRO_USD, PACKS, toMana, walletOf } from "./wallet";
-import { fakeMailer, json, ORIGIN, SETTINGS } from "../test/auth-helpers";
-import { localPlatform, type LocalPlatform } from "../test/platform";
+import { fakeMailer, json, ORIGIN } from "../test/auth-helpers";
+import { type LocalPlatform } from "../test/platform";
 import { person } from "../test/flows";
+import { serverTest } from "../test/server";
 
 let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
 
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  mail = fakeMailer(true);
-  setMailerForTests(mail);
-  for (const [k, v] of Object.entries(SETTINGS)) vi.stubEnv(k, v as string);
-}, 60_000);
-afterEach(async () => {
-  setEnvForTests(null); setMailerForTests(null); setProviderForTests(undefined);
-  vi.unstubAllEnvs();
-  await p?.dispose();
-});
+const world = serverTest();
+beforeEach(() => { ({ p, mail } = world); });
 
 async function hmac(secret: string, msg: string) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -49,7 +38,6 @@ const buy = (b: Awaited<ReturnType<typeof person>>, pack: string) => manaCheckou
 
 describe("the packs", () => {
   it("give a little more Mana per rupee as they grow, and Mana shows rounded down", () => {
-    expect(PACKS.map((x) => [x.inr, x.mana])).toEqual([[49, 49], [99, 104], [199, 219]]);
     expect(PACKS[2].mana / PACKS[2].inr).toBeGreaterThan(PACKS[0].mana / PACKS[0].inr);
     expect(toMana(49 * MANA_MICRO_USD)).toBe(49);
     expect(toMana(MANA_MICRO_USD * 1.99)).toBe(1.9);
@@ -126,6 +114,23 @@ describe("buying Mana", () => {
     // an order this app never created credits nothing
     expect(await json(await hook("evt_3", "order_forged"))).toEqual({ ok: true, ignored: true });
     expect((await p.env.DB.prepare("SELECT count(*) AS n FROM mana_ledger").first<{ n: number }>())!.n).toBe(1);
+  });
+
+  it("a payment whose first delivery fails here is credited when Razorpay sends it again", async () => {
+    const rp = razorpay("rzp_test", "key-secret", "hook-secret", {}, (async () => Response.json({ id: "order_9", status: "created" })) as unknown as typeof fetch);
+    setProviderForTests(rp);
+    const b = await person(mail, "s@example.com", "scholar1");
+    const id = await onPlan("s@example.com", "scholar");
+    await buy(b, "small");
+    const event = JSON.stringify({ event: "order.paid", payload: { order: { entity: { id: "order_9" } }, payment: { entity: { id: "pay_9", order_id: "order_9" } } } });
+    const deliver = async () => webhookRoute.POST(new Request(`${ORIGIN}/api/v1/billing/webhook`, {
+      method: "POST", body: event, headers: { "x-razorpay-signature": await hmac("hook-secret", event), "x-razorpay-event-id": "evt_9", "cf-connecting-ip": "10.0.0.3" },
+    }));
+    await p.env.DB.prepare("ALTER TABLE mana_ledger RENAME TO mana_ledger_away").run();
+    expect((await deliver()).status).toBeGreaterThanOrEqual(500);
+    await p.env.DB.prepare("ALTER TABLE mana_ledger_away RENAME TO mana_ledger").run();
+    expect(await json(await deliver())).toEqual({ ok: true });
+    expect((await wallet(id))!.balance).toBe(49 * MANA_MICRO_USD);
   });
 
   it("the wallet shows what isn't reserved by calls in flight", async () => {

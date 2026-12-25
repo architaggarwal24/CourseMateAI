@@ -5,8 +5,7 @@
 // text box is never taken: there Ctrl+V pastes text, as usual. With no screen asking, the browser behaves as normal.
 import { useEffect, useRef, useState } from "react";
 
-export type FileArrival = "drop" | "paste";
-type Taker = { onFiles: (files: File[], how: FileArrival) => void; setDragging: (on: boolean) => void; priority: number; order: number };
+type Taker = { onFiles: (files: File[]) => void; setDragging: (on: boolean) => void; priority: number; order: number };
 
 const takers: Taker[] = [];
 let installed = false;
@@ -53,7 +52,7 @@ function install() {
     e.preventDefault();
     const files = Array.from(e.dataTransfer?.files ?? []);
     reset();
-    if (files.length) top()!.onFiles(files, "drop");
+    if (files.length) top()!.onFiles(files);
   });
   window.addEventListener("dragend", reset);
   document.addEventListener("paste", (e) => {
@@ -61,7 +60,7 @@ function install() {
     const files = Array.from(e.clipboardData?.files ?? []);
     if (!files.length) return;
     e.preventDefault();
-    top()!.onFiles(files, "paste");
+    top()!.onFiles(files);
   });
 }
 
@@ -70,14 +69,14 @@ function install() {
  * unless another asked with a higher `priority` (the chat's attachments: 1, over the Study page's uploads: 0; a
  * dialog: 2). `dragging`: files are being dragged over the page (show the drop overlay).
  */
-export function useFileDrop(onFiles: (files: File[], how: FileArrival) => void, { enabled = true, priority = 0 }: { enabled?: boolean; priority?: number } = {}) {
+export function useFileDrop(onFiles: (files: File[]) => void, { enabled = true, priority = 0 }: { enabled?: boolean; priority?: number } = {}) {
   const [dragging, setDragging] = useState(false);
   const latest = useRef(onFiles);
   latest.current = onFiles;
   useEffect(() => {
     if (!enabled) return;
     install();
-    const me: Taker = { onFiles: (f, how) => latest.current(f, how), setDragging, priority, order: ++joined };
+    const me: Taker = { onFiles: (f) => latest.current(f), setDragging, priority, order: ++joined };
     top()?.setDragging(false);
     takers.push(me);
     return () => {

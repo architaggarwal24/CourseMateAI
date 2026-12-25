@@ -1,4 +1,4 @@
-/* The free tools on the public site (SEO pass, stage 3). Tokens only; flat (src/styles/flat.test.ts). */
+/* The free tools on the public site. Tokens only; flat (src/styles/flat.test.ts). */
 .tool-top { border-top: 0; padding-top: var(--space-6); }
 .tool-h1 { font-size: clamp(1.8rem, 1.2rem + 2.4vw, 2.6rem); margin: var(--space-3) 0; }
 .tool { margin-top: var(--space-5); padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-elevated); }
@@ -77,7 +77,7 @@
   .plan__day { break-inside: avoid; }
 }
 
-/* chapter pages (SEO stage 4) */
+/* chapter pages */
 .chapter-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--space-4); margin: var(--space-6) 0 0; padding: 0; list-style: none; }
 .chapter-draft { margin: var(--space-2) 0 0; color: var(--color-muted); font-size: 0.8125rem; }
 .chapter-meta { margin: 0 0 var(--space-5); color: var(--color-muted); font-size: 0.8125rem; }

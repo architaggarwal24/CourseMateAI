@@ -1,18 +1,18 @@
-// Champion unlocks (Stage C1). Kaien is free. Finishing a Bestiary tier (every creature in it beaten) brings the
+// Champion unlocks. Kaien is free. Finishing a Bestiary tier (every creature in it beaten) brings the
 // next champion: I Asha, II Brak, III Mira, IV Vex. Thorne joins at player level 25. Anyone who picked a champion
 // before the locks keeps it. Each new champion arrives with a ceremony that pays its reward once.
 import { and, eq, isNull } from "drizzle-orm";
 import type { RequestContext } from "../context";
 import { bestiaryRecords, championProgress, championUnlocks, userProgress } from "../db/schema";
 import { HttpError } from "../http";
-import { CHAMPIONS, type Champion } from "./content";
+import { CHAMPIONS, DEFAULT_CHAMPION, type Champion } from "./content";
 import { recordRewardEvent, nowIso } from "./store";
-import { NEMESIS_SPECIES } from "./bestiary";
-import { TIER_OF, finishedTiers, tierFinished, type RecordRow } from "./tome";
+import { finishedTiers, tierProgress, type RecordRow } from "./tome";
+import { THORNE_LEVEL } from "@/lib/game/level";
+import { ROMAN } from "@/lib/game/format";
 
 export type Unlock = { kind: "free" } | { kind: "tier"; tier: 1 | 2 | 3 | 4 } | { kind: "level"; level: number };
 
-const THORNE_LEVEL = 25;
 const UNLOCKS: Record<Champion, Unlock> = {
   kaien: { kind: "free" },
   asha: { kind: "tier", tier: 1 },
@@ -21,7 +21,6 @@ const UNLOCKS: Record<Champion, Unlock> = {
   vex: { kind: "tier", tier: 4 },
   thorne: { kind: "level", level: THORNE_LEVEL },
 };
-const ROMAN = ["", "I", "II", "III", "IV"];
 
 /** What the ceremony pays (once, by its ledger key). */
 export const UNLOCK_REWARD: Record<Champion, { xp: number; coins: number }> = {
@@ -39,7 +38,7 @@ export const championForTier = (tier: number): Champion | null =>
 
 /** The champions whose condition is met now (Kaien always). */
 export function earned(recs: Map<string, RecordRow>, level: number): Set<Champion> {
-  const out = new Set<Champion>(["kaien"]);
+  const out = new Set<Champion>([DEFAULT_CHAMPION]);
   const done = new Set<number>(finishedTiers(recs));
   for (const c of CHAMPIONS) {
     const u = UNLOCKS[c];
@@ -54,9 +53,7 @@ export function unlockProgress(c: Champion, recs: Map<string, RecordRow>, level:
   const u = UNLOCKS[c];
   if (u.kind === "free") return { how: "Free", have: 1, need: 1 };
   if (u.kind === "level") return { how: `Reach level ${u.level}`, have: Math.min(level, u.level), need: u.level };
-  const members = Object.keys(TIER_OF).filter((s) => TIER_OF[s] === u.tier && s !== NEMESIS_SPECIES);
-  const have = members.filter((s) => (recs.get(s)?.wins ?? 0) > 0).length;
-  return { how: `Beat every creature in Bestiary tier ${ROMAN[u.tier]}`, have: tierFinished(recs, u.tier) ? members.length : have, need: members.length };
+  return { how: `Beat every creature in Bestiary tier ${ROMAN[u.tier]}`, ...tierProgress(recs, u.tier) };
 }
 
 type UnlockRow = typeof championUnlocks.$inferSelect;
@@ -83,11 +80,11 @@ export async function grantDue(ctx: RequestContext, userId: number, r: { recs: M
   const t = nowIso();
   const fresh: UnlockRow[] = [];
   for (const c of earned(r.recs, r.level)) {
-    if (c === "kaien" || r.rows.has(c)) continue;
+    if (c === DEFAULT_CHAMPION || r.rows.has(c)) continue;
     const u = UNLOCKS[c];
     fresh.push({ userId, championId: c, source: u.kind === "tier" ? `tier${u.tier}` : "level", unlockedAt: t, celebratedAt: null });
   }
-  if (kept && kept !== "kaien" && (CHAMPIONS as readonly string[]).includes(kept) && !r.rows.has(kept) && !fresh.some((f) => f.championId === kept)) {
+  if (kept && kept !== DEFAULT_CHAMPION && (CHAMPIONS as readonly string[]).includes(kept) && !r.rows.has(kept) && !fresh.some((f) => f.championId === kept)) {
     fresh.push({ userId, championId: kept, source: "kept", unlockedAt: t, celebratedAt: t });
   }
   if (fresh.length) {
@@ -112,7 +109,7 @@ export async function grantForTiers(ctx: RequestContext, userId: number, tiers: 
   return out;
 }
 
-export const isUnlocked = (c: string, rows: Map<string, UnlockRow>) => c === "kaien" || rows.has(c);
+export const isUnlocked = (c: string, rows: Map<string, UnlockRow>) => c === DEFAULT_CHAMPION || rows.has(c);
 
 /** The roster as the Champion tab shows it, per champion. */
 export function rosterView(r: { recs: Map<string, RecordRow>; level: number; rows: Map<string, UnlockRow> }) {
@@ -120,8 +117,8 @@ export function rosterView(r: { recs: Map<string, RecordRow>; level: number; row
     const row = r.rows.get(c);
     const unlocked = isUnlocked(c, r.rows);
     return [c, {
-      unlocked, source: c === "kaien" ? "free" : row?.source ?? null,
-      celebrated: c === "kaien" || !!row?.celebratedAt,
+      unlocked, source: c === DEFAULT_CHAMPION ? "free" : row?.source ?? null,
+      celebrated: c === DEFAULT_CHAMPION || !!row?.celebratedAt,
       ...unlockProgress(c, r.recs, r.level),
       reward: UNLOCK_REWARD[c],
     }];
@@ -134,7 +131,7 @@ export async function celebrate(ctx: RequestContext, userId: number, champion: u
     throw new HttpError(422, "unknown_champion", "That champion doesn't exist.");
   }
   const c = champion as Champion;
-  if (c === "kaien") return { champion_id: c, reward: { xp: 0, coins: 0 }, first: false };
+  if (c === DEFAULT_CHAMPION) return { champion_id: c, reward: { xp: 0, coins: 0 }, first: false };
   const marked = await ctx.db.update(championUnlocks).set({ celebratedAt: nowIso() })
     .where(and(eq(championUnlocks.userId, userId), eq(championUnlocks.championId, c), isNull(championUnlocks.celebratedAt)))
     .returning({ c: championUnlocks.championId }).all();

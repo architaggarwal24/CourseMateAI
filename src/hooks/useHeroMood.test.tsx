@@ -9,7 +9,7 @@ function Mood() { return <p data-testid="mood">{useHeroMood()}</p>; }
 beforeEach(() => { vi.useFakeTimers(); useSound.setState({ loaded: true, on: false, music: false }); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-describe("the living panel (two worlds, Stage 3)", () => {
+describe("the living panel", () => {
   it("the champion cheers good news and flinches at bad (sound on or off), then settles", () => {
     render(<Mood />);
     expect(screen.getByTestId("mood").textContent).toBe("idle");
@@ -40,22 +40,22 @@ describe("the living panel (two worlds, Stage 3)", () => {
   });
 });
 
-describe("dialogue and loading (two worlds, Stage 3)", () => {
+describe("dialogue and loading", () => {
   it("a typewriter types its text out; screen readers get all of it at once", () => {
-    const { container } = render(<Typewriter text="A new page was added." cps={100} />);
+    const { container } = render(<Typewriter text="A new page was added." />);
     expect(container.querySelector(".sr-only")!.textContent).toBe("A new page was added.");
     expect(container.querySelector(".typewriter")!.textContent).toBe("");
-    act(() => { vi.advanceTimersByTime(60); });
+    act(() => { vi.advanceTimersByTime(80); });
     expect(container.querySelector(".typewriter")!.textContent!.length).toBeGreaterThan(2);
     act(() => { vi.advanceTimersByTime(1000); });
     expect(container.querySelector(".typewriter")!.textContent).toBe("A new page was added.");
   });
 
   it("a loading screen shows a tip or a line of lore, and moves on to another", () => {
-    render(<LoreTip every={1000} />);
+    render(<LoreTip />);
     const first = screen.getByTestId("lore-tip").textContent;
     expect(LORE_TIPS).toContain(first);
-    act(() => { vi.advanceTimersByTime(1000); });
+    act(() => { vi.advanceTimersByTime(5000); });
     expect(screen.getByTestId("lore-tip").textContent).not.toBe(first);
   });
 });

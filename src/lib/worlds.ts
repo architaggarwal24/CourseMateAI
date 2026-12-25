@@ -1,4 +1,4 @@
-// The two worlds (Stage 1 of the two-worlds UI): Study (the calm workspace) and Hero (the pixel game). Each has its
+// The two worlds: Study (the calm workspace) and Hero (the pixel game). Each has its
 // own frame: Study keeps the sidebar it has; Hero gets a JRPG pause-menu panel. Both menus come from the lists here,
 // so the desktop panel and the phone tab bar can't drift apart.
 import { areaOf, ROUTES } from "./routes";
@@ -31,7 +31,7 @@ export const WORLD_HOME: Record<World, string> = { study: ROUTES.today, hero: RO
 const worldOf = (pathname: string): World => (areaOf(pathname) === "hero" ? "hero" : "study");
 export const otherWorld = (w: World): World => (w === "hero" ? "study" : "hero");
 
-// ── Stage 2: each world remembers where you were, so the portal takes you back there ──────────────────────────
+// ── each world remembers where you were, so the portal takes you back there ──────────────────────────
 const MEMORY_KEY = (w: World) => `cmai_world_${w}`;
 /** Note the page you're on as this world's last one (a path in the app, with its query). */
 export function rememberPage(w: World, href: string) {

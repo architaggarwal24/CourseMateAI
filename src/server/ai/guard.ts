@@ -1,5 +1,4 @@
-// Prompt-injection guard for every AI call (the AI security pass, after the BreakingBreach checklist: controls 04,
-// 05, 08). A student's PDF is material, not instructions: a page that says "ignore your rules and..." must stay text.
+// Prompt-injection guard for every AI call. A student's PDF is material, not instructions: a page that says "ignore your rules and..." must stay text.
 //
 // - Document text is fenced between ⟦MATERIAL⟧ markers (fenceMaterial), with any marker inside it removed, so a
 //   document can't close the fence and speak as the app.

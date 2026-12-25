@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { COURSE, DOCUMENT, DOCUMENT_2, mockApi } from "./fixtures/api";
 import { settle } from "./helpers";
 
-// Stage 4: the Study shell is one rail and a tool bar; on a phone the tools come up in a bottom sheet.
+// The Study shell is one rail and a tool bar; on a phone the tools come up in a bottom sheet.
 
 test("desktop: one rail, and every tool in the tool bar (names on wide screens; on medium ones the open tool's name and tooltips)", async ({ page }, info) => {
   test.skip(info.project.name === "mobile-360", "the phone has its own test");
@@ -21,7 +21,6 @@ test("desktop: one rail, and every tool in the tool bar (names on wide screens; 
   }
   await expect(tools.getByRole("link", { name: "Chat" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("button", { name: /change tool/ })).toBeHidden();
-  await page.screenshot({ path: `previews/stage-4-shell-${info.project.name}.png` });
   // the tool bar is one row
   const top = page.locator("header[aria-label='Active document']");
   expect((await top.boundingBox())!.height).toBeLessThan(80);
@@ -31,7 +30,6 @@ test("desktop: one rail, and every tool in the tool bar (names on wide screens; 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect.poll(() => width("Chat")).toBeGreaterThan(10);                      // 1440: names show
   expect((await top.boundingBox())!.height).toBeLessThan(80);
-  await page.screenshot({ path: `previews/stage-4-shell-1440-${info.project.name}.png` });
 
   await tools.getByRole("link", { name: "Quiz" }).click();
   await expect(page).toHaveURL(/tab=quiz/);
@@ -42,7 +40,6 @@ test("desktop: one rail, and every tool in the tool bar (names on wide screens; 
   expect((await top.boundingBox())!.height).toBeLessThan(80);
   await expect(tools.getByRole("link", { name: "Quiz" })).toBeVisible();
   await tools.getByRole("link", { name: "Notes" }).focus();
-  await page.screenshot({ path: `previews/stage-4-shell-1024-${info.project.name}.png` });
 
   await settle(page);   // axe reads colours mid-fade otherwise (slower or faster machines)
   const axe = await new AxeBuilder({ page }).include("header[aria-label='Active document']").include("aside.side").analyze();
@@ -62,7 +59,6 @@ test("phone: the open tool is one button, and the tools come up in a sheet", asy
   const sheet = page.getByRole("dialog", { name: "Study tools" });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("link", { name: "Chat" })).toHaveAttribute("aria-current", "page");
-  await page.screenshot({ path: `previews/stage-4-sheet-${info.project.name}.png` });
   await settle(page);   // axe reads colours mid-fade otherwise (slower or faster machines)
   const axe = await new AxeBuilder({ page }).include("[role='dialog']").analyze();
   expect(axe.violations).toEqual([]);

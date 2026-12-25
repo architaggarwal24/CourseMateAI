@@ -4,9 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ButtonLink from "@/components/ui/ButtonLink";
 import FeatureArt from "@/components/landing/FeatureArt";
-import { SITE_LINKS, SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
+import { SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import { FEATURE_PAGES, FEATURES_HUB, featureBySlug, featurePath } from "@/lib/landing/features";
-import { absoluteUrl, jsonLdScript, pageMetadata } from "@/lib/site";
+import { breadcrumbJsonLd, jsonLdScript, pageMetadata } from "@/lib/site";
 import { ROUTES } from "@/lib/routes";
 import "@/components/landing/landing.css";
 
@@ -23,15 +23,11 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
   const f = featureBySlug(slug);
   if (!f) notFound();
   const others = FEATURE_PAGES.filter((o) => o.slug !== f.slug);
-  const crumbs = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
-    { "@type": "ListItem", position: 1, name: "CourseMateAI", item: absoluteUrl("/") },
-    { "@type": "ListItem", position: 2, name: "Features", item: absoluteUrl(FEATURES_HUB.path) },
-    { "@type": "ListItem", position: 3, name: f.h1Short, item: absoluteUrl(featurePath(f.slug)) },
-  ] };
+  const crumbs = breadcrumbJsonLd(["Features", FEATURES_HUB.path], [f.h1Short, featurePath(f.slug)]);
   return (
     <div className="landing night">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(crumbs) }} />
-      <SiteHeader links={SITE_LINKS} />
+      <SiteHeader />
       <main id="main-content" tabIndex={-1} className="outline-none sheet">
         <section className="landing-hero feature-top" aria-labelledby="feature-h1">
           <div className="landing-hero__copy">

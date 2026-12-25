@@ -1,9 +1,11 @@
-// Who may wear or use an item (port of backend/services/progression/ownership.py): a paid item, or its bonus, can
+// Who may wear or use an item: a paid item, or its bonus, can
 // only be had by owning it. A mastery skin is earned by levelling one champion and only that champion wears it.
-import { ITEMS } from "./content";
+import { DEFAULT_CHAMPION, ITEMS } from "./content";
+import { WEAR_SLOTS } from "@/lib/game/gear";
 
 const STARTER_ITEMS = new Set(["armor_shirt_basic"]);
-export const SLOT_BY_TYPE: Record<string, string> = { armor: "armor", headgear: "headgear", weapon: "weapon", pet: "pet", title: "title" };
+/** An item is worn in the slot named after its type. */
+export const SLOT_BY_TYPE: Record<string, string> = Object.fromEntries(WEAR_SLOTS.map((s) => [s, s]));
 export const EQUIP_SLOTS = new Set(Object.values(SLOT_BY_TYPE));
 
 export const masteryChampion = (id: string) => ITEMS.get(id)?.mastery?.champion ?? null;
@@ -23,6 +25,6 @@ export function canUseItem(id: string, owned: Iterable<string>): boolean {
 export function canEquipInSlot(id: string, slot: string, owned: Iterable<string>, champion?: string | null): boolean {
   const it = ITEMS.get(id);
   if (!it || SLOT_BY_TYPE[it.type] !== slot) return false;
-  if (it.mastery && it.mastery.champion !== (champion || "kaien")) return false;
+  if (it.mastery && it.mastery.champion !== (champion || DEFAULT_CHAMPION)) return false;
   return canUseItem(id, owned);
 }

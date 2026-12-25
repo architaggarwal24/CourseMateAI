@@ -1,0 +1,6 @@
+/* The background sound's volume (VolumeKnob): one button that steps low, medium, high; three bars show where it is. */
+.volume-knob { position: relative; display: inline-grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: inherit; cursor: pointer; }
+.volume-knob__bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 14px; }
+.volume-knob__bars i { width: 4px; border-radius: 1px; background: currentColor; opacity: 0.3; transition: opacity var(--motion-fast, 120ms) linear; }
+.volume-knob__bars i:nth-child(1) { height: 6px; } .volume-knob__bars i:nth-child(2) { height: 10px; } .volume-knob__bars i:nth-child(3) { height: 14px; }
+.volume-knob[data-level="1"] i:nth-child(1), .volume-knob[data-level="2"] i:nth-child(-n+2), .volume-knob[data-level="3"] i { opacity: 1; }

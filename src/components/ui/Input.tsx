@@ -4,7 +4,7 @@ import { forwardRef, type InputHTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { describedBy, FieldFrame, useFieldIds, type FieldProps } from "./field";
 
-export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size">, FieldProps {
+interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size">, FieldProps {
   mono?: boolean;
   /** The field sits on an inset (darker) panel, so it takes the lighter elevated background. */
   onInset?: boolean;

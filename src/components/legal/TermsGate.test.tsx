@@ -7,14 +7,15 @@ const auth = { user: null as Record<string, unknown> | null, refresh: vi.fn(), l
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); auth.refresh.mockReset(); });
 
-// Legal and trust pass (BreakingBreach launch checklist 03/04): an account that hasn't accepted the current Terms
+// An account that hasn't accepted the current Terms
 // can't use the app until it ticks the box; nothing is pre-ticked.
 describe("the Terms gate", () => {
   it("asks an account with no acceptance, the box unticked; Accept records the current version", async () => {
     auth.user = { user_id: 1, email: "a@x.io", terms_version: null };
     const sent: unknown[] = [];
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
-      sent.push([String(url), JSON.parse(String(init?.body))]);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const req = input as Request;
+      sent.push([req.url, await req.json()]);
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     });
     render(<TermsGate />);

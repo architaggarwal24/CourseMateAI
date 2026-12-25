@@ -1,4 +1,4 @@
-import AccountNav from "@/components/shell/AccountNav";
+import AccountNav from "@/components/account/AccountNav";
 import "@/components/study/study.css";
 import "./account.css";
 

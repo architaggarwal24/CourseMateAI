@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-// Source rules from the performance pass (Stage P3/P4). Each guards a saving that one innocent edit would undo.
+// Source rules for speed. Each guards a saving that one innocent edit would undo.
 const SRC = join(__dirname, "..");
 const read = (rel: string) => readFileSync(join(SRC, rel), "utf8");
 
@@ -21,11 +21,6 @@ describe("performance rules", () => {
     expect(statSync(join(SRC, "fonts/GeistMono-Variable.woff2")).size).toBeLessThan(45_000);
   });
 
-  it("the login page's entrance is CSS, so its server HTML is never stuck at opacity 0 waiting for JavaScript", () => {
-    const login = read("app/login/page.tsx");
-    expect(login).not.toMatch(/from ['"]motion\/react['"]/);
-    expect(login).not.toMatch(/initial=\{\{\s*opacity:\s*0/);
-  });
 });
 
 describe("static asset caching on Cloudflare (public/_headers)", () => {

@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { mockApi } from "./fixtures/api";
 import { settle } from "./helpers";
 
-// Chapter pages (SEO stage 4): a draft can be opened to check it, but stays out of search until a person reviews it.
+// Chapter pages: a draft can be opened to check it, but stays out of search until a person reviews it.
 test("a draft chapter page: summary, flashcards and a quiz that marks answers; noindex and no flashcard markup yet", async ({ page, request }) => {
   await mockApi(page, { signedIn: false });
   await page.goto("/cbse/class-10/science/chemical-reactions-and-equations");

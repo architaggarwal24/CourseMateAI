@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
+import PixelSprite from "@/components/pixel/PixelSprite";
 import type { BestiaryEntry } from "@/lib/arena/types";
 import type { HuntTotals, TierStop } from "@/lib/bestiary/desk";
 import { ROUTES } from "@/lib/routes";
+import { minSec } from "@/lib/game/format";
 
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /** The candle, the inkwell and quill, a loose page: the Scholar's desk the book lies on. Decoration only. */
 export function DeskProps() {
@@ -72,7 +72,7 @@ export function HuntRecordPanel({ totals: t, quarry, canHunt, onTurnTo }: {
         <span className="desk-ledger__seal-label" aria-hidden="true">seals</span>
       </p>
       <ul className="desk-ledger__bests">
-        <li><span>Fastest kill</span>{t.fastest ? <b>{mmss(t.fastest.seconds)}, {t.fastest.name}</b> : <b>-</b>}</li>
+        <li><span>Fastest kill</span>{t.fastest ? <b>{minSec(t.fastest.seconds)}, {t.fastest.name}</b> : <b>-</b>}</li>
         <li><span>Sharpest aim</span>{t.sharpest ? <b>{t.sharpest.accuracy}%, {t.sharpest.name}</b> : <b>-</b>}</li>
         <li><span>Lost pages found</span><b>{t.lostPages}</b></li>
         {t.last && <li><span>Last hunted</span><b>{t.last.name}, {t.last.when}</b></li>}

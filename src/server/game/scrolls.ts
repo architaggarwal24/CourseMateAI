@@ -1,4 +1,4 @@
-// The quest board (Stage Q1). Every quest is a sealed scroll; "Answer the call" opens the place it is done; when it
+// The quest board. Every quest is a sealed scroll; "Answer the call" opens the place it is done; when it
 // is done the seal can be broken and the reward is paid once. Four kinds:
 //   daily    today's three quests (progression.ts, unchanged)
 //   weekly   three trials for the player's week (Monday to Sunday in their time zone)
@@ -9,54 +9,16 @@ import { and, eq, isNull, or, sql } from "drizzle-orm";
 import type { RequestContext } from "../context";
 import { bestiaryRecords, questScrolls } from "../db/schema";
 import { HttpError } from "../http";
-import { NEMESIS_SPECIES } from "./bestiary";
-import { CHAMPIONS, type Champion } from "./content";
+import { CREATURES, NEMESIS_SPECIES } from "./bestiary";
+import { CHAMPIONS, DEFAULT_CHAMPION, type Champion } from "./content";
 import { dailyQuestsFor, checkAchievements } from "./progression";
 import { getAvatar, getProgress, localDate, nowIso, recordRewardEvent, type Player } from "./store";
-import { TIER_OF, openTiers, tierOf, type RecordRow } from "./tome";
+import { openSpecies, tierOf, type RecordRow } from "./tome";
+import { TIER_OF } from "@/lib/bestiary/tiers";
 import { isUnlocked, rosterReads } from "./roster";
+import { TRIALS, trialRows, weekOf, type Call, type Reward } from "./trials";
 
 export type ScrollKind = "weekly" | "hunt" | "story";
-export interface Reward { xp: number; coins: number }
-/** Where "Answer the call" goes: a place in the app (the client turns it into a link). */
-export interface Call { place: string; topic?: string }
-
-// ── weekly trials ─────────────────────────────────────────────────────────────────────────────────────────────
-interface TrialDef { id: string; title: string; text: string; event: string; target: number; reward: Reward; call: Call }
-export const TRIALS: TrialDef[] = [
-  { id: "trial_bosses", title: "Trial of the Arena", text: "Defeat 5 creatures in the arena.", event: "boss_defeat", target: 5, reward: { xp: 400, coins: 250 }, call: { place: "arena" } },
-  { id: "trial_quizzes", title: "Trial of Questions", text: "Complete 6 quizzes.", event: "quiz_complete", target: 6, reward: { xp: 300, coins: 150 }, call: { place: "quiz" } },
-  { id: "trial_reviews", title: "Trial of Memory", text: "Review 80 cards.", event: "review_card", target: 80, reward: { xp: 300, coins: 150 }, call: { place: "review" } },
-  { id: "trial_exam", title: "Trial of the Examiners", text: "Finish 2 mock exams.", event: "exam_complete", target: 2, reward: { xp: 350, coins: 175 }, call: { place: "exam" } },
-  { id: "trial_banes", title: "Trial of Weakness", text: "Land 3 banes on Bestiary creatures.", event: "bane_landed", target: 3, reward: { xp: 350, coins: 200 }, call: { place: "arena" } },
-  { id: "trial_hard", title: "Trial of Iron", text: "Win a fight on hard or nightmare.", event: "hard_win", target: 1, reward: { xp: 400, coins: 250 }, call: { place: "arena" } },
-  { id: "trial_notes", title: "Trial of Ink", text: "Make notes 4 times.", event: "notes_generation", target: 4, reward: { xp: 250, coins: 120 }, call: { place: "notes" } },
-  { id: "trial_cards", title: "Trial of Cards", text: "Study 5 flashcard decks.", event: "flashcard_complete", target: 5, reward: { xp: 250, coins: 120 }, call: { place: "flashcards" } },
-];
-const WEEKLY_COUNT = 3;
-
-/** The player's week, as an ISO week key (2026-W45), from their local date. */
-export function weekOf(day: string): string {
-  const d = new Date(`${day}T00:00:00Z`);
-  const dow = d.getUTCDay() || 7;                          // Monday 1 ... Sunday 7
-  d.setUTCDate(d.getUTCDate() + 4 - dow);                  // the Thursday of this week decides the year
-  const start = Date.UTC(d.getUTCFullYear(), 0, 1);
-  const week = Math.ceil(((d.getTime() - start) / 86400000 + 1) / 7);
-  return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
-}
-
-/** This week's three trials: the same for the whole week (picked from the week and the player, not at random). */
-export function trialsFor(userId: number, week: string): TrialDef[] {
-  let h = 2166136261;
-  for (const ch of `${userId}:${week}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
-  const pool = [...TRIALS];
-  const out: TrialDef[] = [];
-  while (out.length < WEEKLY_COUNT && pool.length) {
-    h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
-    out.push(pool.splice(h % pool.length, 1)[0]);
-  }
-  return out;
-}
 
 // ── hunts ─────────────────────────────────────────────────────────────────────────────────────────────────────
 /** A topic that calls each creature (the hunt's "Answer the call" fills it in the arena). */
@@ -65,10 +27,7 @@ const HUNT_TOPIC: Record<string, string> = {
   naga: "philosophy", rakshasa: "psychology", sphinx: "logic", fenrir: "economics",
   hydra: "cell biology", kraken: "chemistry", simurgh: "history of science", jormungandr: "climate",
 };
-const NAMES: Record<string, string> = {
-  minotaur: "Minotaur", cyclops: "Cyclops", oni: "Oni", kitsune: "Kitsune", naga: "Naga", rakshasa: "Rakshasa", sphinx: "Sphinx",
-  fenrir: "Fenrir", hydra: "Hydra", kraken: "Kraken", simurgh: "Simurgh", jormungandr: "Jörmungandr",
-};
+const nameOf = (species: string): string | undefined => (species === NEMESIS_SPECIES ? undefined : CREATURES[species]?.name);   // the Nemesis is never hunted
 export const HUNT_REWARD: Record<number, Reward> = { 1: { xp: 120, coins: 60 }, 2: { xp: 200, coins: 100 }, 3: { xp: 300, coins: 150 }, 4: { xp: 450, coins: 220 } };
 const ELDER_BONUS = 1.5;
 const HUNTS_AT_ONCE = 2;
@@ -76,12 +35,12 @@ const HUNTS_AT_ONCE = 2;
 interface HuntDef { id: string; species: string; elder: boolean; title: string; text: string; event: string; reward: Reward; call: Call }
 function huntDef(id: string): HuntDef | null {
   const m = /^hunt:(elder:)?([a-z]+)$/.exec(id);
-  if (!m || !NAMES[m[2]]) return null;
+  if (!m || !nameOf(m[2])) return null;
   const species = m[2], elder = !!m[1], base = HUNT_REWARD[tierOf(species)];
   const reward = elder ? { xp: Math.round(base.xp * ELDER_BONUS), coins: Math.round(base.coins * ELDER_BONUS) } : base;
   return elder
-    ? { id, species, elder, title: `Hunt the Elder ${NAMES[species]}`, text: `Beat the ${NAMES[species]} on nightmare, where its Elder form waits.`, event: `nightmare_win:${species}`, reward, call: { place: "arena", topic: HUNT_TOPIC[species] } }
-    : { id, species, elder, title: `Hunt the ${NAMES[species]}`, text: `Beat the ${NAMES[species]} for the first time.`, event: `win:${species}`, reward, call: { place: "arena", topic: HUNT_TOPIC[species] } };
+    ? { id, species, elder, title: `Hunt the Elder ${nameOf(species)}`, text: `Beat the ${nameOf(species)} on nightmare, where its Elder form waits.`, event: `nightmare_win:${species}`, reward, call: { place: "arena", topic: HUNT_TOPIC[species] } }
+    : { id, species, elder, title: `Hunt the ${nameOf(species)}`, text: `Beat the ${nameOf(species)} for the first time.`, event: `win:${species}`, reward, call: { place: "arena", topic: HUNT_TOPIC[species] } };
 }
 
 /** Hunts in Bestiary order (tier by tier), first defeats before Elder forms. */
@@ -89,8 +48,7 @@ const huntOrder = (id: string) => { const h = huntDef(id); return h ? (h.elder ?
 
 /** The hunts worth posting now: open creatures never beaten first, then Elder forms whose lost page is still out there. */
 export function huntsWanted(recs: Map<string, RecordRow>): string[] {
-  const open = openTiers(recs);
-  const species = Object.keys(TIER_OF).filter((s) => s !== NEMESIS_SPECIES && open.has(TIER_OF[s]));
+  const species = [...openSpecies(recs)];
   const first = species.filter((s) => (recs.get(s)?.wins ?? 0) === 0).map((s) => `hunt:${s}`);
   const elder = species.filter((s) => (recs.get(s)?.wins ?? 0) > 0 && !recs.get(s)?.lostPage).map((s) => `hunt:elder:${s}`);
   return [...first, ...elder];
@@ -136,7 +94,7 @@ export const STORIES: Record<Champion, { title: string; text: string }[]> = {
   ],
 };
 const storyId = (c: string, n: number) => `story:${c}:${n}`;
-export function storyDef(id: string) {
+function storyDef(id: string) {
   const m = /^story:([a-z]+):([1-3])$/.exec(id);
   if (!m || !(CHAMPIONS as readonly string[]).includes(m[1])) return null;
   const c = m[1] as Champion, n = Number(m[2]), name = c[0].toUpperCase() + c.slice(1);
@@ -155,9 +113,6 @@ function defOf(id: string): { title: string; text: string; event: string; target
   return null;
 }
 
-// ── moving scrolls on: ./scroll-events.ts ──────────────────────────────────────────────────────────────────────
-export { fightEvents, scrollEvent } from "./scroll-events";
-
 // ── the board ────────────────────────────────────────────────────────────────────────────────────────────────
 type Row = typeof questScrolls.$inferSelect;
 const view = (r: Row) => {
@@ -173,10 +128,7 @@ const view = (r: Row) => {
 async function post(ctx: RequestContext, p: Player, week: string, rows: Row[], recs: Map<string, RecordRow>, champion: Champion | null) {
   const have = new Set(rows.map((r) => `${r.scrollId}|${r.period}`));
   const t = nowIso();
-  const fresh: (typeof questScrolls.$inferInsert)[] = [];
-  for (const tr of trialsFor(p.id, week)) {
-    if (!have.has(`${tr.id}|${week}`)) fresh.push({ userId: p.id, scrollId: tr.id, period: week, kind: "weekly", event: tr.event, target: tr.target, createdAt: t });
-  }
+  const fresh: (typeof questScrolls.$inferInsert)[] = trialRows(p.id, week, t).filter((r) => !have.has(`${r.scrollId}|${week}`));
   const openHunts = rows.filter((r) => r.kind === "hunt" && !r.claimedAt).length;
   const posted = new Set(rows.filter((r) => r.kind === "hunt").map((r) => r.scrollId));
   for (const id of huntsWanted(recs).filter((h) => !posted.has(h)).slice(0, Math.max(0, HUNTS_AT_ONCE - openHunts))) {
@@ -200,8 +152,8 @@ export async function questBoard(ctx: RequestContext, p: Player) {
   const week = weekOf(localDate(p.tz));
   const read = () => ctx.db.select().from(questScrolls).where(and(eq(questScrolls.userId, p.id), or(eq(questScrolls.period, week), eq(questScrolls.period, "")))).all();
   const [daily, avatar, roster] = await Promise.all([dailyQuestsFor(ctx, p, prog), getAvatar(ctx, p.id), rosterReads(ctx, p.id)]);
-  const cid = (CHAMPIONS as readonly string[]).includes(avatar.championId ?? "") ? avatar.championId as Champion : "kaien";
-  const champion = isUnlocked(cid, roster.rows) ? cid : "kaien";
+  const cid = (CHAMPIONS as readonly string[]).includes(avatar.championId ?? "") ? avatar.championId as Champion : DEFAULT_CHAMPION;
+  const champion = isUnlocked(cid, roster.rows) ? cid : DEFAULT_CHAMPION;
   let rows = await read();
   if (await post(ctx, p, week, rows, roster.recs, champion)) rows = await read();
   // hunts already claimed and finished chapters stay off the board (their pages and story are in the book / done list)

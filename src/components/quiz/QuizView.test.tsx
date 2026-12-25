@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { bodyOf, json, urlOf } from "@/test/sse";
+import { json } from "@/test/sse";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn() }));
 vi.mock("@/hooks/useHUD", () => ({ useHUDStore: (sel: (s: unknown) => unknown) => sel({ refreshIfStale: vi.fn(), refresh: vi.fn(), userId: "1" }) }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<typeof import("@/components/ui/Toast")>()), toast: toasts }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<typeof import("@/lib/toast")>()), toast: toasts }));
 
 import QuizView from "@/components/quiz/QuizView";
 
@@ -19,9 +19,9 @@ const BANK: Q[] = [
 function server(questions: Q[], opts: { failAnswerOnce?: boolean } = {}) {
   const log = { generate: [] as any[], answers: [] as any[], finish: [] as any[], retry: [] as any[] };
   let failed = false;
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const path = new URL(urlOf(input)).pathname;
-    const body = await bodyOf(input, init);
+  vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+    const path = new URL(req.url).pathname;
+    const body = await req.json();
     if (path.endsWith("/quiz/answer")) {
       log.answers.push(body);
       if (opts.failAnswerOnce && !failed) { failed = true; return json(500, { error: { code: "internal", message: "Couldn't reach the grader.", action: "retry", details: null } }); }
@@ -31,8 +31,9 @@ function server(questions: Q[], opts: { failAnswerOnce?: boolean } = {}) {
     }
     if (path.endsWith("/quiz/finish")) {
       log.finish.push(body);
-      return json(200, { ok: true, quiz_id: "qz1", score: 0, total: questions.length, accuracy: 0, already_finished: false,
-        rewards: { ok: true, xp_gained: 30, coins_gained: 5, new_achievements: [] }, missed: [1], added_to_review: 1, weak_concepts: ["Organelles"] });
+      const again = log.finish.length > 1;                                      // paid once; what was missed, any time
+      return json(200, { ok: true, quiz_id: "qz1", score: 0, total: questions.length, accuracy: 0, already_finished: again,
+        rewards: again ? null : { ok: true, xp_gained: 30, coins_gained: 5, new_achievements: [] }, missed: [1], added_to_review: 1, weak_concepts: ["Organelles"] });
     }
     if (path.endsWith("/quiz/retry")) {
       log.retry.push(body);
@@ -57,10 +58,8 @@ const generate = async (topic = "cells", count?: number) => {
   await screen.findByText(/Question 1 of/);
 };
 const press = (key: string) => fireEvent.keyDown(window, { key });
-/** Answers with a key and waits for the verdict. Under load the first press can land before the key handler is bound,
- *  so it presses again until the verdict shows (presses while an answer is being checked are ignored by the quiz). */
-const answerWith = (key: string, verdict: string | RegExp) =>
-  waitFor(() => { if (!screen.queryByText(verdict)) press(key); expect(screen.getByText(verdict)).toBeTruthy(); }, { timeout: 15_000 });
+/** Answers with a key and waits for the verdict. */
+const answerWith = async (key: string, verdict: string | RegExp) => { press(key); await screen.findByText(verdict); };
 const option = (text: RegExp | string) => screen.getByRole("button", { name: text });
 
 beforeEach(() => { localStorage.clear(); Object.values(toasts).forEach((f) => f.mockClear()); });
@@ -134,10 +133,9 @@ describe("QuizView: answering", () => {
     press("2");
     await waitFor(() => expect(toasts.apiError).toHaveBeenCalledWith(expect.objectContaining({ message: "Couldn't reach the grader." }), { onRetry: expect.any(Function) }));
     expect(screen.queryByText("Correct")).toBeNull();
-    // can answer again (once the failed attempt has settled: a press while it is still settling is ignored)
-    // (a busy machine can take a while to re-bind the key handler: allow it)
-    await waitFor(() => { if (log.answers.length < 2) press("2"); expect(log.answers).toHaveLength(2); }, { timeout: 15_000 });
-    await screen.findByText("Correct", undefined, { timeout: 15_000 });
+    press("2");
+    await screen.findByText("Correct");
+    expect(log.answers).toHaveLength(2);
   });
 });
 
@@ -207,7 +205,7 @@ describe("QuizView: a quiz shorter than requested", () => {
   });
 });
 
-describe("QuizView: hardened quizzes (round 7)", () => {
+describe("QuizView: hardened quizzes", () => {
   it("sends the difficulty; the verdict says where to read again; the end screen says what went to Review and retries the missed ones", async () => {
     const log = server(BANK.slice(0, 1));
     render(<QuizView documentId="d1" />);
@@ -225,5 +223,43 @@ describe("QuizView: hardened quizzes (round 7)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Retry the one I missed/ }));
     await waitFor(() => expect(log.retry).toEqual([{ quiz_id: "qz1" }]));
     expect(await screen.findByText(/Question 1 of 1/)).toBeTruthy();
+  });
+});
+
+describe("QuizView: a quiz reopened half-way", () => {
+  it("still finishes on the server (its rewards, the missed questions into Review), once", async () => {
+    const log = server(BANK);
+    await generate();
+    await answerWith("2", "Correct");                                        // one right answer, then away
+    const id = localStorage.getItem("cmai_active_quiz_d1")!;
+    cleanup();
+    render(<QuizView documentId="d1" restoreSessionId={id} />);
+    expect(screen.getByText("Question 1 of 3")).toBeTruthy();
+    for (const next of ["Question 2 of 3", "Question 3 of 3", null]) {
+      if (!screen.queryByRole("button", { name: /Next question|See results|Finish/ })) press("1");
+      fireEvent.click(await screen.findByRole("button", { name: /Next question|See results|Finish/ }));
+      if (next) expect(screen.getByText(next)).toBeTruthy();
+    }
+    await waitFor(() => expect(log.finish).toEqual([{ quiz_id: "qz1" }]));
+    await waitFor(() => expect(toasts.success).toHaveBeenCalled());
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(`cmai_session_${id}`)!).finished).toBe(true));
+    cleanup();
+    render(<QuizView documentId="d1" restoreSessionId={id} />);              // finished: its result, and the missed ones to retry
+    fireEvent.click(await screen.findByRole("button", { name: /Retry the one I missed/ }));
+    await waitFor(() => expect(log.retry).toEqual([{ quiz_id: "qz1" }]));
+    expect(toasts.success).toHaveBeenCalledTimes(1);                          // (and nothing paid twice)
+  });
+
+  it("left on a question already answered, it comes back to its verdict", async () => {
+    const log = server(BANK);
+    await generate();
+    await answerWith("2", "Correct");
+    const id = localStorage.getItem("cmai_active_quiz_d1")!;
+    cleanup();
+    render(<QuizView documentId="d1" restoreSessionId={id} />);
+    expect(screen.getByText("Correct")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Next question/ }));
+    expect(screen.getByText("Question 2 of 3")).toBeTruthy();
+    expect(log.answers).toHaveLength(1);
   });
 });

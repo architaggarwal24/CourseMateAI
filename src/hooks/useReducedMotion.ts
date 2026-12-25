@@ -1,6 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { reducedMotion } from "@/components/fx/motion";
+import { reducedMotion } from "@/lib/motion";
 
 const QUERY = "(prefers-reduced-motion: reduce)";
 

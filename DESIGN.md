@@ -195,7 +195,10 @@ there is nothing to download and nothing to license. Nothing plays before the fi
 | Drop | Watering the plant | 190ms |
 | Done | The last card of the day | 500ms |
 
-The radio is separate: rain, fire or waves, only ever started by hand. Rain also falls on the window.
+The radio is separate: rain, fire or waves, only ever started by hand. Rain also falls on the window. It has three
+volumes (low, medium, high), shared with the focus sounds of the Current look and kept in this browser. Where there is
+no room for three names the volume is one small button with three bars that steps through them: in the radio's tag
+while it plays, and in the focus bar. Settings names all three.
 
 ### Icons
 
@@ -217,7 +220,7 @@ the Current look is frozen.)
 | **Continue page** | A clipped page, 1.4 degrees | Straightens and lifts 6px | Settles | | Empty: a blank page that makes a course |
 | **Quests note** | Yellow, taped | | | Grey lines | A finished quest gets a red tick and a line through it |
 | **Focus dial** | Hand at 0, "Focus timer" | Hand cursor | Grabs; ticks every 5 minutes | Runs: the hand turns back, the clock counts | Paused: says so. Finished: bell, then 5 minutes of rest |
-| **Radio** | Off | Lifts 3px | Knob turns one stop | Bars move while it plays | |
+| **Radio** | Off | Lifts 3px | Knob turns one stop | Bars move while it plays | Playing: its tag names the station and holds the volume button |
 | **Plant** | Leaves, with your streak | Lifts 3px | A wobble and a drop | | Blooms when tonight's quests are done |
 | **Champion** | Your pixel hero, idling | Lifts 3px | Portal to the Hero world | An empty space of the same size | |
 | **Lamp and chain** | On | Chain drops 5px | Chain drops 18px, click | | Off: the room is dark, papers still readable |
@@ -244,7 +247,9 @@ The working screens use the app's own components, dressed by `skin.css`:
 | Flashcard, review card | A card on the page, graded with the stamps |
 | A card forgotten four times | One line between the answer and the stamps: how often, and a link to the tutor run through with the highlighter. In Current the same line, with a plain link |
 | Menu, dialog | A paper; a dialog is taped |
-| Focus bar | Dark glass on the wall; the dock and tabs step aside |
+| Focus bar | Dark glass on the wall; the dock and tabs step aside. One line wherever the window is wide enough for it |
+| Course page, exam line | Above Progress: the days left and the day, with "Change". In the last two weeks it sits on a sunken band and says what Review does. No date: "Set an exam date". Passed: "Set the next one" |
+| Review card brought forward | A second badge, "Before your exam", beside the card's state |
 
 Screens ask for the desk's own tools with `useRoomKit()` (`components/looks/kit.ts`): stamps, bell, highlighters. In
 Current it returns nothing and downloads nothing.

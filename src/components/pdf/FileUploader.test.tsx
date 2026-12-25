@@ -1,17 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
-vi.mock("@/lib/study/upload", () => ({
+vi.mock("@/lib/study/read-file", () => ({
   readDocument: vi.fn(async () => ({ pageCount: 1, pages: [{ page: 1, text: "Cells." }], hash: "a".repeat(64), textChars: 6 })),
+}));
+vi.mock("@/lib/study/upload", async (orig) => ({
+  ...(await orig<typeof import("@/lib/study/upload")>()),
   sendUpload: vi.fn(() => new Promise(() => {})),          // the file and pages: followed here by polling instead
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { user_id: 1 } }) }));
-vi.mock("@/components/ui/Toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { toast } from "@/components/ui/Toast";
+import { toast } from "@/lib/toast";
 import FileUploader from "@/components/pdf/FileUploader";
-import { stopDocumentPolling, useSessionStore } from "@/hooks/useSessions";
-import type { DocumentInfo } from "@/lib/api";
+import { stopDocumentPolling, useDocumentStore } from "@/hooks/useDocuments";
+import type { DocumentInfo } from "@/lib/study/documents";
 
 const doc = (status: DocumentInfo["status"], extra: Partial<DocumentInfo> = {}): DocumentInfo => ({
   id: "s1", filename: "notes.pdf", file_hash: "h", status, error: null, chunks: null,
@@ -36,7 +39,7 @@ const tick = () => act(async () => { await vi.advanceTimersByTimeAsync(1000); })
 
 beforeEach(() => {
   vi.useFakeTimers();
-  useSessionStore.getState().clearDocuments();
+  useDocumentStore.getState().clearDocuments();
   vi.mocked(toast.success).mockClear();
   vi.mocked(toast.error).mockClear();
 });
@@ -51,7 +54,7 @@ describe("FileUploader", () => {
   it("offers an upload when the server has no document, and follows the stages after choosing a file", async () => {
     server([], [doc("reading"), doc("indexing"), doc("ready", { chunks: 9 })]);
     const { container } = render(<FileUploader sessionId="s1" />);
-    expect(screen.getByText("Checking...")).toBeTruthy();            // not offered until the server has been asked
+    expect(screen.getByText("Checking…")).toBeTruthy();            // not offered until the server has been asked
     await settle();
     expect(screen.getByText("Upload PDF")).toBeTruthy();
 
@@ -96,12 +99,23 @@ describe("FileUploader", () => {
     expect(screen.getByText("Try again")).toBeTruthy();
   });
 
-  it("asks for a re-upload when the embedding model changed", async () => {
-    server([doc("needs_reindex")]);
+  it("a list that didn't load can be asked for again", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(500, { error: { code: "internal", message: "down", action: "retry", details: null } })));
     render(<FileUploader sessionId="s1" />);
     await settle();
-    expect(screen.getByRole("alert").textContent).toMatch(/needs re-indexing/i);
-    expect(screen.getByText("Re-upload")).toBeTruthy();
+    server([doc("ready")]);
+    fireEvent.click(screen.getByRole("button", { name: "Load my documents again" }));
+    await settle();
+    expect(screen.getByText("notes.pdf")).toBeTruthy();
+  });
+
+  it("a file dropped on its button is uploaded once", async () => {
+    server([], [doc("reading")]);
+    render(<FileUploader sessionId="s1" />);
+    await settle();
+    const file = new File(["%PDF-1.4"], "notes.pdf", { type: "application/pdf" });
+    await act(async () => { fireEvent.drop(screen.getByRole("button", { name: /Upload PDF/ }), { dataTransfer: { files: [file], types: ["Files"] } }); });
+    expect(vi.mocked(fetch).mock.calls.filter(([r]) => (r as Request).url.endsWith("/upload"))).toHaveLength(1);
   });
 
   it("announces a failure it watched happen", async () => {

@@ -1,5 +1,6 @@
 import { ChevronsRight, CircleHelp, Crosshair, Crown, Droplets, Flame, Gem, Hammer, HandGrab, HeartPulse, Mountain, Shield, CloudFog, Star, Sword, Zap } from "@/components/ui/icons";
-import { DAMAGING_INTENTS, type Intent as IntentT, type IntentKind } from "@/lib/arena/types";
+import { type Intent as IntentT, type IntentKind } from "@/lib/arena/types";
+import { DAMAGING_INTENTS } from "@/lib/arena/rules";
 import { EffectIcon } from "./EffectChips";
 
 const ICON: Record<IntentKind, typeof Sword> = {
@@ -29,7 +30,7 @@ const HINT: Record<IntentKind, string> = {
 export default function Intent({ intent, compact = false }: { intent: IntentT | null | undefined; compact?: boolean }) {
   if (!intent) return null;
   const Icon = ICON[intent.kind] ?? Zap;
-  const amount = DAMAGING_INTENTS.includes(intent.kind) ? `${intent.value} ♥`
+  const amount = (DAMAGING_INTENTS as readonly string[]).includes(intent.kind) ? `${intent.value} ♥`
     : intent.kind === "shield" ? `${intent.value} HP` : intent.kind === "heal" ? `+${intent.amount ?? intent.value}${intent.amount ? " HP" : "%"}` : "";
   return (
     <div className="arena-intent" data-kind={intent.kind} data-special={intent.special || undefined} data-compact={compact || undefined}

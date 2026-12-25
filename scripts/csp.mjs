@@ -49,10 +49,10 @@ export function addPolicies(root) {
   const html = new Map(pages(app).map((p) => ["/" + relative(app, p).split(sep).join("/").replace(/\.html$/, "").replace(/^index$/, ""), readFileSync(p, "utf8")]));
   const missing = html.get("/_not-found");
   if (!missing) throw new Error("csp: the build has no 404 page");
-  // every page the server renders itself (none today, apart from redirects) would need a rule of its own: stop here
+  // every page the server renders itself (none today) would need a rule of its own: stop here
   // rather than send out a page whose own scripts are refused
   const dynamic = Object.keys(JSON.parse(readFileSync(join(root, ".next/app-path-routes-manifest.json"), "utf8"))).filter((p) => p.endsWith("/page")).map((p) => p.replace(/\/\([^)]+\)/g, "").replace(/\/page$/, "") || "/")
-    .filter((p) => !html.has(p) && !/\[/.test(p) && !REDIRECT_ONLY.includes(p));
+    .filter((p) => !html.has(p) && !/\[/.test(p));
   if (dynamic.length) throw new Error(`csp: ${dynamic.join(", ")} is not prerendered, so its inline scripts have no hash. Make it static, or give it a nonce.`);
 
   const rest = manifest.headers.filter((h) => !h.csp);
@@ -64,9 +64,6 @@ export function addPolicies(root) {
   writeFileSync(file, JSON.stringify(manifest));
   return rules.length;
 }
-/** Pages that only redirect (no HTML of their own). */
-export const REDIRECT_ONLY = ["/hero"];
-
 /** Where the Worker looks for the built pages among its static files (OpenNext's static-assets cache, CACHE_DIR). */
 export const PAGE_CACHE = "cdn-cgi/_next_cache";
 /**

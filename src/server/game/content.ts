@@ -1,29 +1,27 @@
-// Static game data (Stage 4.5; was backend/content/*.json + game_content.py): shop items, quests, achievements,
-// levels, reward tables and relics. Changing the numbers or texts in content/*.json changes the game. content.test.ts
-// checks the files the way game_content.py did (unknown types, duplicate ids, effects the code doesn't know).
+// Static game data: shop items, quests, achievements,
+// levels, reward tables and relics. Changing the numbers or texts in content/*.json changes the game. game.test.ts
+// checks that the code knows every effect, unlock and quest they name.
 import achievementsFile from "./content/achievements.json";
 import levelsFile from "./content/levels.json";
 import questsFile from "./content/quests.json";
 import relicsFile from "./content/relics.json";
 import rewardsFile from "./content/rewards.json";
 import shopFile from "./content/shop.json";
+import type { BonusValues } from "@/lib/game/bonuses";
+import { GEAR_SLOTS } from "@/lib/game/gear";
 
-export const KNOWN_EFFECTS = ["heal_1", "hint_charge", "fifty_fifty", "xp_boost_1h", "xp_boost_2h", "coin_boost_1h", "streak_freeze", "reset_daily_quests"];
-export const KNOWN_UNLOCK_TYPES = ["total_quizzes_completed", "streak_days", "total_bosses_defeated", "current_level", "best_quiz_accuracy", "nightmare_bosses_defeated",
-  "bestiary_banes_found", "bestiary_creatures_defeated"];
 export const REWARD_ACTIONS = ["arena_round_complete", "boss_defeat", "quiz_complete", "chat_bundle_5", "notes_generation", "flashcard_complete",
   "expedition_complete", "review_complete", "exam_complete"] as const;
 export type RewardAction = (typeof REWARD_ACTIONS)[number];
 
-interface ItemBonus { xp_pct?: number; coin_pct?: number; combo_xp_pct?: number; arena_hints?: number; streak_freeze_days?: number }
 interface ItemBattle { damage_pct?: number; hp?: number; time_sec?: number; strike?: number }
 interface RawItem {
   id: string; type: string; name: string; description: string; price: number; sprite: string; level_required?: number;
-  bonus?: ItemBonus; battle?: ItemBattle; consumable?: boolean; effect?: string; arena_only?: boolean; rarity?: string;
+  bonus?: BonusValues; battle?: ItemBattle; consumable?: boolean; effect?: string; arena_only?: boolean; rarity?: string;
   mastery?: { champion: string; level: number };
 }
 export interface CatalogItem extends Omit<RawItem, "effect"> {
-  tier: string; level_required: number; category: string; consumable: boolean; effect: string | null; bonus: ItemBonus; battle: ItemBattle;
+  tier: string; level_required: number; category: string; consumable: boolean; effect: string | null; bonus: BonusValues; battle: ItemBattle;
 }
 
 const shop = shopFile as unknown as {
@@ -60,16 +58,17 @@ export function xpProgress(totalXp: number): [level: number, intoLevel: number, 
 export const rewards = rewardsFile as {
   actions: Record<RewardAction, { xp: number; coins: number; daily_cap: number }>;
   tier_multiplier: { levels_per_tier: number; bonus_per_tier: number };
-  level_up_bonus_coins_per_level: number;
 };
 
 // ── quests ───────────────────────────────────────────────────────────────────────────────────────────────────
-export interface QuestDef { quest_type: string; description: string; target_count: number; reward_xp: number; reward_coins: number; level_required: number; icon?: string }
-const quests = questsFile as unknown as { groups: { kind: "daily" | "weekly" | "special"; min_level: number; quests: QuestDef[] }[] };
+/** `event`: what moves it on (progression.ts questsOnAction). `place`: where its button leads (lib/quests/board.ts). */
+export interface QuestDef { quest_type: string; event: string; min_accuracy?: number; place: string; description: string; target_count: number; reward_xp: number; reward_coins: number; level_required: number }
+const quests = questsFile as unknown as { groups: { min_level: number; quests: QuestDef[] }[] };
 
+export const QUESTS = new Map(quests.groups.flatMap((g) => g.quests).map((q) => [q.quest_type, q]));
 /** The daily quests a player of this level can get. */
 export function dailyQuestPool(level: number): QuestDef[] {
-  return quests.groups.filter((g) => g.kind === "daily" && level >= g.min_level).flatMap((g) => g.quests).filter((q) => q.level_required <= level);
+  return quests.groups.filter((g) => level >= g.min_level).flatMap((g) => g.quests).filter((q) => q.level_required <= level);
 }
 
 // ── achievements ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -88,8 +87,9 @@ export const relics = relicsFile as unknown as { relics: { id: string; name: str
 export const CHAMPIONS = ["kaien", "asha", "brak", "mira", "vex", "thorne"] as const;
 export type Champion = (typeof CHAMPIONS)[number];
 export const DEFAULT_CHAMPION: Champion = "kaien";
-export const LOADOUT_SLOTS = ["armor", "headgear", "weapon", "pet"] as const;
+export const LOADOUT_SLOTS = GEAR_SLOTS;
 export const isChampion = (v: unknown): v is Champion => typeof v === "string" && (CHAMPIONS as readonly string[]).includes(v);
-/** Who can fight: one of the six champions, or "hero" (your hero, game/build.ts). */
-export type Fighter = Champion | "hero";
-export const isFighter = (v: unknown): v is Fighter => v === "hero" || isChampion(v);
+/** Your hero (game/build.ts): a fighter that isn't one of the six champions. */
+export const HERO_ID = "hero";
+export type Fighter = Champion | typeof HERO_ID;
+export const isFighter = (v: unknown): v is Fighter => v === HERO_ID || isChampion(v);

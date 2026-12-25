@@ -1,18 +1,15 @@
-// The avatar (port of backend/routers/avatar.py): the player's pixel champion and the skins it wears, plus the
-// profile, HUD and achievements views (routers/progression.py).
-import { pendingPlanNotice } from "../account/plan-notices";
-import { bestiaryStats } from "./tome";
+// The avatar: the player's pixel champion and the skins it wears, plus the profile, HUD and achievements views.
+import { bestiaryStats, records } from "./tome";
 import { eq } from "drizzle-orm";
 import type { RequestContext } from "../context";
 import { userAchievements } from "../db/schema";
 import { HttpError } from "../http";
-import { ACHIEVEMENTS, CHAMPIONS, DEFAULT_CHAMPION, LOADOUT_SLOTS, achievementRow, isFighter, xpProgress, type Fighter } from "./content";
+import { ACHIEVEMENTS, CHAMPIONS, DEFAULT_CHAMPION, HERO_ID, LOADOUT_SLOTS, achievementRow, isFighter, xpProgress, type Fighter } from "./content";
 import { canEquipInSlot, EQUIP_SLOTS, masteryChampion } from "./items";
-import { KITS, LEVEL_XP, SIGNATURES, hasSignature, masteryUnlocks, nextLevelXp } from "./kits";
+import { SIGNATURES, championLevel, hasSignature, kitText, masteryUnlocks } from "./kits";
 import * as roster from "./roster";
 import * as mastery from "./mastery";
 import { activeBuffs, dailyQuestsFor } from "./progression";
-import { SHOP_LEVEL, shopState } from "./shop";
 import { getAvatar, getProgress, inventory, modifyAvatar, nowIso, progressView, type Avatar, type Player } from "./store";
 
 const championOf = (a: Avatar): [Fighter, boolean] =>
@@ -55,10 +52,9 @@ export async function championState(ctx: RequestContext, userId: number) {
     const m = mastery.masteryOf(cid, r.xp, challengeRows);
     const sig = SIGNATURES[cid];
     return [cid, {
-      xp: r.xp, level: r.level, next_level_xp: nextLevelXp(r.level), level_xp: LEVEL_XP[r.level - 1], battles: r.battles, wins: r.wins,
+      ...championLevel(r.level, r.xp), battles: r.battles, wins: r.wins,
       mastery: masteryUnlocks(cid),
-      kit: { passive: { name: KITS[cid].passive_name, text: KITS[cid].passive_text }, ultimate: { name: KITS[cid].ultimate_name, text: KITS[cid].ultimate_text },
-             weakness: { name: KITS[cid].weakness_name, text: KITS[cid].weakness_text } },
+      kit: kitText(cid),
       // champion mastery 0-100% (mastery.ts): XP share + challenges
       mastery_pct: m.pct, challenges: m.challenges, passive_learnable: m.passive_learnable, mastered: m.complete,
       signature: { weapon: sig.weapon, perk: { name: sig.perk_name, text: sig.perk_text }, finisher: sig.finisher, owned: a.owned.includes(sig.weapon), worn: cid === champion && hasSignature(cid, a.equipped) },
@@ -79,7 +75,7 @@ export async function chooseChampion(ctx: RequestContext, userId: number, body: 
   const cid = body.champion_id;
   if (!isFighter(cid)) throw new HttpError(422, "unknown_champion", "That champion doesn't exist.", null, { champions: [...CHAMPIONS] });
   // your hero is always there; a champion must have joined
-  if (cid !== DEFAULT_CHAMPION && cid !== "hero") {
+  if (cid !== DEFAULT_CHAMPION && cid !== HERO_ID) {
     const reads = await roster.rosterReads(ctx, userId);
     const rows = await roster.grantDue(ctx, userId, reads, (await getAvatar(ctx, userId)).championId);
     if (!roster.isUnlocked(cid, rows)) {
@@ -112,20 +108,15 @@ export async function profile(ctx: RequestContext, userId: number | null) {
 
 export async function hud(ctx: RequestContext, p: Player | null) {
   if (!p) {
-    return { progress: { ...GUEST_PROGRESS, total_chat_questions: 0, total_quiz_questions: 0 }, quests: [],
-             shop: { shop_unlocked: false, level: 1, coins: 0, items: [] }, guest_mode: true };
+    return { progress: { ...GUEST_PROGRESS, total_chat_questions: 0, total_quiz_questions: 0 }, quests: [], guest_mode: true };
   }
   const prog = await getProgress(ctx, p.id);
   const [, into, toNext] = xpProgress(prog.totalXp);
   // Independent reads, side by side instead of one after another (the header waits on this on every screen).
-  const [quests, buffs, consumables, planNotice] = await Promise.all([dailyQuestsFor(ctx, p, prog), activeBuffs(ctx, p.id), inventory(ctx, p.id), pendingPlanNotice(ctx.db, p.id)]);
-  const shop = prog.currentLevel < SHOP_LEVEL
-    ? { shop_unlocked: false, level: prog.currentLevel, coins: prog.coins, items: [] }
-    : await shopState(ctx, p, prog, { inv: consumables, buffs });
+  const [quests, buffs, consumables] = await Promise.all([dailyQuestsFor(ctx, p, prog), activeBuffs(ctx, p.id), inventory(ctx, p.id)]);
   return {
-    progress: { ...progressView(prog), xp_into_level: into, xp_to_next: toNext }, quests, shop,
+    progress: { ...progressView(prog), xp_into_level: into, xp_to_next: toNext }, quests,
     buffs, consumable_inventory: consumables, guest_mode: false,
-    plan_notice: planNotice,           // "you've been upgraded", once (src/server/account/plan-notices.ts)
   };
 }
 
@@ -139,7 +130,7 @@ export async function achievements(ctx: RequestContext, userId: number | null) {
     progress: {
       total_quizzes_completed: p.totalQuizzesCompleted, streak_days: p.streakDays, total_bosses_defeated: p.totalBossesDefeated,
       current_level: p.currentLevel, best_quiz_accuracy: p.bestQuizAccuracy, nightmare_bosses_defeated: p.nightmareBossesDefeated,
-      ...(await bestiaryStats(ctx, userId)),
+      ...bestiaryStats((await records(ctx, userId)).values()),
     },
     guest_mode: false,
   };

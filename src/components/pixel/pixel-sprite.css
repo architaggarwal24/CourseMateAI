@@ -1,0 +1,6 @@
+/* A pixel sprite: crisp nearest-neighbour pixels wherever it is drawn. */
+.pixel-canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+/* a sprite inside a control is part of its picture, never the click target (a tap must reach the button) */
+button .pixel-canvas, [role="radio"] .pixel-canvas { pointer-events: none; }
+/* an animated sprite is its own compositor layer: its frames change without repainting the page around it */
+.pixel-canvas[data-playing="true"] { will-change: transform; }

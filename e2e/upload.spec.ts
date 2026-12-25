@@ -5,7 +5,7 @@ import { mockApi } from "./fixtures/api";
 
 const PDF = join(__dirname, "fixtures", "cell-biology.pdf");
 
-// Stage 4.2: the browser reads the PDF itself (pdf.js), so this runs the real reader on a real PDF.
+// The browser reads the PDF itself (pdf.js), so this runs the real reader on a real PDF.
 test("uploading reads each page's text in the browser and sends it in batches", async ({ page }) => {
   await mockApi(page, { signedIn: true, documents: [] });
   const sent: { start?: Record<string, unknown>; file?: number; pages: { pages: { page: number; text: string }[]; done: boolean }[] } = { pages: [] };
@@ -64,7 +64,7 @@ test("a course takes several PDFs from one pick", async ({ page }) => {
   expect(started).toEqual(["week-1.pdf→course-1", "week-2.pdf→course-1"]);
 });
 
-// Files stage 2: a PowerPoint is read in the real browser (its own DecompressionStream inflates the slides), only its
+// A PowerPoint is read in the real browser (its own DecompressionStream inflates the slides), only its
 // text goes up, and there is no file step.
 test("a PowerPoint's slides are read in the browser and sent as pages, with no file upload", async ({ page }) => {
   const { deflateRawSync } = await import("node:zlib");
@@ -118,7 +118,7 @@ test("a PowerPoint's slides are read in the browser and sent as pages, with no f
   expect(sent.file).toBe(false);
 });
 
-// Files stage 4: a photo added to a course is shrunk to JPEG in the browser and sent for the AI to read, with no
+// A photo added to a course is shrunk to JPEG in the browser and sent for the AI to read, with no
 // file step and no text pages.
 test("a photo added to a course goes to the AI to be read, as a JPEG", async ({ page }) => {
   await mockApi(page, { signedIn: true, documents: [] });

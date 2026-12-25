@@ -1,5 +1,4 @@
-// The server's logs, scrubbed (the speed and reliability pass, after the BreakingBreach AI security checklist,
-// control 24: "redact sensitive values before they are stored"). Cloudflare keeps Worker logs and anyone with the
+// The server's logs, scrubbed. Cloudflare keeps Worker logs and anyone with the
 // dashboard can read them, so an email address, a key or a token never reaches them: an error message from a
 // provider or a library can quote one.
 //
@@ -17,7 +16,7 @@ const PATTERNS: [RegExp, string | ((m: string, ...g: string[]) => string)][] = [
 /**
  * The text with emails, keys, tokens and long secrets replaced by placeholders. A failed query's parameters are cut
  * first (Drizzle quotes them after "params:"): they can hold a session token or a student's own text, which no
- * pattern can recognise (audit run 16).
+ * pattern can recognise.
  */
 export function redact(text: string): string {
   let out = text.replace(/\r?\n\s*params:[\s\S]*$/, " [params removed]");

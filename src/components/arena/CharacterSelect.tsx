@@ -1,21 +1,22 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Crown, Lock, Swords } from "@/components/ui/icons";
 import { Button } from "@/components/ui";
-import { lookFor, useMyHeroLook } from "@/components/champion/useChampionLook";
+import { useLooks } from "@/components/champion/useChampionLook";
 import { isUnlocked, useChampion } from "@/hooks/useChampion";
-import { useHeroStore } from "@/hooks/useHero";
 import { useMyHero } from "@/hooks/useMyHero";
 import { FINISHERS, STYLE_FINISHERS } from "@/lib/arena/finishers";
-import { shortcutBlocked, arrowStep } from "@/lib/keys";
+import { arrowStep } from "@/lib/keys";
 import { HERO_FIGHTER_ID } from "@/lib/pixel/appearance";
 import { HEROES } from "@/lib/pixel/heroes";
-import PixelSprite from "./pixel/PixelSprite";
-import { STYLE_LABEL } from "./pixel/Roster";
+import PixelSprite from "../pixel/PixelSprite";
+import { STYLE_LABEL } from "../champion/Roster";
+import { DEFAULT_STYLE } from "@/lib/arena/rules";
+import { useKeys } from "@/hooks/useKeys";
 
 /**
- * Character select (Stage 5): pick who fights this battle while its questions are written. The roster as an arcade
+ * Character select: pick who fights this battle while its questions are written. The roster as an arcade
  * grid (a radio group: arrow keys move, champions who haven't joined yet are skipped), the highlighted champion large
  * with their passive, ultimate and FINAL MOVE. Enter (or Fight!) locks the pick in; the VS screen follows.
  */
@@ -28,8 +29,7 @@ export default function CharacterSelect({ ready, failed, onPick, onRetry }: {
 }) {
   const current = useChampion((s) => s.championId);
   const progress = useChampion((s) => s.progress);
-  const shop = useHeroStore((s) => s.shop);
-  const mine = useMyHeroLook();
+  const lookOf = useLooks();
   const view = useMyHero((s) => s.view);
   const ids = [...HEROES.map((h) => h.id), HERO_FIGHTER_ID];
   const open = ids.filter((id) => id === HERO_FIGHTER_ID || isUnlocked(progress, id));
@@ -37,10 +37,10 @@ export default function CharacterSelect({ ready, failed, onPick, onRetry }: {
   const grid = useRef<HTMLDivElement>(null);
 
   const isHero = sel === HERO_FIGHTER_ID;
-  const look = lookFor(sel, shop, null, mine).hero;
+  const look = lookOf(sel).hero;
   const kit = progress[sel]?.kit;
   const styleName = view?.catalog.styles.find((x) => x.id === view.build.style)?.name ?? "Apprentice Blade";
-  const finisher = isHero ? STYLE_FINISHERS[view?.build.style ?? "apprentice"] ?? "Final Move"
+  const finisher = isHero ? STYLE_FINISHERS[view?.build.style ?? DEFAULT_STYLE] ?? "Final Move"
     : progress[sel]?.signature?.worn ? progress[sel]!.signature!.finisher : FINISHERS[sel] ?? "Final Move";
   const name = isHero ? "Your hero" : look.name;
 
@@ -50,20 +50,7 @@ export default function CharacterSelect({ ready, failed, onPick, onRetry }: {
     setSel(n);
     (grid.current?.querySelector(`[data-hero="${n}"]`) as HTMLElement | null)?.focus();
   };
-  const live = useRef({ sel, onPick, move });
-  live.current = { sel, onPick, move };
-  useLayoutEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (shortcutBlocked(e)) return;
-      if (e.key === "Enter" || e.key === " ") {
-        if ((e.target as HTMLElement | null)?.closest?.("button:not([role=radio])")) return;   // a real button handles itself
-        e.preventDefault();
-        live.current.onPick(live.current.sel);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useKeys({ Enter: () => onPick(sel) });
   // the highlighted card takes focus, so the arrows work at once
   useEffect(() => { (grid.current?.querySelector(`[data-hero="${sel}"]`) as HTMLElement | null)?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -90,7 +77,7 @@ export default function CharacterSelect({ ready, failed, onPick, onRetry }: {
         <div ref={grid} className="arena-select__grid" role="radiogroup" aria-labelledby="arena-select-title">
           {ids.map((id) => {
             const locked = !open.includes(id);
-            const h = lookFor(id, shop, null, mine).hero;
+            const h = lookOf(id).hero;
             const label = id === HERO_FIGHTER_ID ? "Your hero" : h.name;
             return (
               <button

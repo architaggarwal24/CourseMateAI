@@ -1,4 +1,4 @@
-/* The two worlds (the two-worlds UI). Study keeps its frame (shell.css); the Hero world's frame is drawn here: the JRPG
+/* The two worlds. Study keeps its frame (shell.css); the Hero world's frame is drawn here: the JRPG
  * pause-menu panel (HeroSidebar), the portal between the worlds, and the Hero tab bar on phones. Flat: hard pixel
  * shadows, no gradients or blur (flat.test.ts); stepped motion, none under reduced motion. */
 
@@ -18,19 +18,16 @@
 .side__portal { margin: var(--space-2) var(--space-3); border: 1px dashed color-mix(in srgb, var(--portal-color, var(--paint-violet)) 60%, var(--color-border)); }
 .side__portal:hover { background: var(--surface-tint); }
 :is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__portal { justify-content: center; width: 2.75rem; margin: var(--space-2) auto; padding: 0; border-style: solid; }
-@media (prefers-reduced-motion: reduce) { .portal__ring { animation: none; } }
-[data-motion="reduce"] .portal__ring { animation: none; }
 
 /* ── the Hero panel ──────────────────────────────────────────────────────────────────────────────────────────── */
 .hside {
-  --px-ink: #03040d;
   --hside-bg: #0b0e26;
   --portal-color: #a78bfa;
-  gap: 0; width: 16rem; background: var(--hside-bg); border-right: 3px solid var(--px-ink);
+  gap: 0; width: 16rem; background: var(--hside-bg); border-right: 3px solid var(--paint-ink);
   box-shadow: inset -2px 0 0 0 var(--color-border-strong);
   image-rendering: pixelated;
 }
-.hside__top { position: relative; padding: var(--space-3) var(--space-3) var(--space-2); border-bottom: 3px solid var(--px-ink); box-shadow: 0 2px 0 0 var(--color-border-strong); }
+.hside__top { position: relative; padding: var(--space-3) var(--space-3) var(--space-2); border-bottom: 3px solid var(--paint-ink); box-shadow: 0 2px 0 0 var(--color-border-strong); }
 .hside__toggle { position: absolute; top: var(--space-2); right: var(--space-2); width: 1.75rem; height: 1.75rem; border-radius: 0; color: var(--color-text-secondary); }
 .hside__toggle:hover { background: var(--color-elevated); color: var(--color-text); }
 
@@ -38,7 +35,7 @@
 .hside__stage {
   display: grid; place-items: end center; width: 4.5rem; height: 5rem; overflow: hidden;
   border: 2px solid var(--hero-accent, var(--color-border-strong)); background: var(--color-surface-sunken);
-  box-shadow: 3px 3px 0 0 var(--px-ink);
+  box-shadow: 3px 3px 0 0 var(--paint-ink);
 }
 .hside__stage[data-previewing] { border-color: var(--color-reward); }
 .hside__sprite { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
@@ -46,7 +43,7 @@
 .hside__name { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.7rem; color: var(--hero-accent, var(--color-text)); }
 .hside__level { margin: 0; font-size: 0.85rem; color: var(--color-highlight-text, var(--color-reward)); }
 .hside__xp { display: grid; gap: 2px; }
-.hside__bar { height: 0.55rem; border: 2px solid var(--px-ink); background: var(--color-surface-sunken); }
+.hside__bar { height: 0.55rem; border: 2px solid var(--paint-ink); background: var(--color-surface-sunken); }
 .hside__bar > span { display: block; height: 100%; background: var(--color-accent-text); transition: width 0.4s steps(6, end); }
 .hside__xp-num { font-size: 0.65rem; color: var(--color-text-secondary); }
 .hside__chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 2px 0 0; }
@@ -72,45 +69,46 @@
   opacity: 0;
 }
 .hside__link--sub::before { left: 4px; border-top-width: 4px; border-bottom-width: 4px; border-left-width: 6px; }
-.hside__link:hover, .hside__link:focus-visible { color: var(--color-text); background: var(--color-elevated); border-color: var(--px-ink); }
+.hside__link:hover, .hside__link:focus-visible { color: var(--color-text); background: var(--color-elevated); border-color: var(--paint-ink); }
 .hside__link:focus-visible { outline: 2px solid var(--color-reward); outline-offset: 1px; }
 .hside__link:hover::before, .hside__link:focus-visible::before { opacity: 1; animation: hside-blink 0.8s steps(2, end) infinite; }
-.hside__link[aria-current="page"] { color: var(--color-reward); background: var(--color-elevated); border-color: var(--px-ink); box-shadow: 3px 3px 0 0 var(--px-ink); }
+.hside__link[aria-current="page"] { color: var(--color-reward); background: var(--color-elevated); border-color: var(--paint-ink); box-shadow: 3px 3px 0 0 var(--paint-ink); }
 .hside__link[aria-current="page"]::before { opacity: 1; }
 .hside__link[aria-current="page"] .hside__icon, .hside__link[data-open] .hside__icon { color: var(--color-reward); }
 @keyframes hside-blink { 50% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .hside__link:hover::before, .hside__link:focus-visible::before { animation: none; } }
 
-.hside__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-3); border-top: 3px solid var(--px-ink); box-shadow: inset 0 2px 0 0 var(--color-border-strong); }
+.hside__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-3); border-top: 3px solid var(--paint-ink); box-shadow: inset 0 2px 0 0 var(--color-border-strong); }
 .hside__sound { flex: none; }
 .hside__profile {
   position: relative; display: inline-grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem;
   color: var(--color-text); background: var(--color-elevated); border: 2px solid var(--color-border-strong); border-radius: 0;
-  box-shadow: 2px 2px 0 var(--px-ink);
+  box-shadow: 2px 2px 0 var(--paint-ink);
 }
 .hside__profile:hover { color: var(--color-reward); background: var(--color-elevated-hover); }
 .hside__profile:active { transform: translate(2px, 2px); box-shadow: none; }
-.hside__profile[aria-current="page"] { color: var(--px-ink); background: var(--color-reward); border-color: var(--px-ink); }
+.hside__profile[aria-current="page"] { color: var(--paint-ink); background: var(--color-reward); border-color: var(--paint-ink); }
 .hside__profile:focus-visible { outline: 2px solid var(--color-reward); outline-offset: 2px; }
-.hside__portal { flex: 1; min-width: 0; border: 2px solid var(--portal-color); border-radius: 0; box-shadow: 3px 3px 0 0 var(--px-ink); font-family: var(--font-label); font-size: 0.6rem; }
+.hside__portal { flex: 1; min-width: 0; border: 2px solid var(--portal-color); border-radius: 0; box-shadow: 3px 3px 0 0 var(--paint-ink); font-family: var(--font-label); font-size: 0.6rem; }
 .hside__portal:hover, .hside__portal:focus-visible { background: color-mix(in srgb, var(--portal-color) 18%, var(--hside-bg)); }
 .hside .portal__ring { border-radius: 0; }
 
 /* the rail */
-html[data-sidebar="collapsed"] .hside { width: 4.5rem; }
-html[data-sidebar="collapsed"] .hside__status { grid-template-columns: 1fr; justify-items: center; }
-html[data-sidebar="collapsed"] .hside__stage { width: 2.75rem; height: 2.75rem; }
-html[data-sidebar="collapsed"] .hside__stats { display: none; }
-html[data-sidebar="collapsed"] .hside__toggle { position: static; margin: var(--space-2) auto 0; display: grid; }
-html[data-sidebar="collapsed"] .hside__top { display: grid; justify-items: center; padding: var(--space-3) 0 var(--space-2); }
-html[data-sidebar="collapsed"] .hside__sub { display: none; }
-html[data-sidebar="collapsed"] .hside__link { justify-content: center; width: 3rem; padding: 0; margin: 0 auto; }
-html[data-sidebar="collapsed"] .hside__link::before { display: none; }
-html[data-sidebar="collapsed"] .hside__foot { flex-direction: column; flex-wrap: nowrap; padding: var(--space-2) 0 var(--space-3); }
-html[data-sidebar="collapsed"] .hside__foot .portal-wrap { flex: none; }
-html[data-sidebar="collapsed"] .hside__portal { justify-content: center; width: 3rem; padding: 0; flex: none; }
-html[data-sidebar="collapsed"] .hside [data-tip]:hover::after,
-html[data-sidebar="collapsed"] .hside [data-tip]:focus-visible::after { border-radius: 0; font-family: var(--font-sans); }
+html[data-sidebar="collapsed"] {
+  .hside { width: 4.5rem; }
+  .hside__status { grid-template-columns: 1fr; justify-items: center; }
+  .hside__stage { width: 2.75rem; height: 2.75rem; }
+  .hside__stats { display: none; }
+  .hside__toggle { position: static; margin: var(--space-2) auto 0; display: grid; }
+  .hside__top { display: grid; justify-items: center; padding: var(--space-3) 0 var(--space-2); }
+  .hside__sub { display: none; }
+  .hside__link { justify-content: center; width: 3rem; padding: 0; margin: 0 auto; }
+  .hside__link::before { display: none; }
+  .hside__foot { flex-direction: column; flex-wrap: nowrap; padding: var(--space-2) 0 var(--space-3); }
+  .hside__foot .portal-wrap { flex: none; }
+  .hside__portal { justify-content: center; width: 3rem; padding: 0; flex: none; }
+  .hside [data-tip]:hover::after,
+.hside [data-tip]:focus-visible::after { border-radius: 0; font-family: var(--font-sans); }
+}
 
 /* the Hero header was the stats on top of every play page: on a desktop the panel holds them now (phones keep it) */
 @media (min-width: 768px) { [data-world="hero"] .hero-header { display: none; } }
@@ -118,13 +116,15 @@ html[data-sidebar="collapsed"] .hside [data-tip]:focus-visible::after { border-r
 /* ── the Hero tab bar (phones) ───────────────────────────────────────────────────────────────────────────────── */
 .bottom[data-world="hero"] { --portal-color: #a78bfa; background: var(--paint-night); border-top: 3px solid var(--paint-ink); box-shadow: inset 0 2px 0 0 var(--color-border-strong); }
 /* the labels in the pixel body font at a size you can read (the 8px pixel caps were too small on a phone) */
-.bottom[data-world="hero"] .bottom__link { font-family: var(--font-sans); font-size: 0.72rem; letter-spacing: 0; }
-.bottom[data-world="hero"] .bottom__link[aria-current="page"] { color: var(--color-reward); }
-.bottom[data-world="hero"] .bottom__link[aria-current="page"] svg { color: var(--color-reward); }
-.bottom[data-world="hero"] .bottom__link[aria-current="page"]::before { border-radius: 0; height: 3px; background: var(--color-reward); }
+.bottom[data-world="hero"] {
+  .bottom__link { font-family: var(--font-sans); font-size: 0.72rem; letter-spacing: 0; }
+  .bottom__link[aria-current="page"] { color: var(--color-reward); }
+  .bottom__link[aria-current="page"] svg { color: var(--color-reward); }
+  .bottom__link[aria-current="page"]::before { border-radius: 0; height: 3px; background: var(--color-reward); }
+}
 .bottom__link--portal svg { color: var(--portal-color, var(--paint-violet)); }
 
-/* ── Stage 2: the crossing ───────────────────────────────────────────────────────────────────────────────────── */
+/* ── the crossing ───────────────────────────────────────────────────────────────────────────────────── */
 .portal-wrap { position: relative; display: block; }
 .hside__foot .portal-wrap { flex: 1 1 100%; min-width: 0; }
 /* a glimpse through the portal: on hover and focus (desktop) */
@@ -135,11 +135,11 @@ html[data-sidebar="collapsed"] .hside [data-tip]:focus-visible::after { border-r
   box-shadow: var(--shadow-md); font-size: 0.78rem; font-weight: 500; pointer-events: none;
 }
 .portal-peek__text b { font-weight: 700; }
-.hside .portal-peek { border-radius: 0; border: 2px solid var(--portal-color); box-shadow: 3px 3px 0 0 var(--px-ink); }
+.hside .portal-peek { border-radius: 0; border: 2px solid var(--portal-color); box-shadow: 3px 3px 0 0 var(--paint-ink); }
 @media (min-width: 768px) {
   .portal-wrap:hover > .portal-peek, .portal-wrap:focus-within > .portal-peek { display: flex; }
-  html[data-sidebar="collapsed"] .portal-wrap:hover > .portal-peek,
-  html[data-sidebar="collapsed"] .portal-wrap:focus-within > .portal-peek { left: calc(100% + 0.5rem); right: auto; bottom: 0; width: 15rem; }
+  :is(html[data-sidebar="collapsed"], .side[data-rail]) .portal-wrap:hover > .portal-peek,
+  :is(html[data-sidebar="collapsed"], .side[data-rail]) .portal-wrap:focus-within > .portal-peek { left: calc(100% + 0.5rem); right: auto; bottom: 0; width: 15rem; }
 }
 
 /* the transition: the screen breaks into blocks, the page changes, the blocks fall away */
@@ -147,16 +147,16 @@ html[data-sidebar="collapsed"] .hside [data-tip]:focus-visible::after { border-r
   position: fixed; inset: 0; z-index: 400; display: grid; pointer-events: all;
   grid-template-columns: repeat(var(--cols), 1fr); grid-template-rows: repeat(var(--rows), 1fr);
 }
-.portal-fx__cell { display: block; transform: scale(0); animation: portal-cell-in 120ms steps(3, end) forwards; }
+.portal-fx__cell { display: block; transform: scale(0); animation: portal-cell-in var(--cell-ms) steps(3, end) forwards; }
 .portal-fx[data-phase="reveal"] .portal-fx__cell { transform: scale(1); animation-name: portal-cell-out; }
 @keyframes portal-cell-in { from { transform: scale(0); } to { transform: scale(1.02); } }
 @keyframes portal-cell-out { from { transform: scale(1.02); } to { transform: scale(0); } }
-.portal-fx__fade { grid-column: 1 / -1; grid-row: 1 / -1; animation: portal-fade-in 140ms linear forwards; }
+.portal-fx__fade { grid-column: 1 / -1; grid-row: 1 / -1; animation: portal-fade-in var(--fade-ms) linear forwards; }
 .portal-fx[data-phase="reveal"] .portal-fx__fade { animation-name: portal-fade-out; }
 @keyframes portal-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes portal-fade-out { from { opacity: 1; } to { opacity: 0; } }
 
-/* ── Stage 3: game feel ──────────────────────────────────────────────────────────────────────────────────────── */
+/* ── game feel ──────────────────────────────────────────────────────────────────────────────────────── */
 /* the pause menu */
 .pause__menu, .pause__options, .pause__controls { display: grid; gap: var(--space-2); }
 .pause__hint { margin: var(--space-1) 0 0; font-size: 0.8rem; color: var(--color-text-secondary); text-align: center; }
@@ -168,18 +168,16 @@ html[data-sidebar="collapsed"] .hside [data-tip]:focus-visible::after { border-r
 .arena-paused { text-align: center; }
 
 /* the Hero world's toasts are dialogue boxes: the Scribe speaks, typed out */
-[data-theme="play"] .ui-toast { border: 3px solid var(--paint-ink); border-radius: 0; box-shadow: inset 0 0 0 2px var(--color-border-strong), 4px 4px 0 0 var(--paint-ink); background: var(--paint-night); }
+[data-theme="play"] .ui-toast { border: 2px solid var(--color-border-strong); border-radius: 0; box-shadow: 0 0 0 2px var(--paint-ink), 4px 4px 0 0 var(--paint-ink); background: var(--paint-night); }
 .ui-toast__speaker { display: block; margin-bottom: 2px; font-family: var(--font-label); font-size: 0.6rem; letter-spacing: 0.06em; color: var(--color-reward); }
 .typewriter__caret { display: inline-block; width: 0.5em; height: 0.9em; margin-left: 2px; vertical-align: -0.1em; background: currentColor; animation: hside-blink 0.6s steps(2, end) infinite; }
 .typewriter[data-done] .typewriter__caret { animation: hside-blink 1s steps(2, end) infinite; opacity: 0.6; }
-@media (prefers-reduced-motion: reduce) { .typewriter__caret { animation: none; } }
 
 /* lore and tips while the Hero world loads */
 .lore-tip { display: flex; align-items: center; justify-content: center; gap: var(--space-2); max-width: 32rem; margin: var(--space-3) auto 0; font-size: 0.8rem; color: var(--color-text-secondary); text-align: center; }
 .lore-tip svg { flex: none; color: var(--color-reward); }
 .lore-tip__text { animation: lore-in 0.4s steps(4, end) both; }
 @keyframes lore-in { from { opacity: 0; transform: translateY(4px); } }
-@media (prefers-reduced-motion: reduce) { .lore-tip__text { animation: none; } }
 .app-loading[data-world="hero"] .app-loading__orb { border-radius: 0; background: var(--paint-violet-light); animation: app-orb 1.2s steps(4, end) infinite; }
 
 /* the level-up fanfare: the whole screen, then the window */
@@ -199,10 +197,8 @@ html[data-sidebar="collapsed"] .hside [data-tip]:focus-visible::after { border-r
 .hside__zzz span:nth-child(2) { font-size: 0.9rem; }
 @keyframes hside-zzz { from { transform: translateY(4px); opacity: 0.3; } to { transform: translateY(-4px); opacity: 1; } }
 .hside__stage[data-mood="sleep"] .hside__sprite { filter: brightness(0.7); }
-@media (prefers-reduced-motion: reduce) { .hside__pet, .hside__zzz { animation: none; } }
-[data-motion="reduce"] :is(.hside__pet, .hside__zzz, .fx-fanfare__title, .fx-fanfare__num, .lore-tip__text) { animation: none; }
 
-/* ── Stage 4: the dimension extras ───────────────────────────────────────────────────────────────────────────── */
+/* ── the dimension extras ───────────────────────────────────────────────────────────────────────────── */
 /* the pixel cursor (an arrow; gold over anything you can press) */
 .app-shell[data-world="hero"][data-cursor],
 .app-shell[data-world="hero"][data-cursor] * {
@@ -251,8 +247,6 @@ html[data-sidebar="collapsed"] .hside [data-tip]:focus-visible::after { border-r
 @keyframes hscene-drift { to { transform: translateX(25%); } }
 @keyframes hscene-rain { to { transform: translate(-4px, 24px); } }
 @keyframes hscene-flicker { 50% { transform: scaleY(0.75) translateY(1px); opacity: 0.8; } }
-@media (prefers-reduced-motion: reduce) { .hscene * , .hscene *::before { animation: none !important; } }
-[data-motion="reduce"] .hscene *, [data-motion="reduce"] .hscene *::before { animation: none !important; }
 html[data-sidebar="collapsed"] :is(.hscene__arena, .hscene__torch, .hscene__orb) { display: none; }
 
 /* the pause menu's switches */
@@ -262,16 +256,12 @@ html[data-sidebar="collapsed"] :is(.hscene__arena, .hscene__torch, .hscene__orb)
 .pause__switch[data-on] { background: var(--color-reward); color: var(--paint-ink); }
 .pause__switch:focus-visible { outline: 2px solid var(--color-reward); outline-offset: 2px; }
 
-/* ── Stage 5: the bridges ────────────────────────────────────────────────────────────────────────────────────── */
+/* ── the bridges ────────────────────────────────────────────────────────────────────────────────────── */
 .insight { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px var(--space-2); }
 .insight__label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.7rem; color: var(--color-text-secondary); }
 .insight[data-full] .insight__label { color: var(--color-reward); }
 .insight__hint { grid-column: 1 / -1; font-size: 0.75rem; color: var(--color-text-secondary); }
 .hside__insight { margin-top: 2px; }
-.side__hero-chip { display: grid; gap: 4px; margin: var(--space-2) var(--space-3) 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-elevated); }
-.side__hero-line { display: flex; justify-content: space-between; margin: 0; font-size: 0.78rem; font-weight: 600; color: var(--color-text); }
-.side__hero-streak { display: inline-flex; align-items: center; gap: 3px; color: var(--color-reward-text); }
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__hero-chip { display: none; }
 .arena-insight { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border: 1px solid var(--paint-violet); color: var(--paint-violet-soft); font-size: 0.7rem; }
 
 /* the bridge cards in the Hero world: reviews due, the weekly invasion */
@@ -287,66 +277,10 @@ html[data-sidebar="collapsed"] :is(.hscene__arena, .hscene__torch, .hscene__orb)
 .bridge-card__go { display: inline-flex; align-items: center; gap: 6px; min-height: 2.75rem; padding: 6px 12px; border: 2px solid var(--paint-ink); background: var(--color-reward); color: var(--paint-ink); font-family: var(--font-label); font-size: 0.6rem; text-decoration: none; box-shadow: 3px 3px 0 0 var(--paint-ink); white-space: nowrap; }
 .bridge-card__go:focus-visible { outline: 2px solid var(--color-reward); outline-offset: 2px; }
 @media (max-width: 560px) { .bridge-card { grid-template-columns: auto 1fr; } .bridge-card__go { grid-column: 1 / -1; justify-self: start; } }
-/* Today's hint of it (Study side) */
-.bridge-teaser { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); padding: var(--space-2) var(--space-3); border: 1px dashed var(--paint-violet); border-radius: var(--radius-md); font-size: 0.875rem; color: var(--color-text); }
-.bridge-teaser svg { color: var(--paint-violet); }
-.bridge-teaser a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 var(--space-2); font-weight: 600; color: var(--color-accent-text); }
-
-/* ── Stage 6: Study's focus mode ─────────────────────────────────────────────────────────────────────────────── */
-.side__focus { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
-.today__focus { margin-top: var(--space-2); padding: 4px 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-elevated); color: var(--color-text); font-size: 0.85rem; font-weight: 600; cursor: pointer; }
-.today__focus:hover { border-color: var(--color-accent-text); }
-/* the frame steps aside: no side panel, no tab bar, no hints - the screen and the clock */
-.app-shell[data-focus] :is(.side, .bottom, .bridge-teaser, .side__hero-chip) { display: none !important; }
-.app-shell[data-focus] .app-main { padding-top: 3.25rem; }
-.focusbar {
-  position: fixed; z-index: 120; top: calc(var(--safe-top, 0px) + 0.5rem); left: 50%; translate: -50% 0;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2) var(--space-3);
-  max-width: calc(100vw - 1rem); padding: 6px 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-full);
-  background: var(--color-elevated); color: var(--color-text); box-shadow: var(--shadow-md); font-size: 0.85rem;
-}
-.focusbar__phase { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--color-accent-text); }
-.focusbar[data-phase="break"] .focusbar__phase { color: var(--color-success-text); }
-.focusbar__clock { font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.focusbar__count { color: var(--color-text-secondary); font-size: 0.78rem; }
-.focusbar__btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: none; color: var(--color-text); font: inherit; cursor: pointer; }
-.focusbar__btn:hover { border-color: var(--color-border-strong); }
-.focusbar__sounds { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-full); }
-.focusbar__sound { padding: 2px 8px; border: 0; border-radius: var(--radius-full); background: none; color: var(--color-text-secondary); font: inherit; font-size: 0.78rem; cursor: pointer; }
-.focusbar__sound[aria-checked="true"] { background: var(--color-accent); color: var(--color-on-accent); }
-@media (max-width: 640px) { .app-shell[data-focus] .app-main { padding-top: 6.5rem; } .focusbar { border-radius: var(--radius-lg); } }
-
-/* ── Stage 7: seasons and the Adventurer card ────────────────────────────────────────────────────────────────── */
-.season-banner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3) var(--space-4); margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4);
-  border: 3px solid var(--season, var(--color-reward)); background: var(--color-elevated); box-shadow: 4px 4px 0 0 var(--paint-ink); }
-.season-banner__face { display: block; width: 4rem; height: 4rem; border: 2px solid var(--paint-ink); background: var(--color-surface-sunken); }
-.season-banner__sprite { width: 100%; height: 100%; image-rendering: pixelated; }
-.season-banner__kicker { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 0.55rem; color: var(--season, var(--color-reward)); }
-.season-banner__title { margin: 2px 0; font-size: 0.95rem; color: var(--color-text); }
-.season-banner__line { margin: 0; font-size: 0.85rem; color: var(--color-text-secondary); }
-.season-banner__state { margin-top: 4px; color: var(--color-text); }
-@media (max-width: 640px) { .season-banner { grid-template-columns: auto 1fr; } .season-banner > button { grid-column: 1 / -1; justify-self: start; } }
-.season-teaser { border-color: var(--season, var(--paint-violet)); }
-
-.adv-card-wrap { margin-top: var(--space-6); }
-.adv-card { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr); gap: var(--space-4); max-width: 40rem; padding: var(--space-4);
-  border: 4px solid var(--hero-accent); background: var(--paint-night); box-shadow: 6px 6px 0 0 var(--paint-ink); }
-.adv-card__hero { display: grid; justify-items: center; align-content: end; gap: var(--space-2); }
-.adv-card__sprite { width: auto; max-width: 100%; height: 13rem; object-fit: contain; image-rendering: pixelated; }
-.adv-card__champ { font-size: 0.75rem; color: var(--hero-accent); }
-.adv-card__name { margin: 0 0 var(--space-2); font-size: 0.95rem; color: var(--color-text); }
-.adv-card__stats { display: grid; gap: 6px; margin: 0; }
-.adv-card__stats > div { display: flex; justify-content: space-between; gap: var(--space-3); border-bottom: 1px solid var(--color-border); padding-bottom: 3px; }
-.adv-card__stats dt { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--color-text-secondary); }
-.adv-card__stats dd { margin: 0; font-size: 0.75rem; color: var(--color-reward); }
-.adv-card__recent { margin: var(--space-2) 0 0; font-size: 0.78rem; color: var(--color-text-secondary); }
-.adv-card__actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
-@media (max-width: 560px) { .adv-card { grid-template-columns: 1fr; } .adv-card__hero { max-width: 10rem; } }
-
 /* ── scrollbars in the Hero world (pages and the side menu): a square thumb in an inset track ────────────────── */
 :is([data-theme="play"], .hside) ::-webkit-scrollbar { width: 12px; height: 12px; }
-:is([data-theme="play"], .hside) ::-webkit-scrollbar-track { background: var(--color-surface-sunken); box-shadow: inset 2px 0 0 0 var(--px-ink, var(--paint-ink)); }
-:is([data-theme="play"], .hside) ::-webkit-scrollbar-thumb { background: var(--color-border-strong); border: 2px solid var(--px-ink, var(--paint-ink)); box-shadow: inset -2px -2px 0 0 rgb(0 0 0 / 0.35); }
+:is([data-theme="play"], .hside) ::-webkit-scrollbar-track { background: var(--color-surface-sunken); box-shadow: inset 2px 0 0 0 var(--paint-ink); }
+:is([data-theme="play"], .hside) ::-webkit-scrollbar-thumb { background: var(--color-border-strong); border: 2px solid var(--paint-ink); box-shadow: inset -2px -2px 0 0 rgb(0 0 0 / 0.35); }
 :is([data-theme="play"], .hside) ::-webkit-scrollbar-thumb:hover { background: var(--color-accent); }
 :is([data-theme="play"], .hside) ::-webkit-scrollbar-corner { background: var(--color-surface-sunken); }
 :is([data-theme="play"], .hside) ::-webkit-scrollbar-button { display: none; }

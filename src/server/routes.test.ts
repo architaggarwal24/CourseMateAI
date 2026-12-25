@@ -1,7 +1,7 @@
 /** @vitest-environment node */
-// The Worker's account, plan and admin routes end to end on a local D1 (Stage 4.1).
+// The Worker's account, plan and admin routes end to end on a local D1.
 import { TERMS_VERSION } from "@/lib/legal";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as authRoute from "@/app/api/auth/[...all]/route";
 import * as me from "@/app/api/v1/auth/me/route";
 import * as config from "@/app/api/v1/auth/config/route";
@@ -22,41 +22,20 @@ import * as adminInvites from "@/app/api/v1/admin/invites/route";
 import * as adminInvite from "@/app/api/v1/admin/invites/[code]/route";
 import * as hudRoute from "@/app/api/v1/hud/route";
 import * as planNotice from "@/app/api/v1/account/plan-notice/route";
-import { setMailerForTests } from "./context";
-import { setEnvForTests } from "./env";
-import { Browser, fakeMailer, json, SETTINGS } from "./test/auth-helpers";
-import { localPlatform, type LocalPlatform } from "./test/platform";
+import { Browser, fakeMailer, json } from "./test/auth-helpers";
+import { params, person as signUp } from "./test/flows";
+import { type LocalPlatform } from "./test/platform";
+import { serverTest } from "./test/server";
 
 let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
-let ip = 10;
 
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  mail = fakeMailer(true);
-  setMailerForTests(mail);
-  for (const [k, v] of Object.entries(SETTINGS)) vi.stubEnv(k, v as string);
-}, 60_000);
-afterEach(async () => {
-  setEnvForTests(null);
-  setMailerForTests(null);
-  vi.unstubAllEnvs();
-  await p?.dispose();
-});
+const world = serverTest();
+beforeEach(() => { ({ p, mail } = world); });
 
-const params = <T,>(v: T) => ({ params: Promise.resolve(v) });
 
 /** Sign up and verify through the real handler: a signed-in browser. */
-async function person(email: string, username: string): Promise<Browser> {
-  const b = new Browser(`198.51.100.${ip++}`);
-  const r = await authRoute.POST(b.request("/api/auth/sign-up/email", { body: { email, password: "correct-horse-1", name: username.toUpperCase(), username, termsVersion: TERMS_VERSION } }));
-  expect(r.status).toBe(200);
-  // verifying proves the mailbox only (security audit run 1): then sign in with the password
-  await authRoute.POST(b.request("/api/auth/email-otp/verify-email", { body: { email, otp: mail.lastCode(email), password: "correct-horse-1" } }));
-  b.keep(await authRoute.POST(b.request("/api/auth/sign-in/email", { body: { email, password: "correct-horse-1" } })));
-  return b;
-}
+const person = (email: string, username: string) => signUp(mail, email, username, { name: username.toUpperCase(), termsVersion: TERMS_VERSION });
 async function idOf(b: Browser): Promise<number> {
   return (await json(await me.GET(b.request("/api/v1/auth/me")))).user_id;
 }
@@ -73,7 +52,7 @@ describe("/auth/me and friends", () => {
 
   it("config says how sign-in works here", async () => {
     expect(await json(await config.GET(new Browser().request("/api/v1/auth/config"))))
-      .toEqual({ google: false, github: false, email_delivery: true, verification_required: true, invite_only: false, turnstile_site_key: null });
+      .toEqual({ google: false, github: false, email_delivery: true, verification_required: true, turnstile_site_key: null });
     vi.stubEnv("GOOGLE_CLIENT_ID", "id"); vi.stubEnv("GOOGLE_CLIENT_SECRET", "secret");
     vi.stubEnv("GITHUB_CLIENT_ID", "gh"); vi.stubEnv("GITHUB_CLIENT_SECRET", "gh-secret");
     expect(await json(await config.GET(new Browser().request("/api/v1/auth/config")))).toMatchObject({ google: true, github: true });
@@ -118,8 +97,8 @@ describe("update-profile and delete-account", () => {
   it("changes the name and username, refusing a taken one", async () => {
     await person("other@example.com", "other");
     const b = await person("me@example.com", "mine");
-    const ok = await json(await updateProfile.POST(b.request("/api/v1/auth/update-profile", { body: { full_name: "Meera K", username: "meera" } })));
-    expect(ok.user).toMatchObject({ full_name: "Meera K", username: "meera" });
+    await updateProfile.POST(b.request("/api/v1/auth/update-profile", { body: { full_name: "Meera K", username: "meera" } }));
+    expect(await json(await me.GET(b.request("/api/v1/auth/me")))).toMatchObject({ full_name: "Meera K", username: "meera" });
     const taken = await updateProfile.POST(b.request("/api/v1/auth/update-profile", { body: { username: "OTHER" } }));
     expect(taken.status).toBe(409);
     expect((await json(taken)).error.details.field).toBe("username");
@@ -139,13 +118,14 @@ describe("update-profile and delete-account", () => {
     const wrong = await updateProfile.POST(b.request("/api/v1/auth/update-profile", { body: { email: "new@example.com", current_password: "nope-nope-1" } }));
     expect((await json(wrong)).error.details.field).toBe("current_password");
     const ok = await json(await updateProfile.POST(b.request("/api/v1/auth/update-profile", { body: { email: "New@Example.com", current_password: "correct-horse-1" } })));
-    expect(ok).toMatchObject({ email_verification_sent: true, user: { email: "new@example.com", email_verified: false } });
+    expect(ok).toMatchObject({ email_verification_sent: true });
+    expect(await json(await me.GET(b.request("/api/v1/auth/me")))).toMatchObject({ email: "new@example.com", email_verified: false });
     expect(mail.sent.at(-1)?.to).toBe("new@example.com");
   });
 
-  it("a new email unlinks Google and GitHub and signs other devices out (audit run 2)", async () => {
+  it("a new email unlinks Google and GitHub and signs other devices out", async () => {
     const b = await person("linked@example.com", "linked");
-    const other = new Browser(`198.51.100.${ip++}`);
+    const other = new Browser("198.51.100.200");
     other.keep(await authRoute.POST(other.request("/api/auth/sign-in/email", { body: { email: "linked@example.com", password: "correct-horse-1" } })));
     expect((await me.GET(other.request("/api/v1/auth/me"))).status).toBe(200);
     const id = await p.env.DB.prepare("SELECT id FROM user WHERE email = 'linked@example.com'").first<number>("id");
@@ -231,7 +211,7 @@ describe("admin", () => {
     expect((await adminRole.PUT(owner.request(`/api/v1/admin/users/${oid}/role`, { method: "PUT", body: { role: "user" } }), params({ id: String(oid) }))).status).toBe(400);
   });
 
-  it("only the owner lifts a ban on an admin, as only the owner places one (security audit run 1)", async () => {
+  it("only the owner lifts a ban on an admin, as only the owner places one", async () => {
     const owner = await person("owner@example.com", "boss");
     const a = await person("adm-a@example.com", "adma");
     const b = await person("adm-b@example.com", "admb");
@@ -244,7 +224,7 @@ describe("admin", () => {
     expect((await adminBan.DELETE(owner.request(`/api/v1/admin/users/${bid}/ban`, { method: "DELETE" }), params({ id: String(bid) }))).status).toBe(200);
   });
 
-  it("only the owner changes another admin's plan (security audit run 2)", async () => {
+  it("only the owner changes another admin's plan", async () => {
     const owner = await person("owner@example.com", "boss");
     const a = await person("adm-c@example.com", "admc");
     const b = await person("adm-d@example.com", "admd");
@@ -309,7 +289,7 @@ describe("admin", () => {
 });
 
 describe("invite codes", () => {
-  it("one person's parallel redeems use one use of a shared code, so the rest stay for others (security audit run 1)", async () => {
+  it("one person's parallel redeems use one use of a shared code, so the rest stay for others", async () => {
     const owner = await person("owner@example.com", "boss");
     await adminInvites.POST(owner.request("/api/v1/admin/invites", { body: { tier: "scholar", days: 30, max_uses: 4, code: "class-code" } }));
     const alice = await person("alice@example.com", "alice");

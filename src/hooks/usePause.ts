@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 
-/** The Hero world's pause menu (the two worlds, Stage 3): open or not, and which page of it is showing. */
+/** The Hero world's pause menu: open or not, and which page of it is showing. */
 type PauseView = "menu" | "options" | "controls";
 interface PauseState {
   open: boolean;

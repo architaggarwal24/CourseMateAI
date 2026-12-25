@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { bodyOf, json, urlOf } from "@/test/sse";
+import { json } from "@/test/sse";
 
 vi.mock("@/hooks/useHero", () => ({ useHeroStore: Object.assign(() => null, { getState: () => ({ reconcile: vi.fn() }) }) }));
 import RunScreen from "./RunScreen";
@@ -22,11 +22,11 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe("Expedition", () => {
   it("shows the act's map; reachable places can be travelled to, and a fight node opens its battle", async () => {
     const travelled: unknown[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = new URL(urlOf(input)).pathname.replace("/api/v1", "");
+    vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+      const path = new URL(req.url).pathname.replace("/api/v1", "");
       if (path === "/arena/runs/active") return json(200, { ok: true, run: RUN });
       if (path === "/arena/runs/r1/travel") {
-        travelled.push(await bodyOf(input, init));
+        travelled.push(await req.json());
         return json(200, { ok: true, run: { ...RUN, node_id: "1-0-0", reachable: [], battle_id: "b9" }, node: RUN.map.nodes[0], battle_id: "b9" });
       }
       return json(404, { error: { code: "not_found", message: path, action: null, details: null } });
@@ -45,10 +45,10 @@ describe("Expedition", () => {
     const chosen: unknown[] = [];
     const pending = { kind: "relic", node_id: "1-0-0", options: ["aegis", "quill"], then: null,
       relics: [{ id: "aegis", name: "Aegis", description: "Blocks a wrong answer.", rarity: "rare" }, { id: "quill", name: "Quill", description: "Jab +2 Focus.", rarity: "common" }] };
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = new URL(urlOf(input)).pathname.replace("/api/v1", "");
+    vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+      const path = new URL(req.url).pathname.replace("/api/v1", "");
       if (path === "/arena/runs/active") return json(200, { ok: true, run: { ...RUN, reachable: [], pending } });
-      if (path === "/arena/runs/r1/choose") { chosen.push(await bodyOf(input, init)); return json(200, { ok: true, run: { ...RUN, relics: [pending.relics[0]] }, outcome: {} }); }
+      if (path === "/arena/runs/r1/choose") { chosen.push(await req.json()); return json(200, { ok: true, run: { ...RUN, relics: [pending.relics[0]] }, outcome: {} }); }
       return json(404, { error: { code: "not_found", message: path, action: null, details: null } });
     }));
     render(<RunScreen sessionId="s1" onBattle={() => {}} onBack={() => {}} />);

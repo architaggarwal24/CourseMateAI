@@ -7,7 +7,7 @@
 //   * the skill tree: three branches of six tiers (free respec);
 //   * champion mastery: a champion's passive at 50%, their style and ultimate at 100% - never sold or dropped;
 //   * original styles and perks: the shop (coins), Bestiary tiers and weekly trials.
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { RequestContext } from "../context";
 import { championProgress, heroState, questScrolls } from "../db/schema";
 import { HttpError } from "../http";
@@ -20,27 +20,28 @@ import {
 import * as mastery from "./mastery";
 import { finishedTiers, records } from "./tome";
 import { getProgress, nowIso, recordRewardEvent } from "./store";
+import { DEFAULT_STYLE } from "@/lib/arena/rules";
+import type { Levelled } from "@/lib/game/level";
+import { loadoutCost, MAX_PERKS, MAX_WEAKNESSES, treeProblem } from "@/lib/game/build-rules";
 
-export const HERO_ID = "hero";
 const MAX_HERO_LEVEL = 30;
 export const STUDY_SHARE = 0.25;
-const MAX_PERKS = 3, MAX_EXTRA_WEAKNESSES = 2;
 
 /** XP to go from `level` to the next: 80 + 40 x level. */
 const heroLevelCost = (level: number) => 80 + 40 * level;
-export function heroLevelFor(xp: number): { level: number; into: number; next: number | null } {
-  let level = 1, left = Math.max(0, xp);
-  while (level < MAX_HERO_LEVEL && left >= heroLevelCost(level)) { left -= heroLevelCost(level); level++; }
-  return { level, into: left, next: level < MAX_HERO_LEVEL ? heroLevelCost(level) : null };
+export function heroLevelFor(xp: number): Levelled {
+  let level = 1, from = 0;
+  while (level < MAX_HERO_LEVEL && xp >= from + heroLevelCost(level)) { from += heroLevelCost(level); level++; }
+  return { level, xp, level_xp: from, next_level_xp: level < MAX_HERO_LEVEL ? from + heroLevelCost(level) : null };
 }
 export const skillPoints = (level: number) => level - 1;
 export const loadoutBudget = (level: number) => 6 + Math.floor(level / 3);
 
 // ── the skill tree ──────────────────────────────────────────────────────────────────────────────────────────
-export interface TreeNode { id: NodeId; branch: "o" | "d" | "m"; tier: number; name: string; text: string; ranks: number; unlocks?: string }
+interface TreeNode { id: NodeId; branch: "o" | "d" | "m"; tier: number; name: string; text: string; ranks: number; unlocks?: string }
 const node = (id: NodeId, name: string, text: string, ranks = 1, unlocks?: string): TreeNode =>
   ({ id, branch: id[0] as TreeNode["branch"], tier: Number(id[1]), name, text, ranks, unlocks });
-const TREE: TreeNode[] = [
+export const TREE: TreeNode[] = [
   node("o1", "Sharpened", "Strike hits 5% harder per rank.", 2),
   node("o2", "Opening", "The first right answer of a fight hits x1.25."),
   node("o3", "Combo Fuel", "Unlocks the perk Combo Fuel.", 1, "perk:combo_fuel"),
@@ -62,24 +63,6 @@ const TREE: TreeNode[] = [
 ];
 export type Tree = Partial<Record<NodeId, number>>;
 
-/** A full allocation, or the reason it can't be. Tiers open top-down; tier 6 needs 5 points in its branch. */
-export function treeProblem(tree: Tree, level: number): string | null {
-  let total = 0;
-  for (const [id, r] of Object.entries(tree)) {
-    const n = TREE.find((x) => x.id === id);
-    if (!n) return `There is no skill called ${id}.`;
-    if (!Number.isInteger(r) || (r as number) < 0 || (r as number) > n.ranks) return `${n.name} takes 0 to ${n.ranks} points.`;
-    total += r as number;
-  }
-  if (total > skillPoints(level)) return `That needs ${total} skill points; you have ${skillPoints(level)}.`;
-  for (const n of TREE) {
-    if (!(tree[n.id] ?? 0)) continue;
-    const branch = TREE.filter((x) => x.branch === n.branch);
-    if (n.tier > 1 && !(tree[branch[n.tier - 2].id] ?? 0)) return `${n.name} needs a point in ${branch[n.tier - 2].name} first.`;
-    if (n.tier === 6 && branch.slice(0, 5).reduce((a, x) => a + (tree[x.id] ?? 0), 0) < 5) return `${n.name} needs 5 points in its branch first.`;
-  }
-  return null;
-}
 function cleanTree(raw: unknown): Tree {
   const out: Tree = {};
   if (!raw || typeof raw !== "object") return out;
@@ -107,7 +90,7 @@ export interface Build { style: StyleId; passive: PassiveId; ultimate: UltimateI
 export const STARTER_BUILD: Build = { style: "apprentice", passive: "second_wind", ultimate: "rally", perks: [], weaknesses: [] };
 
 export function buildCost(b: Build) {
-  return passiveCost(b.passive) + ultimateCost(b.ultimate) + b.perks.reduce((a, p) => a + PERKS[p].cost, 0) - b.weaknesses.reduce((a, w) => a + WEAKNESSES[w].points, 0);
+  return loadoutCost(b, { passive: (p) => passiveCost(p as PassiveId), ultimate: (u) => ultimateCost(u as UltimateId), perk: (p) => PERKS[p as PerkId].cost, weakness: (w) => WEAKNESSES[w as WeaknessId].points });
 }
 
 function cleanBuild(raw: unknown): Build | null {
@@ -135,14 +118,12 @@ async function row(ctx: RequestContext, userId: number): Promise<Row> {
     tree: cleanTree(parse(r.treeJson, {})), owned: parse<string[]>(r.ownedJson, []).filter((x) => typeof x === "string") };
 }
 
-async function save(ctx: RequestContext, userId: number, patch: Partial<{ xp: number; look: Appearance | null; build: Build; tree: Tree; owned: string[] }>) {
+async function save(ctx: RequestContext, userId: number, patch: Partial<{ look: Appearance | null; build: Build; tree: Tree }>) {
   const t = nowIso();
   const set: Record<string, unknown> = { updatedAt: t };
-  if (patch.xp !== undefined) set.xp = patch.xp;
   if (patch.look !== undefined) set.lookJson = patch.look ? JSON.stringify(patch.look) : "";
   if (patch.build) set.buildJson = JSON.stringify(patch.build);
   if (patch.tree) set.treeJson = JSON.stringify(patch.tree);
-  if (patch.owned) set.ownedJson = JSON.stringify(patch.owned);
   await ctx.db.insert(heroState).values({ userId, createdAt: t, updatedAt: t, ...(set as object) }).onConflictDoUpdate({ target: heroState.userId, set });
 }
 
@@ -195,15 +176,15 @@ export async function heroView(ctx: RequestContext, userId: number) {
   const source = (c: Champion | undefined, extra: string) => (c ? `${c[0].toUpperCase()}${c.slice(1)} at 100% mastery` : extra);
   const champOf = (pick: (k: (typeof CHAMPION_KIT)[Champion]) => string, id: string) => CHAMPIONS.find((c) => pick(CHAMPION_KIT[c]) === id);
   return {
-    level: lv.level, xp: r.xp, level_xp: lv.into, next_level_xp: lv.next,
+    ...lv,
     skill_points: skillPoints(lv.level), skill_spent: spent, loadout_budget: loadoutBudget(lv.level), loadout_cost: buildCost(r.build),
     look: r.look, build: r.build, tree: r.tree,
     catalog: {
       styles: (Object.keys(STYLES) as StyleId[]).map((id) => {
         const c = STYLES[id].champion, sale = FOR_SALE[`style:${id}`];
-        const how = id === "apprentice" ? "Your starting style" : c ? source(c, "") : sale ? `Shop: ${sale.coins} coins at player level ${sale.level}`
+        const how = id === DEFAULT_STYLE ? "Your starting style" : c ? source(c, "") : sale ? `Shop: ${sale.coins} coins at player level ${sale.level}`
           : id === "war_fan" ? "Finish Bestiary tier II" : `Win the Trial of Iron ${TRIALS_FOR_KAMAS} weeks (${Math.min(o.trials, TRIALS_FOR_KAMAS)}/${TRIALS_FOR_KAMAS})`;
-        return { id, name: STYLES[id].name, bonus: STYLES[id].bonus, weakness: WEAKNESSES[STYLES[id].weakness], anim: STYLES[id].anim, owned: o.styles.has(id), how,
+        return { id, name: STYLES[id].name, champion: c ?? null, bonus: STYLES[id].bonus, weakness: WEAKNESSES[STYLES[id].weakness], anim: STYLES[id].anim, owned: o.styles.has(id), how,
           progress: c ? o.masteries[c].pct : null, for_sale: sale && !o.styles.has(id) ? { ...sale, can_buy: playerLevel >= sale.level } : null };
       }),
       passives: (Object.keys(PASSIVES) as PassiveId[]).map((id) => {
@@ -252,7 +233,7 @@ export async function saveBuild(ctx: RequestContext, userId: number, raw: unknow
     !o.ultimates.has(b.ultimate) && ULTIMATES[b.ultimate].name, ...b.perks.filter((p) => !o.perks.has(p)).map((p) => PERKS[p].name)].filter(Boolean);
   if (missing.length) throw new HttpError(403, "not_owned", `You haven't unlocked ${missing.join(", ")} yet.`);
   if (b.perks.length > MAX_PERKS) throw new HttpError(422, "too_many_perks", `Up to ${MAX_PERKS} perks at a time.`);
-  if (b.weaknesses.length > MAX_EXTRA_WEAKNESSES) throw new HttpError(422, "too_many_weaknesses", `Up to ${MAX_EXTRA_WEAKNESSES} extra weaknesses at a time.`);
+  if (b.weaknesses.length > MAX_WEAKNESSES) throw new HttpError(422, "too_many_weaknesses", `Up to ${MAX_WEAKNESSES} extra weaknesses at a time.`);
   const cost = buildCost(b), budget = loadoutBudget(lv);
   if (cost > budget) throw new HttpError(422, "over_budget", `That loadout costs ${cost} points; you have ${budget}.`, null, { cost, budget });
   await save(ctx, userId, { build: b });
@@ -264,7 +245,7 @@ export async function saveTree(ctx: RequestContext, userId: number, raw: unknown
   if (!raw || typeof raw !== "object") throw new HttpError(422, "invalid_tree", "Send the skill tree as { node: points }.");
   const tree = raw as Tree;
   const r = await row(ctx, userId);
-  const problem = treeProblem(tree, heroLevelFor(r.xp).level);
+  const problem = treeProblem(TREE, tree, skillPoints(heroLevelFor(r.xp).level));
   if (problem) throw new HttpError(422, "invalid_tree", problem);
   const clean = cleanTree(tree);
   const next = { ...r, tree: clean };
@@ -281,24 +262,26 @@ export async function saveTree(ctx: RequestContext, userId: number, raw: unknown
 export async function buy(ctx: RequestContext, userId: number, item: unknown) {
   const sale = typeof item === "string" ? FOR_SALE[item] : undefined;
   if (!sale) throw new HttpError(422, "not_for_sale", "That isn't sold here.");
-  const r = await row(ctx, userId);
-  if (r.owned.includes(item as string)) throw new HttpError(409, "already_owned", "You already have that.");
+  if ((await row(ctx, userId)).owned.includes(item as string)) throw new HttpError(409, "already_owned", "You already have that.");
   if ((await getProgress(ctx, userId)).currentLevel < sale.level) throw new HttpError(403, "level_locked", `That unlocks at player level ${sale.level}.`);
   const paid = await recordRewardEvent(ctx, userId, "hero_purchase", 0, -sale.coins, item as string, `u${userId}:hero_buy:${item}`);
-  if (!paid.applied) throw new HttpError(402, "not_enough_coins", `That costs ${sale.coins} coins.`);
-  await save(ctx, userId, { owned: [...r.owned, item as string] });
+  if (!paid.applied && paid.reason !== "duplicate") throw new HttpError(402, "not_enough_coins", `That costs ${sale.coins} coins.`);
+  // added in one statement, so two things bought at once are both kept (paid for already: it is only handed over)
+  const t = nowIso();
+  await ctx.db.insert(heroState).values({ userId, ownedJson: JSON.stringify([item]), createdAt: t, updatedAt: t }).onConflictDoUpdate({
+    target: heroState.userId, set: { ownedJson: sql`json_insert(${heroState.ownedJson}, '$[#]', ${item})`, updatedAt: t },
+    setWhere: sql`NOT EXISTS (SELECT 1 FROM json_each(${heroState.ownedJson}) WHERE value = ${item})`,
+  });
   return heroView(ctx, userId);
 }
 
 /** Hero XP: a fight fought as your hero (full), or a share of everything else (STUDY_SHARE). Returns the new level. */
 export async function addXp(ctx: RequestContext, userId: number, xp: number) {
-  if (xp <= 0) return null;
-  const r = await row(ctx, userId);
-  const before = heroLevelFor(r.xp).level;
-  const total = r.xp + Math.round(xp);
-  await save(ctx, userId, { xp: total });
-  const after = heroLevelFor(total);
-  return { xp_gained: Math.round(xp), xp: total, level: after.level, leveled_up: after.level > before, next_level_xp: after.next, level_xp: after.into };
+  const n = Math.round(xp), t = nowIso();
+  const now = await ctx.db.insert(heroState).values({ userId, xp: n, createdAt: t, updatedAt: t })
+    .onConflictDoUpdate({ target: heroState.userId, set: { xp: sql`${heroState.xp} + ${n}`, updatedAt: t } }).returning({ xp: heroState.xp }).get();
+  const after = heroLevelFor(now.xp);
+  return { ...after, leveled_up: after.level > heroLevelFor(now.xp - n).level };
 }
 
 /** The kit your hero brings into a fight (its saved build; anything no longer owned falls back to the start kit). */
@@ -306,7 +289,7 @@ export async function heroKit(ctx: RequestContext, userId: number, name: string)
   const r = await row(ctx, userId);
   const o = await owned(ctx, userId, r);
   const b = { ...r.build };
-  if (!o.styles.has(b.style)) b.style = "apprentice";
+  if (!o.styles.has(b.style)) b.style = DEFAULT_STYLE;
   if (!o.passives.has(b.passive)) b.passive = "second_wind";
   if (!o.ultimates.has(b.ultimate)) b.ultimate = "rally";
   b.perks = b.perks.filter((p) => o.perks.has(p));

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { addPolicies, BASE, inlineHashes, keepPages, PAGE_CACHE, policy, REDIRECT_ONLY, SCRIPT_HOSTS } from "../../scripts/csp.mjs";
+import { addPolicies, BASE, inlineHashes, keepPages, PAGE_CACHE, policy } from "../../scripts/csp.mjs";
 import { CHECKOUT_SRC } from "@/lib/account/billing";
 
 const root = join(__dirname, "../..");
@@ -30,12 +30,11 @@ describe("script rules", () => {
     expect(p.replace("https://*.razorpay.com", "")).not.toMatch(/unsafe|\*|http:/);   // the one wildcard: Razorpay's checkout loads its parts from several of its own addresses
     expect(p).toContain("script-src-attr 'none'");
     expect(p.startsWith(BASE)).toBe(true);
-    expect(SCRIPT_HOSTS).toEqual(["https://challenges.cloudflare.com", "https://*.razorpay.com"]);
     expect(new URL(CHECKOUT_SRC).hostname).toMatch(/\.razorpay\.com$/);
     expect(readFileSync(join(root, "next.config.ts"), "utf8")).toContain(BASE);
   });
   it("each page gets its own rule after the site-wide one; anything else gets the 404 page's; twice is the same as once", () => {
-    const read = build({ "index.html": "<script>home</script>", "features/ai-tutor.html": "<script>tutor</script>", "_not-found.html": "<script>lost</script>" }, ["/page", "/features/[slug]/page", "/(app)/hero/page", "/api/x/route"]);
+    const read = build({ "index.html": "<script>home</script>", "features/ai-tutor.html": "<script>tutor</script>", "_not-found.html": "<script>lost</script>" }, ["/page", "/features/[slug]/page", "/api/x/route"]);
     expect(addPolicies(dir)).toBe(2);
     expect(addPolicies(dir)).toBe(2);
     const h = read();
@@ -51,7 +50,6 @@ describe("script rules", () => {
   it("stops the build when a page is no longer prerendered (its scripts could not be named)", () => {
     build({ "_not-found.html": "<script>lost</script>" }, ["/study/page"]);
     expect(() => addPolicies(dir)).toThrow(/\/study is not prerendered/);
-    expect(REDIRECT_ONLY).toEqual(["/hero"]);
   });
   it("the pages are served as built, never rendered again with other scripts", () => {
     expect(readFileSync(join(root, "open-next.config.ts"), "utf8")).toMatch(/incrementalCache: staticAssetsIncrementalCache/);

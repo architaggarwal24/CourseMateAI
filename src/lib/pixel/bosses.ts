@@ -4,14 +4,14 @@
  * handful of numbers (BossParams) so every creature gets idle / attack / hit / cast / ko frames.
  *
  * Every creature is drawn facing RIGHT standing on `foot`; the scene mirrors it to face the hero.
- * Ids match backend/core_brains/bestiary.py.
+ * Ids match server/game/bestiary.ts.
  */
 import { PixelBuffer, type Pt } from "./buffer";
 import { farSide, ramp, type Material } from "./color";
 import { add, dirOf, drawHumanoid, lerpPt, type Build, type HumanoidLook, type Pose, type Skeleton } from "./rig";
 
 export type BossAnim = "idle" | "attack" | "hit" | "cast" | "ko"
-  // Stage 7: two idle fidgets per creature (played now and then while it waits)
+  // two idle fidgets per creature (played now and then while it waits)
   | "fidget1" | "fidget2";
 export const BOSS_FIDGETS = ["fidget1", "fidget2"] as const;
 
@@ -30,7 +30,7 @@ export interface BossParams {
   glow: number;
   /** KO: rotation (deg) and sink (px). */
   fall: number;
-  /** Stage 3: the enraged form (a creature may change shape: the hydra strikes with every head at once). */
+  /** the enraged form (a creature may change shape: the hydra strikes with every head at once). */
   rage?: boolean;
   sink: number;
 }
@@ -68,7 +68,7 @@ const mixParams = (a: BossParams, c: BossParams, u: number): BossParams => {
 const between = (keys: BossParams[]): BossParams[] => keys.flatMap((k, i) => (i < keys.length - 1 ? [k, mixParams(k, keys[i + 1], 0.5)] : [k]));
 
 /**
- * Stage 7: each creature's two idle fidgets, as key params (from rest, back to rest). Named for the docs and tests.
+ * each creature's two idle fidgets, as key params (from rest, back to rest). Named for the docs and tests.
  * t moves tails, tentacles, wings and heads; mouth opens the jaws; reach leans in or rears back; bob crouches; glow
  * flares its magic; recoil rocks it back.
  */

@@ -3,28 +3,27 @@
 import { Suspense, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Coins, Crown, Flame, PanelLeft, ScrollText, Skull, Swords, UserCircle, X, type IconType, Shield } from "@/components/ui/icons";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
-import { useChampionLook } from "@/components/champion/useChampionLook";
+import { Coins, Flame, PanelLeft, UserCircle, X, Shield } from "@/components/ui/icons";
+import PixelSprite from "@/components/pixel/PixelSprite";
+import { useHeroStatus } from "@/components/champion/useHeroStatus";
 import SoundToggle from "@/components/fx/SoundToggle";
 import { useHUDStore } from "@/hooks/useHUD";
-import { isWearable, useHeroStore } from "@/hooks/useHero";
+import { useHeroStore } from "@/hooks/useHero";
 import { useHeroMood } from "@/hooks/useHeroMood";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { ROUTES } from "@/lib/routes";
 import { toggleSidebar } from "@/lib/sidebar";
 import { HERO_MENU, type WorldItem } from "@/lib/worlds";
 import { useSidebarCollapsed, useSidebarShortcut } from "./NavSidebar";
-import PortalLink from "./PortalLink";
+import PortalLink from "../common/PortalLink";
 import HeroScene from "./HeroScene";
-import InsightMeter from "./InsightMeter";
+import InsightMeter from "../common/InsightMeter";
 import { useHeroPrefs } from "@/hooks/useHeroPrefs";
 import { sfx } from "@/lib/sound/chip";
-
-const ICON: Record<string, IconType> = { arena: Swords, quests: ScrollText, bestiary: Skull, champion: Crown };
+import { HERO_ICON } from "./places";
 
 /**
- * The Hero world's side panel (the two worlds, Stage 1): a JRPG pause menu. On top your champion (animated, with its
+ * The Hero world's side panel: a JRPG pause menu. On top your champion (animated, with its
  * pet and whatever is being tried on), level, XP, coins and streak; then the menu (Arena, Quests, Bestiary, Champion
  * and Champion's own screens under it), a blinking cursor on the item under the mouse or the keyboard (the arrow keys
  * move through the menu); at the bottom the portal back to Study. Collapses to a rail like the Study sidebar (Ctrl+B).
@@ -50,7 +49,7 @@ function Panel({ tab }: { tab: string | null }) {
   const toggleKey = useShortcutLabel(["mod", "B"]);
   useSidebarShortcut();
   const menu = useRef<HTMLElement>(null);
-  // menu sounds (Stage 4): a blip as the cursor moves to another item, a select when one is chosen
+  // menu sounds: a blip as the cursor moves to another item, a select when one is chosen
   const menuSounds = useHeroPrefs((s) => s.menuSounds);
   const lastBlip = useRef<Element | null>(null);
   const itemOf = (t: EventTarget) => (t instanceof Element ? t.closest("a.hside__link") : null);
@@ -88,7 +87,7 @@ function Panel({ tab }: { tab: string | null }) {
       <nav ref={menu} aria-label="Main" className="hside__menu" onKeyDown={onKey} onMouseOver={blip} onFocus={blip} onClick={select}>
         <ul role="list" className="hside__list">
           {HERO_MENU.map((item) => {
-            const Icon = ICON[item.id] ?? Shield;
+            const Icon = HERO_ICON[item.id] ?? Shield;
             const current = isCurrent(item, pathname, tab);
             const inside = item.children?.some((c) => isCurrent(c, pathname, tab));
             return (
@@ -126,30 +125,21 @@ function Panel({ tab }: { tab: string | null }) {
   );
 }
 
-/** The champion on top of the panel: animated (it fidgets), and the stats that used to be the Hero header. */
+/** The champion on top of the panel: animated (it fidgets), and the player's stats. */
 function HeroStatus({ collapsed }: { collapsed: boolean }) {
   const level = useHUDStore((s) => s.level);
   const coins = useHUDStore((s) => s.coins);
-  const xpInto = useHUDStore((s) => s.xpInto);
-  const xpToNext = useHUDStore((s) => s.xpToNext);
   const streakDays = useHUDStore((s) => s.streakDays);
-  const shop = useHeroStore((s) => s.shop);
-  const previewId = useHeroStore((s) => s.previewId);
-  const setPreview = useHeroStore((s) => s.setPreview);
-  const { hero, petId, petStage } = useChampionLook({ preview: true });
-  // the living panel (Stage 3): it cheers good news, flinches at bad, dozes off when you're away; the pet wanders
+  const setPreview = useHeroStore((s) => s.setPreview);  const { hero, pet, previewItem, xpInto, xpToNext, pct, who } = useHeroStatus();
+  // the living panel: it cheers good news, flinches at bad, dozes off when you're away; the pet wanders
   const mood = useHeroMood();
   const anim = mood === "cheer" ? "win" : mood === "flinch" ? "hit" : "idle";
-  const pct = Math.min(100, Math.round((xpInto / Math.max(xpToNext, 1)) * 100));
-  const previewItem = previewId ? shop?.items.find((i) => i.id === previewId && isWearable(i)) : undefined;
-  const petName = petId ? shop?.items.find((i) => i.id === petId)?.name : undefined;
-  const who = `Your champion, ${hero.name}${petName ? `, with ${petName}` : ""}${previewItem ? `, trying on ${previewItem.name}` : ""}`;
 
   return (
     <section className="hside__status" aria-label="Hero status" data-testid="hero-panel" style={{ "--hero-accent": hero.accent } as React.CSSProperties}>
       <div className="hside__stage" data-previewing={!!previewItem || undefined} data-mood={mood} data-champion={hero.id} data-testid="hero-panel-stage">
         <PixelSprite hero={hero} anim={anim} portrait={collapsed} fidget={!collapsed && mood === "idle"} label={who} className="hside__sprite" />
-        {!collapsed && petId && <span className="hside__pet" aria-hidden="true"><PixelSprite pet={petId} petStage={petStage} className="hside__pet-sprite" /></span>}
+        {!collapsed && pet && <span className="hside__pet" aria-hidden="true"><PixelSprite pet={pet} className="hside__pet-sprite" /></span>}
         {mood === "sleep" && <span className="hside__zzz pixel-font" aria-hidden="true">z<span>z</span><span>z</span></span>}
       </div>
       <div className="hside__stats">

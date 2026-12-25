@@ -3,8 +3,8 @@
 import { create } from "zustand";
 
 /**
- * The Hero world's own switches (the two worlds, Stage 4), kept in this browser: the pixel cursor, menu sounds,
- * lobby music (off at first), CRT scanlines (off at first), and the healthy-play nudge (Stage 5).
+ * The Hero world's own switches, kept in this browser: the pixel cursor, menu sounds,
+ * lobby music (off at first), CRT scanlines (off at first), and the healthy-play nudge.
  */
 export interface HeroPrefs { cursor: boolean; menuSounds: boolean; lobbyMusic: boolean; scanlines: boolean; nudge: boolean }
 export const HERO_PREFS_DEFAULT: HeroPrefs = { cursor: true, menuSounds: true, lobbyMusic: false, scanlines: false, nudge: true };
@@ -28,7 +28,7 @@ export const useHeroPrefs = create<PrefsState>()((set, get) => ({
   },
   set: (p) => {
     set(p);
-    const { cursor, menuSounds, lobbyMusic, scanlines, nudge } = get();
-    try { localStorage.setItem(KEY, JSON.stringify({ cursor, menuSounds, lobbyMusic, scanlines, nudge })); } catch { /* storage blocked: this visit only */ }
+    const now = get(), saved = Object.fromEntries((Object.keys(HERO_PREFS_DEFAULT) as (keyof HeroPrefs)[]).map((k) => [k, now[k]]));
+    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* storage blocked: this visit only */ }
   },
 }));

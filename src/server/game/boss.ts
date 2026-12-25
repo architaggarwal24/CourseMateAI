@@ -1,9 +1,49 @@
-// Boss combat rules (port of the rules half of backend/core_brains/boss_brain.py): HP ranges, the telegraphed
-// intents and what a right answer hits for. The AI calls (questions, flavour, expedition acts) are in arenaAi.ts.
-export type Boss = Record<string, any>;
+// Boss combat rules: HP ranges, the telegraphed
+// intents and what a right answer hits for. The AI calls (questions, flavour, expedition acts) are in arena-ai.ts.
+/**
+ * A battle's boss record (arena_battles.boss_json): the creature, and everything the fight has to remember besides its
+ * own columns. Written by battle-create.ts, then changed through battle.ts changeBoss / saveBoss.
+ */
+export interface Boss {
+  // the creature
+  species?: string; origin?: string; name?: string; title?: string; difficulty?: string; tier?: number;
+  max_hp?: any; current_hp?: any; rage_threshold?: any; attack_names?: any;
+  /** A locked creature the topic called for (the Bestiary page remembers it). */
+  wanted?: string;
+  bane_known?: boolean;
+  // the fighter who came: their kit, gear, mount
+  kit?: any; gear?: any; mount?: string | null;
+  /** Hints left (from the gear worn): each takes one wrong answer away. */
+  hints?: number;
+  /** What the mode, the relics, the taunt and Insight change about this fight. */
+  mods?: any;
+  target_concepts?: string[];
+  season?: string; stage?: string;
+  // how the fight is going
+  phase?: number; rage?: boolean;
+  /** The creature's own mechanic (mechanics.ts). */
+  mech?: any;
+  effects?: any; player_effects?: any;
+  score?: { points: number; speed: number; finisher: number; best_level: number; specials: number; continues?: number; total?: number };
+  finale?: any;
+  continues?: number;
+  /** A heart was lost in this fight, healed since or not: it is no longer flawless. */
+  hurt?: boolean;
+  /** Knocked down: until when CONTINUE is offered. */
+  down?: { at?: string; deadline: string };
+  pauses?: number;
+  paused?: { at: string; seq: number; left_ms: number } | null;
+  /** Its questions are all written; its topic lines have not landed yet. */
+  prepared?: boolean; flavor_pending?: boolean;
+  /** Batches of questions being written, by phase (0: the opening ones), and since when (battle-questions.ts). */
+  writing?: Record<string, string>;
+  /** The creature's lines and texts. */
+  [text: string]: any;
+}
+/** The score card before a point is scored. */
+export const NO_SCORE = { points: 0, speed: 0, specials: 0, finisher: 0, continues: 0, best_level: 1, total: 0 } as const;
 export type Rng = () => number;
 
-export const VALID_DIFFICULTIES = ["easy", "medium", "hard", "nightmare"] as const;
 const HP_RANGE: Record<string, [number, number]> = { easy: [40, 80], medium: [70, 110], hard: [100, 160], nightmare: [140, 220] };
 
 export const pick = <T,>(list: T[], rng: Rng = Math.random): T => list[Math.floor(rng() * list.length)];
@@ -41,21 +81,21 @@ export function mergeFlavor(boss: Boss, flavor: Record<string, any>): Boss {
 }
 
 // ── hits and taunts ──────────────────────────────────────────────────────────────────────────────────────────
+/** The combo adds this much to a hit for each answer in a row, up to this many. */
+export const COMBO_STEP = 3, COMBO_CAP = 5;
 /** What a right answer hits for (a perfect strike: x1.3), without touching the boss. `bonus`: Brak's Iron Combo. */
 export function playerHit(boss: Boss, combo: number, bonus = 0) {
   const base = (boss.phase ?? 1) === 2 ? 35 : 25;
-  return { damage: Math.max(Math.trunc((base + Math.min(combo, 5) * 3 + bonus) * 1.3), 1), hit_type: "PERFECT STRIKE" };
+  return { damage: Math.max(Math.trunc((base + Math.min(combo, COMBO_CAP) * COMBO_STEP + bonus) * 1.3), 1), hit_type: "PERFECT STRIKE" };
 }
 
-export function bossTaunt(boss: Boss, situation: string, rng: Rng = Math.random): string {
+export function bossTaunt(boss: Boss, situation: "phase_change" | "hit" | "miss" | "defeat", rng: Rng = Math.random): string {
   const any = (list: unknown, d: string) => (Array.isArray(list) && list.length ? pick(list as string[], rng) : d);
   switch (situation) {
     case "phase_change": return any(boss.phase2_taunts, "ENOUGH! Now face my true power!");
     case "hit": return any(boss.hit_taunts, "Impressive...");
     case "miss": return any(boss.miss_taunts, "Pathetic!");
-    case "defeat": return boss.defeat_taunt ?? "Impossible... defeated...";
-    case "intro": return boss.intro_taunt ?? "Prepare yourself!";
-    default: return any((boss.phase ?? 1) === 2 ? boss.phase2_taunts : boss.phase1_taunts, "Can you survive?");
+    default: return boss.defeat_taunt ?? "Impossible... defeated...";
   }
 }
 

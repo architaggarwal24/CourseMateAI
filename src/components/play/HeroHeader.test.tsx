@@ -15,10 +15,4 @@ describe("the Hero header on a phone (the mobile pass)", () => {
     expect(usePause.getState().open).toBe(true);
     expect(usePause.getState().view).toBe("menu");
   });
-
-  it("keeps the sound switch beside the level, XP, coins and streak", () => {
-    render(<HeroHeader />);
-    expect(screen.getByRole("button", { name: "Sound" })).toBeTruthy();
-    expect(screen.getByRole("progressbar", { name: "XP to next level" })).toBeTruthy();
-  });
 });

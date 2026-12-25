@@ -1,7 +1,6 @@
 // A quest scroll moving on: the one statement that advances every open scroll waiting on an event, and the events a
-// won fight sets off. Split out of scrolls.ts (the untangle pass) so progression.ts can move the weekly trials on
-// without importing the quest board, which itself reads progression's daily quests (that pair used to import each
-// other). scrolls.ts re-exports both, so callers are unchanged.
+// won fight sets off. Apart from the quest board (scrolls.ts), which reads progression's daily quests, because
+// progression.ts moves the weekly trials on.
 import { and, inArray, isNull, eq, sql } from "drizzle-orm";
 import type { RequestContext } from "../context";
 import { questScrolls } from "../db/schema";

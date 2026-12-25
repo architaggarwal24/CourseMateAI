@@ -3,16 +3,15 @@ import AxeBuilder from "@axe-core/playwright";
 import { PLANS, mockApi } from "./fixtures/api";
 import { settle } from "./helpers";
 
-// Phase 3 Stage 4a: Account -> Plan & usage, and the "See plans" way out of a plan limit.
+// Account -> Plan & usage, and the "See plans" way out of a plan limit.
 
-test("the plan, its meters and the plans to compare", async ({ page }, info) => {
+test("the plan, its meters and the plans to compare", async ({ page }) => {
   const { unanswered } = await mockApi(page);
   await page.goto("/account/usage");
   await expect(page.getByRole("heading", { name: "Scholar", level: 2 })).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "AI calls today" })).toHaveAttribute("aria-valuetext", "126 of 150");
   await expect(page.locator(".pu-card__price").getByText("₹299")).toBeVisible();
   await expect(page.getByText(/Renews every month at ₹299 until you cancel/)).toBeVisible();      // said before paying
-  await page.screenshot({ path: `previews/stage-4a-usage-${info.project.name}.png`, fullPage: true });
   await settle(page);
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);

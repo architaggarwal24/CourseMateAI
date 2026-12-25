@@ -6,12 +6,13 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, FileText, FileWarning, Lock, X } from "@/components/ui/icons";
 import { Button, Skeleton } from "@/components/ui";
 import { citationText, type Citation } from "@/lib/study/citations";
-import { documentFileUrl, loadPdfJs, passageItems } from "@/lib/study/pdf";
-import { formatOf, isDocFormat, pageWord } from "@/lib/study/formats";
+import { ApiError, at, lockedPlan } from "@/lib/api";
+import { apiResponse } from "@/lib/api/client";
+import { loadPdfJs, passageItems } from "@/lib/study/pdf";
+import { formatOf, isDocFormat, pageSpelled } from "@/lib/study/formats";
 import "./pdf.css";
 
 /** "page 4", "slide 4", "part 4". */
-const spelled = (name: string, page: number) => { const w = pageWord(name, page); return w.startsWith("p.") ? `page ${page}` : w; };
 
 type Status = "loading" | "ready" | "unavailable" | "locked" | "error" | "text";
 type PdfDoc = { numPages: number; getPage: (n: number) => Promise<any> };
@@ -19,19 +20,11 @@ type PdfDoc = { numPages: number; getPage: (n: number) => Promise<any> };
 // One download per document per page view: opening another citation of the same PDF reuses it.
 const docs = new Map<string, Promise<PdfDoc>>();
 
-class FileError extends Error {
-  constructor(readonly status: number, readonly code: string) { super(code); }
-}
-
 async function openDocument(docId: string): Promise<PdfDoc> {
   let p = docs.get(docId);
   if (!p) {
     p = (async () => {
-      const res = await fetch(documentFileUrl(docId), { credentials: "include" });
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        throw new FileError(res.status, String(body?.error?.code ?? res.status));
-      }
+      const res = await apiResponse("GET", at`/documents/${docId}/file`);
       const pdfjs = await loadPdfJs();
       return (await pdfjs.getDocument({ data: new Uint8Array(await res.arrayBuffer()) }).promise) as unknown as PdfDoc;
     })();
@@ -51,6 +44,7 @@ export function resetPdfCache() { docs.clear(); }
  */
 export default function PdfViewer({ citation, onClose }: { citation: Citation; onClose: () => void }) {
   const [status, setStatus] = useState<Status>("loading");
+  const [plan, setPlan] = useState("");                 // the plan the viewer comes with, when it is locked
   const [page, setPage] = useState(citation.page ?? 1);
   const [pages, setPages] = useState(0);
   const [found, setFound] = useState<boolean | null>(null);
@@ -69,7 +63,7 @@ export default function PdfViewer({ citation, onClose }: { citation: Citation; o
   }, [onClose]);
 
   // What kind of file it is: the server's word (one of the known kinds), else the file's name for answers saved before
-  // the server said (audit runs 14 and 20).
+  // the server said.
   const docFormat = isDocFormat(citation.doc_format) ? citation.doc_format : formatOf(citation.doc_name ?? "");
   // open the document (again, if the plan just went up while it said "locked")
   const [tries, setTries] = useState(0);
@@ -89,8 +83,9 @@ export default function PdfViewer({ citation, onClose }: { citation: Citation; o
       setStatus("ready");
     }).catch((e) => {
       if (!alive) return;
-      setStatus(e instanceof FileError && e.code === "feature_locked" ? "locked"
-        : e instanceof FileError && (e.status === 404) ? "unavailable" : "error");
+      const needed = lockedPlan(e);
+      if (needed) setPlan(needed);
+      setStatus(needed ? "locked" : e instanceof ApiError && e.status === 404 ? "unavailable" : "error");
     });
     return () => { alive = false; };
   }, [citation.doc_id, docFormat, tries]);
@@ -150,7 +145,7 @@ export default function PdfViewer({ citation, onClose }: { citation: Citation; o
       <header className="pdf-panel__head">
         <div className="min-w-0">
           <h3 id="pdf-panel-title" ref={heading} tabIndex={-1} className="pdf-panel__title outline-none" title={title}>{title}</h3>
-          <p className="pdf-panel__sub">Source [{citation.n}]{citation.page ? `, cited on ${spelled(title, citation.page)}` : ""}</p>
+          <p className="pdf-panel__sub">Source [{citation.n}]{citation.page ? `, cited on ${pageSpelled(title, citation.page)}` : ""}</p>
         </div>
         <Button size="sm" icon variant="ghost" onClick={onClose} aria-label="Close the PDF (Esc)" title="Close (Esc)"><X size={16} /></Button>
       </header>
@@ -178,7 +173,7 @@ export default function PdfViewer({ citation, onClose }: { citation: Citation; o
         )}
         {status === "locked" && (
           <div className="pdf-panel__notice"><Lock size={18} aria-hidden="true" />
-            <p>Opening the PDF at the cited page comes with the Sage plan. The cited passage is below.</p></div>
+            <p>Opening the PDF at the cited page comes with the {plan} plan. The cited passage is below.</p></div>
         )}
         {status === "error" && (
           <div className="pdf-panel__notice"><FileWarning size={18} aria-hidden="true" /><p>The PDF couldn't be opened. The cited passage is below.</p></div>

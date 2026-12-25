@@ -1,4 +1,4 @@
-// Any /api path no route answers: a JSON 404 (Stage 4.6: the Python backend is gone, so nothing is forwarded).
+// Any /api path no route answers: a JSON 404.
 import { HttpError, toResponse } from "@/server/http";
 
 export const dynamic = "force-dynamic";

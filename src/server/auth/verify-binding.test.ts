@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-// Security audit run 1 (auth findings): an emailed code proves the mailbox, never the account. Verifying an address
+// An emailed code proves the mailbox, never the account. Verifying an address
 // signs nobody in, an already-verified address can't be "verified" again, a first verification needs the password
 // chosen at sign-up (so an address someone else registered first can't be taken over in either direction), and
 // Better Auth's own delete-user door is closed (the app's /api/v1/auth/delete-account is the only one).

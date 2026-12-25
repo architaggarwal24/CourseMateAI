@@ -5,7 +5,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/study", useSearchParams
 import BottomNav from "./BottomNav";
 import { useReview } from "@/hooks/useReview";
 
-afterEach(() => { cleanup(); useReview.getState().reset(); });
+afterEach(() => { cleanup(); useReview.setState(useReview.getInitialState(), true); });
 
 const stats = (due: number, locked = false) => ({ due, learning: 0, review: due, new: 0, new_waiting: 0, new_left_today: 20,
   reviewed_today: 0, total: due, by_source: {}, next_due_at: null, locked });

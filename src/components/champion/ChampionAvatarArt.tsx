@@ -1,6 +1,6 @@
 "use client";
 
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
+import PixelSprite from "@/components/pixel/PixelSprite";
 import { cn } from "@/lib/utils";
 import { useChampionLook } from "./useChampionLook";
 import "./champion.css";
@@ -19,15 +19,15 @@ export default function ChampionAvatarArt({ size = 48, withPet = false, preview 
   preview?: boolean;
   label?: string; className?: string;
 }) {
-  const { hero, petId, petStage } = useChampionLook({ preview });
+  const { hero, pet } = useChampionLook({ preview });
   return (
     <span className={cn("champ-avatar", className)} data-champion={hero.id} style={{ "--champ-size": `${size}px`, "--hero-accent": hero.accent } as React.CSSProperties}>
       <span className="champ-avatar__face">
         <PixelSprite hero={hero} portrait label={label} className="champ-avatar__sprite" />
       </span>
-      {withPet && petId && (
-        <span className="champ-avatar__pet" data-pet={petId}>
-          <PixelSprite pet={petId} petStage={petStage} className="champ-avatar__pet-sprite" />
+      {withPet && pet && (
+        <span className="champ-avatar__pet" data-pet={pet.id}>
+          <PixelSprite pet={pet} className="champ-avatar__pet-sprite" />
         </span>
       )}
     </span>

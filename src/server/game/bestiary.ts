@@ -1,4 +1,4 @@
-// The arena's bestiary (port of backend/core_brains/bestiary.py): the mythic creatures every boss is drawn from,
+// The arena's bestiary: the mythic creatures every boss is drawn from,
 // picked instantly by the topic's words (else a stable hash of the topic). `species` is what the browser draws
 // (src/lib/pixel/bestiary.ts has a sprite for every id). A model only writes a short flavour layer on top, later.
 export interface Creature { name: string; origin: string; keywords: string[]; attacks: string[]; special: string; intro: string; hit: string[]; miss: string[]; rage: string; defeat: string }
@@ -493,18 +493,12 @@ const words = (topic: string) => (topic || "").toLowerCase().match(/[a-z]+/g) ??
 /** A short key (sea, sky, art...) only as a whole word; a longer stem also starts words ("thermodynam"). */
 const matches = (word: string, k: string) => (k.length < 4 ? word === k : word.startsWith(k) || (word.length >= 5 && k.startsWith(word)));
 
-/** The creature for a topic: most keyword hits wins; no hit (or a tie) by a stable hash, so a topic keeps its creature. */
-export async function pickSpecies(topic: string, nemesis = false): Promise<string> {
-  return (await summon(topic, null, nemesis)).species;
-}
-
 /**
- * The creature a topic summons, among the `open` ones (null: all). `wanted` is the one it would summon with every
+ * The creature a topic summons (never the Nemesis, which is made of missed concepts), among the `open` ones (null: all). `wanted` is the one it would summon with every
  * creature open: when that one is still locked, the closest open creature stands in (most keyword hits, then the
  * stable hash), and the locked one's page remembers the topic.
  */
-export async function summon(topic: string, open: Set<string> | null, nemesis = false): Promise<{ species: string; wanted: string }> {
-  if (nemesis || (topic || "").startsWith("Nemesis: ")) return { species: NEMESIS_SPECIES, wanted: NEMESIS_SPECIES };
+export async function summon(topic: string, open: Set<string> | null): Promise<{ species: string; wanted: string }> {
   const w = words(topic);
   const hex = [...new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode((topic || "").trim().toLowerCase())))]
     .map((b) => b.toString(16).padStart(2, "0")).join("");

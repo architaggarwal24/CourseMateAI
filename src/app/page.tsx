@@ -1,8 +1,8 @@
 // "/": the landing page for logged-out visitors, prerendered. With a session cookie next.config.ts sends you on to Today.
 import type { Metadata } from "next";
 import Landing from "@/components/landing/Landing";
-import { plansCatalog } from "@/server/account/plans";
-import { TIER_OF, TIERS } from "@/server/game/tome";
+import { plansCatalog } from "@/server/plans";
+import { TIER_OF, TIERS } from "@/lib/bestiary/tiers";
 import { BOSSES } from "@/lib/pixel/bosses";
 import { jsonLdScript, pageMetadata, siteJsonLd } from "@/lib/site";
 
@@ -10,8 +10,8 @@ export const metadata: Metadata = pageMetadata("/", { absoluteTitle: true });
 
 export default function Home() {
   const plans = plansCatalog().map((p) => ({
-    tier: p.tier, name: p.name, tagline: p.tagline, price_month: p.price_month, highlights: p.highlights,
-    limits: { documents: p.limits.documents, ai_calls_day: p.limits.ai_calls_day, courses: p.limits.courses, pdf_mb: p.limits.pdf_mb },
+    tier: p.tier, name: p.name, tagline: p.tagline, price_month: p.price_month,
+    limits: { documents: p.limits.documents, ai_calls_day: p.limits.ai_calls_day, pdf_mb: p.limits.pdf_mb },
   }));
   return (
     <>

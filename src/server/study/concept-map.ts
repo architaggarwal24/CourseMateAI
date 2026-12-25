@@ -1,4 +1,3 @@
-// Concept maps (Stage 4.4; port of backend/services/concept_map_service.py + core_brains/concept_brain.py).
 //   build   ONE AI pass per document content (file hash) and extractor VERSION, reused by every course with that
 //           PDF. POST /concept-map does the work inside the request (a Worker can't run on after it answers for
 //           long enough), writing its progress line to D1 as it goes; the page polls GET for that line meanwhile.
@@ -12,15 +11,15 @@ import type { CurrentUser, RequestContext } from "../context";
 import { conceptMaps, conceptMastery, documents, type documentChunks } from "../db/schema";
 import { resolveDocumentOrCourse } from "./documents";
 import { HttpError } from "../http";
-import { requireFeature, tierFor } from "../account/plans";
+import { needFeature } from "../plans";
 import { allChunks } from "../search";
-import { callerFor } from "../chat";
-import type { Caller } from "../ai/run";
-import { generateData } from "./core";
+import { callerFor, type Caller } from "../ai/run";
 import { heat } from "./mastery";
 import { MAP_SYSTEM, conceptMapPrompt } from "./prompts";
-import { BadAnswer, conceptMapDraft, MAX_MAP_CONCEPTS, MAX_MAP_RELATIONS } from "./schemas";
+import { conceptMapDraft, MAX_MAP_CONCEPTS, MAX_MAP_RELATIONS } from "./schemas";
 import { questionKey } from "./text";
+import { BadAnswer, generateData } from "../ai/structured";
+import { courseHash, ownerHash } from "./hash";
 
 const VERSION = 1;
 const FAILED_TEXT = "The concept map couldn't be made this time. Try again - a faster (non-reasoning) model helps.";
@@ -33,9 +32,8 @@ type Chunk = typeof documentChunks.$inferSelect;
 type DocRow = typeof documents.$inferSelect;
 const now = () => new Date().toISOString();
 
-export async function gate(ctx: RequestContext, user: CurrentUser) {
-  requireFeature(await tierFor(ctx.db, user), "concept_map");
-}
+/** The map comes with a plan: everything exported here asks first. */
+const allowed = (ctx: RequestContext, user: CurrentUser) => needFeature(ctx.db, user, "concept_map");
 
 /** Passages spread evenly over the document (start, middle and end), each led by its page. */
 export function digest(chunks: { page: number; text: string }[], maxChars = DIGEST_CHARS): string {
@@ -57,8 +55,7 @@ async function extract(ctx: RequestContext, caller: Caller, chunks: Chunk[], onS
   for (const [attempt, size] of [DIGEST_CHARS, DIGEST_CHARS / 2].entries()) {
     const text = digest(chunks, size);
     if (!text) throw new BadAnswer("no readable text");
-    await onStage(attempt === 0 ? `Reading ${pages} page${pages === 1 ? "" : "s"}…` : "That took too long - trying again with a shorter summary…");
-    await onStage("Mapping the concepts and how they connect…");
+    await onStage(attempt === 0 ? `Mapping the concepts in ${pages} page${pages === 1 ? "" : "s"}…` : "That took too long. Trying again with a shorter summary…");
     try {
       return await generateData(ctx, caller, "strong", [
         { role: "system", content: MAP_SYSTEM },
@@ -78,17 +75,13 @@ async function scope(ctx: RequestContext, user: CurrentUser, id: string) {
   const found = await resolveDocumentOrCourse(ctx, user, id);           // ownership (and the courses gate)
   if (found.kind === "course") {
     const members = found.members;
-    return { kind: "course" as const, name: found.course.name, docs: members, hashes: [...members.map((m) => m.fileHash), `course:${id}`] };
+    return { kind: "course" as const, name: found.course.name, docs: members, hashes: [...members.map((m) => m.fileHash), courseHash(id)] };
   }
   return { kind: "document" as const, name: found.row.filename, docs: [found.row], hashes: [found.row.fileHash] };
 }
 
-/**
- * A map row's key: the owner and the content hash. Maps are never shared between accounts (security audit run 1): the
- * hash is declared by the browser at upload and the page text is sent by it too, so a shared row let one account plant
- * the map other accounts saw for the same file, or read another account's map by claiming its hash.
- */
-const mapKey = (userId: number, fileHash: string) => `u${userId}:${fileHash}`;
+// A map row is filed under the owner's key (hash.ts ownerHash). Maps are never shared between accounts: the hash is declared by the browser at upload and the page text is sent by it too, so a shared row let
+// one account plant the map other accounts saw for the same file, or read another account's map by claiming its hash.
 
 /** The maps of these documents, by key, in one query. */
 async function mapRows(ctx: RequestContext, hashes: string[]) {
@@ -107,9 +100,10 @@ const live = (r: { status: string; leaseUntil: string | null }) => (r.status ===
 // ── building ─────────────────────────────────────────────────────────────────────────────────────────────────
 /** Map every ready document in the scope that has none (or whose last try failed or died). Returns the view. */
 export async function build(ctx: RequestContext, user: CurrentUser, id: string) {
+  await allowed(ctx, user);
   const s = await scope(ctx, user, id);
   const todo: DocRow[] = [];
-  const key = (d: { fileHash: string }) => mapKey(user.id, d.fileHash);
+  const key = (d: { fileHash: string }) => ownerHash(user.id, d.fileHash);
   const maps = await mapRows(ctx, s.docs.filter((d) => d.status === "ready").map(key));
   for (const d of s.docs) {
     if (d.status !== "ready") continue;
@@ -148,11 +142,12 @@ export async function build(ctx: RequestContext, user: CurrentUser, id: string) 
 interface Concept { id: string; name: string; summary: string; importance: number; pages: { doc_id: string; page: number }[]; docs: string[]; seen?: number; correct?: number; heat?: string }
 
 export async function view(ctx: RequestContext, user: CurrentUser, id: string) {
+  await allowed(ctx, user);
   const s = await scope(ctx, user, id);
   const docs: { id: string; name: string; status: string; stage: string | null; error: string | null }[] = [];
   const concepts = new Map<string, Concept>();
   const relations = new Map<string, { source: string; target: string; label: string }>();
-  const key = (d: { fileHash: string }) => mapKey(user.id, d.fileHash);
+  const key = (d: { fileHash: string }) => ownerHash(user.id, d.fileHash);
   const maps = await mapRows(ctx, s.docs.filter((d) => d.status === "ready").map(key));
   for (const d of s.docs) {
     const r = d.status === "ready" ? maps.get(key(d)) : undefined;

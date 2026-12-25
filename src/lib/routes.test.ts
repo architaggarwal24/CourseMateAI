@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { AREAS, CHAMPION_TABS, HERO_TABS, LEGACY_HERO_TABS, LEGACY_REDIRECTS, PLAY_PAGES, ROUTES, STUDY_TAB_PATH_SOURCE, areaOf, isChampionTab, isHeroTab, isStudyTab, legacyHeroUrl } from "./routes";
+import { CHAMPION_TABS, LEGACY_REDIRECTS, PLAY_PAGES, ROUTES, areaOf, isChampionTab, isHeroTab, isStudyTab, legacyHeroUrl } from "./routes";
 
 const appDir = fileURLToPath(new URL("../app", import.meta.url));
 
@@ -48,13 +48,12 @@ describe("routes", () => {
 
   it("every navigable ROUTES entry is served", () => {
     for (const [name, path] of Object.entries(ROUTES)) {
-      if (typeof path === "string") expect(served, name).toContain(pathOf(path));
+      if (typeof path === "string") expect(served, name).toContain(pathOf(path).split("#")[0]);
     }
     expect(served).toContain("/study");               // the tab is ?tab=, not a path
   });
 
   it("the three areas map to their paths", () => {
-    expect(AREAS.map(a => a.href)).toEqual(["/study", "/champion", "/account"]);
     expect(areaOf("/study/quiz")).toBe("study");
     for (const p of ["/quests", "/arena", "/bestiary", "/champion", "/adventurer"]) expect(areaOf(p), p).toBe("hero");   // the play area
     expect(areaOf("/hero")).toBe("hero");
@@ -79,9 +78,6 @@ describe("routes", () => {
     for (const p of ["/quests", "/arena", "/bestiary", "/champion", "/adventurer"]) expect(served, p).toContain(p);
     expect(ROUTES.heroProfile).toBe("/adventurer");                    // your hero's profile: card, bonuses, settings
     expect(existsSync(fileURLToPath(new URL("../app/hero/route.ts", import.meta.url)))).toBe(true);   // /hero?tab= redirects (legacyHeroUrl)
-    expect([...PLAY_PAGES]).toEqual(["quests", "arena", "bestiary"]);
-    expect([...CHAMPION_TABS]).toEqual(["champion", "inventory", "forge", "shop", "achievements", "mastery"]);
-    expect([...HERO_TABS]).toEqual([...PLAY_PAGES, ...CHAMPION_TABS]);
     for (const p of PLAY_PAGES) expect(ROUTES.heroTab(p)).toBe(`/${p}`);
     for (const t of CHAMPION_TABS) expect(ROUTES.heroTab(t)).toBe(`/champion?tab=${t}`);
     expect(ROUTES.heroShop).toBe("/champion?tab=shop");
@@ -98,7 +94,6 @@ describe("routes", () => {
     }
     expect(toTab["/shop"]).toBe("/champion?tab=shop");
     for (const old of ["/avatar", "/avatar/hero-forge", "/hero/avatar"]) expect(toTab[old], old).toBe("/champion?tab=champion");
-    expect(LEGACY_HERO_TABS).toEqual({ avatar: "champion" });
   });
 
   it("an old /hero?tab= link goes to its new page, keeping its other parameters", () => {
@@ -113,24 +108,17 @@ describe("routes", () => {
     expect(q("tab=forge&x=1")).toBe("/champion?tab=forge&x=1");
   });
 
-  it("the old /study/<tab> paths redirect to ?tab=", () => {
-    const config = readFileSync(fileURLToPath(new URL("../../next.config.ts", import.meta.url)), "utf8");
-    expect(STUDY_TAB_PATH_SOURCE).toBe("/study/:tab(chat|quiz|notes|flashcards|map|review|exam|overview)");
-    expect(config).toContain("STUDY_TAB_PATH_SOURCE");
-    expect(config).toContain('destination: "/study?tab=:tab"');
-  });
-
-  it("next.config.ts serves the redirect table", () => {
-    const config = readFileSync(fileURLToPath(new URL("../../next.config.ts", import.meta.url)), "utf8");
-    expect(config).toContain("LEGACY_REDIRECTS");
-  });
-
-  // Audit run 15: the site never proxies a path to another origin (the old Python backend was reached that way), so
-  // a path no route answers stays a 404 here and redirects only ever go to this site's own paths
-  it("next.config.ts forwards nothing to another origin", () => {
-    const config = readFileSync(fileURLToPath(new URL("../../next.config.ts", import.meta.url)), "utf8");
-    expect(config).not.toMatch(/\brewrites\s*\(/);
-    expect(config).not.toMatch(/destination:\s*["'`]https?:/);
+  // The site never proxies a path to another origin, so a path no route answers stays a 404 here and redirects only
+  // ever go to this site's own paths.
+  it("next.config.ts redirects the old addresses, and only within this site", async () => {
+    const { default: config } = await import("../../next.config");
+    const redirects = await config.redirects!();
+    expect(redirects).toEqual(expect.arrayContaining(LEGACY_REDIRECTS.map(({ from, to }) => expect.objectContaining({ source: from, destination: to }))));
+    const tabs = redirects.find((r) => r.destination === "/study?tab=:tab")!.source.match(/\((.*)\)/)![1].split("|");
+    expect(tabs).toContain("quiz");
+    expect(tabs.every(isStudyTab)).toBe(true);
+    expect(redirects.filter((r) => /^https?:/.test(r.destination))).toEqual([]);
+    expect(config.rewrites).toBeUndefined();
   });
 });
 

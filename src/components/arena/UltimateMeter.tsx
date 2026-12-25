@@ -6,10 +6,8 @@ import type { KitHud } from "@/lib/arena/types";
  * The champion's ultimate: a meter that fills from right answers, and the button (key U) once it is full.
  * The meter is a progressbar with its value in words; "Ready" is said, not only glowed.
  */
-export default function UltimateMeter({ kit, onCast, disabled, busy, compact = false, signature = true }: {
+export default function UltimateMeter({ kit, onCast, disabled, busy, compact = false }: {
   kit: KitHud | null | undefined; onCast?: () => void; disabled?: boolean; busy?: boolean; compact?: boolean;
-  /** Say the signature weapon's perk under it (the fight's HUD says it instead). */
-  signature?: boolean;
 }) {
   if (!kit) return null;
   const pct = Math.round((kit.meter / Math.max(1, kit.max)) * 100);
@@ -28,9 +26,6 @@ export default function UltimateMeter({ kit, onCast, disabled, busy, compact = f
         </Button>
       )}
       {!compact && <span className="sr-only">{kit.ultimate.text}</span>}
-      {!compact && signature && kit.signature && (
-        <span className="arena-ult__sig" title={kit.signature.text}>Signature weapon: {kit.signature.name}<span className="sr-only">: {kit.signature.text}</span></span>
-      )}
     </div>
   );
 }

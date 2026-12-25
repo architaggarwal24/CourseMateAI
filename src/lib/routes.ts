@@ -16,10 +16,10 @@ export const CHAMPION_TABS = ["champion", "inventory", "forge", "shop", "achieve
 export type ChampionTab = (typeof CHAMPION_TABS)[number];
 export const DEFAULT_CHAMPION_TAB: ChampionTab = "champion";
 /** Every play screen by its old /hero?tab= name: the play pages and the Champion page's tabs. */
-export const HERO_TABS = [...PLAY_PAGES, ...CHAMPION_TABS] as const;
+const HERO_TABS = [...PLAY_PAGES, ...CHAMPION_TABS] as const;
 export type HeroTab = (typeof HERO_TABS)[number];
 /** Retired tabs and the tab that replaced them (the Avatar tab and the Hero Forge became the Champion tab). */
-export const LEGACY_HERO_TABS: Readonly<Record<string, HeroTab>> = Object.freeze({ avatar: "champion" });
+const LEGACY_HERO_TABS: Readonly<Record<string, HeroTab>> = Object.freeze({ avatar: "champion" });
 /** The tab that replaced a retired one. Own keys only, so ?tab=constructor or __proto__ is not mistaken for one. */
 export const legacyHeroTab = (raw: string | null | undefined): HeroTab | undefined =>
   raw && Object.hasOwn(LEGACY_HERO_TABS, raw) ? LEGACY_HERO_TABS[raw] : undefined;
@@ -36,6 +36,8 @@ export const ROUTES = {
   signup: "/login?mode=register",
   /** The login page, coming back to `path` afterwards. */
   loginNext: (path: string) => `/login?next=${encodeURIComponent(path)}`,
+  /** The login page, and back to the page this browser is on now. */
+  loginFromHere: (): string => ROUTES.loginNext(window.location.pathname + window.location.search),
   /** Home after signing in: what to do today (due reviews, where you left off, streak, quests, your PDFs). */
   today: "/today",
   study: "/study",
@@ -47,6 +49,8 @@ export const ROUTES = {
   /** Chat opened with a question typed in for the student to send (Review hands over a card they keep forgetting). */
   studyAsk: (documentId: string, question: string) =>
     `/study?tab=chat&doc=${encodeURIComponent(documentId)}&ask=${encodeURIComponent(question)}`,
+  /** The questions missed in quizzes and the arena, as a deck to go through now. */
+  studyMissed: (documentId: string) => `/study?tab=flashcards&doc=${encodeURIComponent(documentId)}&missed=1`,
   /** A tool opened on one concept (the concept map's actions): the quiz / flashcards topic is filled in. */
   studyTopic: (tab: "quiz" | "flashcards", documentId: string, topic: string) =>
     `/study?tab=${tab}&doc=${encodeURIComponent(documentId)}&topic=${encodeURIComponent(topic)}`,
@@ -76,6 +80,8 @@ export const ROUTES = {
   accountTrash: "/account/trash",
   /** Account -> Plan & usage: the plan, its limits, what has been used, invite codes, the plans to compare. */
   accountUsage: "/account/usage",
+  accountMana: "/account/usage#mana",
+  accountPlans: "/account/usage#plans",
   /** Account -> Security: verify the email, two-step sign-in. */
   accountSecurity: "/account/security",
   /** Account -> Admin (admins only): accounts, plans, bans, invite codes. */
@@ -90,7 +96,7 @@ export function isChampionTab(value: string | undefined | null): value is Champi
   return !!value && (CHAMPION_TABS as readonly string[]).includes(value);
 }
 
-/** The play paths (all in the Play theme, all under the play header). /hero is the old one: it only redirects. */
+/** The play paths (all in the Play theme, all under the play header). /hero only redirects. */
 const PLAY_PATHS = ["/quests", "/arena", "/bestiary", "/champion", "/adventurer"] as const;
 
 /**
@@ -119,8 +125,7 @@ export const LEGACY_REDIRECTS: ReadonlyArray<{ from: string; to: string }> = [
   { from: "/avatar/hero-forge", to: ROUTES.heroChampion },
   { from: "/profile", to: ROUTES.account },
   { from: "/settings", to: ROUTES.accountSettings },
-  // The Hero area used to be one page per screen, then one page with tabs (/hero?tab=, see legacyHeroUrl); now
-  // Quests, Arena and Bestiary are pages and the rest are Champion tabs.
+  // addresses the Hero area had before (/hero?tab= is legacyHeroUrl's)
   { from: "/hero/quests", to: ROUTES.heroQuests },
   { from: "/hero/arena", to: ROUTES.heroArena },
   { from: "/hero/bestiary", to: ROUTES.heroBestiary },
@@ -140,12 +145,6 @@ export const STUDY_TAB_PATH_SOURCE = `/study/:tab(${STUDY_TABS.join("|")})`;
 export const STUDY_UNKNOWN_TAB_SOURCE = `/study/:rest((?!(?:${STUDY_TABS.join("|")})$).+)`;
 
 export type Area = "study" | "hero" | "account";
-
-export const AREAS: ReadonlyArray<{ id: Area; label: string; href: string }> = [
-  { id: "study", label: "Study", href: ROUTES.study },
-  { id: "hero", label: "Play", href: ROUTES.champion },
-  { id: "account", label: "Account", href: ROUTES.account },
-];
 
 /** Which area a path belongs to (for the active nav item). */
 export function areaOf(pathname: string): Area | null {

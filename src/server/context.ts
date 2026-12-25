@@ -1,6 +1,7 @@
 // What a Worker route needs for one request: the bindings, the database, Better Auth, and who is signed in.
 import { eq, getTableColumns } from "drizzle-orm";
-import { createAuth, isOwner, type Auth, type AuthSettings } from "./auth";
+import { createAuth, type Auth, type AuthSettings } from "./auth";
+import { isOwner } from "./auth/owner";
 import { createMailer, type Mailer } from "./auth/mailer";
 import { getDb, type Db } from "./db";
 import { user as userTable } from "./db/schema";
@@ -15,18 +16,6 @@ export function setMailerForTests(m: Mailer | null): void {
   testMailer = m;
 }
 
-function authSettings(env: Record<string, unknown> = process.env): AuthSettings {
-  const s = (k: string) => (typeof env[k] === "string" ? (env[k] as string) : undefined);
-  return {
-    BETTER_AUTH_SECRET: s("BETTER_AUTH_SECRET"), BETTER_AUTH_URL: s("BETTER_AUTH_URL"), OWNER_EMAIL: s("OWNER_EMAIL"),
-    GOOGLE_CLIENT_ID: s("GOOGLE_CLIENT_ID"), GOOGLE_CLIENT_SECRET: s("GOOGLE_CLIENT_SECRET"),
-    GITHUB_CLIENT_ID: s("GITHUB_CLIENT_ID"), GITHUB_CLIENT_SECRET: s("GITHUB_CLIENT_SECRET"),
-    PASSWORD_HASH_ITERATIONS: s("PASSWORD_HASH_ITERATIONS"), PASSWORD_BREACH_CHECK: s("PASSWORD_BREACH_CHECK"), EMAIL_DAILY_CAP: s("EMAIL_DAILY_CAP"), EMAIL_FROM: s("EMAIL_FROM"), RESEND_API_KEY: s("RESEND_API_KEY"),
-    TURNSTILE_SITE_KEY: s("TURNSTILE_SITE_KEY"), TURNSTILE_SECRET_KEY: s("TURNSTILE_SECRET_KEY"),
-    NODE_ENV: s("NODE_ENV"),
-  };
-}
-
 export interface RequestContext {
   env: CloudflareEnv;
   db: Db;
@@ -38,7 +27,7 @@ export interface RequestContext {
 export async function requestContext(req: Request): Promise<RequestContext> {
   const env = await getEnv();
   if (!env?.DB) throw new HttpError(503, "database_unavailable", "The database isn't connected. Please try again in a minute.", "retry");
-  const settings = authSettings();
+  const settings: AuthSettings = process.env;
   const email = (env as unknown as { EMAIL?: MailerBinding }).EMAIL;
   const mailer = testMailer ?? createMailer({ ...settings, EMAIL: email });
   const auth = createAuth(env.DB, settings, { origin: new URL(req.url).origin, mailer, runInBackground: workerWaitUntil() });
@@ -46,7 +35,7 @@ export async function requestContext(req: Request): Promise<RequestContext> {
 }
 type MailerBinding = Parameters<typeof createMailer>[0]["EMAIL"];
 
-/** The Worker request's waitUntil, so codes are sent after the reply (security fix #20); none outside a Worker. */
+/** The Worker request's waitUntil, so codes are sent after the reply; none outside a Worker. */
 function workerWaitUntil(): ((work: Promise<unknown>) => void) | undefined {
   if (testMailer) return undefined;                   // tests read the codes straight after the reply
   try {
@@ -98,7 +87,7 @@ export async function currentUser(req: Request, ctx: RequestContext): Promise<Cu
  * is, accept them, sign out, take its data out, stop paying and leave. Everything else that needs an account is refused
  * here, for every route that asks for one, so the box in the app (TermsGate) can't be walked around by calling the API.
  */
-export const WITHOUT_TERMS: ReadonlySet<string> = new Set(["auth/me", "auth/logout", "auth/delete-account", "account/terms", "account/export", "billing", "billing/cancel"]);
+const WITHOUT_TERMS: ReadonlySet<string> = new Set(["auth/me", "auth/delete-account", "account/terms", "account/export", "billing", "billing/cancel"]);
 const apiPath = (req: Request) => new URL(req.url).pathname.replace(/^\/api\/v1\//, "").replace(/\/+$/, "");
 
 async function assertTerms(req: Request, ctx: RequestContext, u: CurrentUser): Promise<void> {

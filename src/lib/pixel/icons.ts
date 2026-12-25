@@ -120,7 +120,7 @@ function titleIcon(b: PixelBuffer, rarity?: string | null) {
   b.poly([[24, 25.5], [25.4, 28.6], [28.6, 29], [26.1, 31.2], [26.8, 34.4], [24, 32.8], [21.2, 34.4], [21.9, 31.2], [19.4, 29], [22.6, 28.6]], ramp("#fef3c7"));
 }
 
-// ── emotes (Stage A2): a speech bubble with a small glyph, in the emote's colour ──────────────────────────────────
+// ── emotes: a speech bubble with a small glyph, in the emote's colour ──────────────────────────────────
 /** 7x7 glyphs, one string per row ("#" = ink). */
 const GLYPHS: Record<string, { color: string; rows: string[] }> = {
   emote_gg: { color: "#4ade80", rows: ["###.###", "#...#..", "#.#.#.#", "#.#.#.#", "###.###", ".......", "......."] },

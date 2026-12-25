@@ -19,7 +19,7 @@ const nextConfig: NextConfig = {
   // This folder is the project root, even when a parent folder has its own package-lock.json (otherwise Turbopack
   // guesses the parent and warns about "multiple lockfiles").
   turbopack: { root: typeof __dirname !== "undefined" ? __dirname : process.cwd() },
-  // A self-contained server (.next/standalone) so the Docker image ships no node_modules.
+  // OpenNext builds the Worker from .next/standalone.
   output: "standalone",
   // `next dev`'s badge sits bottom-right: bottom-left it covered the Hero panel's sound and profile buttons.
   devIndicators: { position: "bottom-right" },

@@ -13,7 +13,7 @@
  * ..."); on a phone the longer one takes two lines. Its room is kept from the start so the tiles don't jump. */
 @media (max-width: 640px) { .today__hello p { min-height: calc(2lh); } }
 
-/* Stage 5: three rows on a wide screen. The next thing to do and where you left off; then the day's numbers, your
+/* three rows on a wide screen. The next thing to do and where you left off; then the day's numbers, your
  * hero and your courses; then the drop zone across the bottom. */
 .today__grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); }
 .today-stats { grid-column: span 2; display: grid; grid-template-rows: auto auto; gap: var(--space-3); min-width: 0; }
@@ -59,7 +59,7 @@
 .today-list__item svg { flex: none; color: var(--color-muted); }
 .today-list__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* the Hero tile is the portal into the Hero world (the two worlds, Stage 2) */
+/* the Hero tile is the portal into the Hero world */
 .today-portal__row { display: flex; align-items: center; gap: var(--space-3); }
 .today-portal__go { margin-top: var(--space-2); border: 1px dashed color-mix(in srgb, var(--portal-color, var(--paint-violet)) 60%, var(--color-border)); }
 .today-portal__go:hover { background: var(--surface-tint); }
@@ -77,7 +77,7 @@
   .today__hello p { min-height: 0; font-size: 0.95rem; }
 }
 
-/* ── The unslop pass: one thing leads, the rest are quiet facts ─────────────────────────────────────────────────
+/* ── One thing leads, the rest are quiet facts ─────────────────────────────────────────────────
    Streak and daily quests are numbers to glance at, not cards to read: smaller, and side by side on a phone. */
 .today-tile--stat .today-big { font-size: 1.35rem; }
 .today-tile--stat .today-tile__meta, .today-tile--stat .today-tile__text { font-size: 0.82rem; }
@@ -119,3 +119,13 @@
 
 /* ── The product-page pass: tiles are told apart by their fill and the space between them, without a border ───── */
 .today-tile { border-color: transparent; }
+
+/* the button that starts focus mode */
+.today__focus { margin-top: var(--space-2); padding: 4px 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-elevated); color: var(--color-text); font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.today__focus:hover { border-color: var(--color-accent-text); }
+
+/* the Hero world's news, one line each (HeroTeasers.tsx) */
+.bridge-teaser { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); padding: var(--space-2) var(--space-3); border: 1px dashed var(--paint-violet); border-radius: var(--radius-md); font-size: 0.875rem; color: var(--color-text); }
+.bridge-teaser svg { color: var(--paint-violet); }
+.bridge-teaser a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 var(--space-2); font-weight: 600; color: var(--color-accent-text); }
+.season-teaser { border-color: var(--season, var(--paint-violet)); }

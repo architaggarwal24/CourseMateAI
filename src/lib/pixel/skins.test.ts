@@ -5,7 +5,7 @@ import type { PixelBuffer } from "./buffer";
 import { HEROES, heroAnims, heroById } from "./heroes";
 import { itemIcon, kindOf } from "./icons";
 import { PETS, PET_FRAME, PET_FRAMES, petById, petFrame } from "./pets";
-import { ARMOR_SKINS, HEAD_SKINS, RARITY_GLOW, WEAPON_SKINS, dressed, hasSkin, loadoutKey, masteryOwner } from "./skins";
+import { ARMOR_SKINS, HEAD_SKINS, RARITY_GLOW, WEAPON_SKINS, dressed, loadoutKey, masteryOwner } from "./skins";
 import { heroFrame, lookKey } from "./sprites";
 import { hex } from "./color";
 
@@ -21,7 +21,6 @@ describe("every shop cosmetic is a champion skin", () => {
     for (const id of ofType("headgear")) expect(HEAD_SKINS[id], id).toBeDefined();
     for (const id of ofType("weapon")) expect(WEAPON_SKINS[id], id).toBeDefined();
     for (const id of ofType("pet")) expect(PETS[id], id).toBeDefined();
-    for (const id of [...ofType("potion"), ...ofType("title")]) expect(hasSkin(id), id).toBe(false);
   });
   it("has no recipe for an item the shop does not sell", () => {
     const ids = new Set(items.map((i) => i.id));

@@ -4,7 +4,7 @@
 // The Custom room is kept in this browser (localStorage "cmai_room"). Only the room's own code (components/looks) and the
 // studio load this file; the Current look doesn't.
 
-import { applyLook, currentLook, LOOK_EVENT } from "../look";
+import { applyLook, currentLook, LOOK_EVENT, ROOM_KEY } from "../look";
 
 const LAYOUTS = ["desk", "tiles"] as const;
 export const DESKS = ["walnut", "birch", "mat", "cork", "felt", "white"] as const;
@@ -165,12 +165,11 @@ export function roomVars(r: RoomConfig, sky: Sky): Record<string, string> {
     "--room-wall": r.wall, "--room-on-wall": text, "--room-dim": String(dim), "--room-light": r.light, "--room-paper": r.tint,
     "--room-accent": r.accent, "--room-on-accent": onColor(r.accent), "--room-link": contrast(r.accent, r.tint) >= 5.5 ? r.accent : "#1a2340",
     "--room-focus": contrast("#ffd98f", r.wall) >= 3 && contrast("#ffd98f", DESK_COLOR[r.desk]) >= 3 ? "#ffd98f" : text === "#ffffff" ? "#ffffff" : "#1a2340",
-    "--room-reach": String(r.size / 100), "--room-page": tilePage(r.wall),
+    "--room-reach": String(r.size / 100),
   };
 }
 
 // ── the student's own room ────────────────────────────────────────────────────────────────────────────────────────────
-export const ROOM_KEY = "cmai_room";
 
 /** The saved Custom room; the first time, Lamplight to start from. */
 export function readRoom(): RoomConfig {
@@ -181,11 +180,6 @@ const firstPaint = (r: RoomConfig): [string, string] => (r.layout === "tiles" ? 
 export function saveRoom(r: RoomConfig): void {
   const clean = cleanRoom(r);
   try { localStorage.setItem(ROOM_KEY, JSON.stringify({ ...clean, paint: firstPaint(clean) })); } catch { /* private mode: it lasts as long as the page */ }
-  applyFirstPaint(clean);
   applyLook(currentLook());
   window.dispatchEvent(new CustomEvent(LOOK_EVENT, { detail: currentLook() }));
-}
-function applyFirstPaint(r: RoomConfig): void {
-  const [wall, desk] = firstPaint(r), s = document.documentElement.style;
-  s.setProperty("--look-wall", wall); s.setProperty("--look-desk", desk);
 }

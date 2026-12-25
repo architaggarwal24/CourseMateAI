@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { mockApi } from "./fixtures/api";
 import { settle } from "./helpers";
 
-// Stage Q1: the quest board. Every quest is a sealed scroll; "Answer the call" goes where it is done; a finished
+// The quest board. Every quest is a sealed scroll; "Answer the call" goes where it is done; a finished
 // one's seal breaks and pays.
 test("the quest board: scrolls by kind, each button says what you'll do there, and a hunt's seal breaking for its lost page", async ({ page }) => {
   const { unanswered } = await mockApi(page);

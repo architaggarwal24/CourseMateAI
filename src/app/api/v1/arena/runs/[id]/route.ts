@@ -1,6 +1,5 @@
-// One run.
 import { requireUser } from "@/server/context";
-import { getRun, state } from "@/server/game/expedition";
+import { getRun, state } from "@/server/game/expedition-run";
 import { api } from "@/server/route";
 
 export const dynamic = "force-dynamic";

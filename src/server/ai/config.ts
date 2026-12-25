@@ -6,25 +6,24 @@
 //   - Ollama (a model on an admin's computer), only ever as an admin's own model: on that computer under `next dev`
 //     (http://localhost:11434, or OLLAMA_BASE_URL), and on the live site through a tunnel URL an admin saves
 //     ("ollama_url": a Cloudflare Tunnel or ngrok address in front of their Ollama). Any model name may be used.
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import type { Db } from "../db";
 import { appSettings } from "../db/schema";
 import { HttpError } from "../http";
-import { DEFAULT_WORKERS_AI_MODEL, KEY_ENV, parseSpec, PROVIDERS, type KeyedProvider, type Target } from "./models";
+import { DEFAULT_WORKERS_AI_MODEL, KEY_ENV, parseSpec, PROVIDERS, type KeyedProvider, type Target, SLOTS, SLOT_SETTINGS, type Slot } from "./models";
+import { clearSetting, saveSetting } from "./settings";
 
 type Env = Record<string, string | undefined>;
 
-export const SLOT_NAMES = ["fast", "strong", "premium", "small"] as const;
-export type SlotName = (typeof SLOT_NAMES)[number];
-export type Slots = Partial<Record<SlotName, string>>;
+export type Slots = Partial<Record<Slot, string>>;
 
 const SLOTS_KEY = "ai_slots";
 const overrideKey = (userId: number) => `ai_override:${userId}`;
-/** The setting each slot stands in for. */
-export const SLOT_ENV: Record<SlotName, string> = { fast: "LLM_FAST", strong: "LLM_STRONG", premium: "LLM_PREMIUM", small: "WORKERS_AI_MODEL" };
+/** The setting each slot is saved over. */
+export const slotEnv = (slot: Slot) => SLOT_SETTINGS[slot][0];
 
-/** Each admin's own Ollama tunnel (security audit run 1: it was one key for every admin, so any admin could point
- *  another admin's own model at an address of theirs). The old shared "ollama_url" row is no longer read. */
+/** Each admin's own Ollama tunnel. Never one key for all: any admin could then point another admin's model at
+ *  an address of theirs. */
 const ollamaUrlKey = (userId: number) => `ollama_url:${userId}`;
 /** Ollama answers under `next dev` (this computer), or anywhere once an admin has saved a tunnel URL. */
 export function ollamaEnabled(env: Env = process.env, tunnel?: string | null): boolean {
@@ -58,16 +57,14 @@ export function checkOllamaUrl(raw: string, env: Env = process.env): string {
 export async function saveOllamaUrl(db: Db, userId: number, url: string | null, env: Env = process.env): Promise<string | null> {
   const key = ollamaUrlKey(userId);
   if (url === null || url.trim() === "") {
-    await db.delete(appSettings).where(eq(appSettings.key, key));
+    await clearSetting(db, key);
     return null;
   }
   const value = checkOllamaUrl(url, env);
-  await db.insert(appSettings).values({ key, value: JSON.stringify({ url: value }), updatedAt: nowIso() })
-    .onConflictDoUpdate({ target: appSettings.key, set: { value: JSON.stringify({ url: value }), updatedAt: nowIso() } });
+  await saveSetting(db, key, JSON.stringify({ url: value }));
   return value;
 }
 
-const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
 function parseJson<T>(raw: string | undefined | null, fallback: T): T {
   try { return raw ? (JSON.parse(raw) as T) : fallback; } catch { return fallback; }
@@ -87,7 +84,7 @@ export async function aiSettings(db: Db, userId?: number): Promise<{ slots: Slot
 /** The environment with the saved slots laid over it (what models.ts route() reads). */
 export function withSlots(env: Env, slots: Slots): Env {
   const out: Env = { ...env };
-  for (const s of SLOT_NAMES) if (slots[s]) out[SLOT_ENV[s]] = slots[s];
+  for (const s of SLOTS) if (slots[s]) out[slotEnv(s)] = slots[s];
   return out;
 }
 
@@ -102,7 +99,7 @@ function invalid(message: string, field: string): HttpError {
 }
 
 /** A slot's value checked: "provider:model" with a key on the server, or a Workers AI model for the small slot. */
-function checkSlot(slot: SlotName, value: string, env: Env): string {
+function checkSlot(slot: Slot, value: string, env: Env): string {
   const v = value.trim();
   if (slot === "small") {
     if (!/^@cf\/[\w.@/-]+$/.test(v)) throw invalid("The small slot is a Workers AI model, such as @cf/google/gemma-4-26b-a4b-it.", slot);
@@ -119,18 +116,17 @@ function checkSlot(slot: SlotName, value: string, env: Env): string {
 }
 
 /** Change some slots: a string sets one, null or "" clears it (back to the setting). Returns the saved slots. */
-export async function saveSlots(db: Db, change: Partial<Record<SlotName, string | null>>, env: Env = process.env): Promise<Slots> {
+export async function saveSlots(db: Db, change: Partial<Record<Slot, string | null>>, env: Env = process.env): Promise<Slots> {
   const { slots } = await aiSettings(db);
   const next: Slots = { ...slots };
-  for (const s of SLOT_NAMES) {
+  for (const s of SLOTS) {
     if (!(s in change)) continue;
     const v = change[s];
     if (v === null || v === undefined || String(v).trim() === "") delete next[s];
     else next[s] = checkSlot(s, String(v), env);
   }
   const value = JSON.stringify(next);
-  await db.insert(appSettings).values({ key: SLOTS_KEY, value, updatedAt: nowIso() })
-    .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedAt: nowIso() } });
+  await saveSetting(db, SLOTS_KEY, value);
   return next;
 }
 
@@ -138,17 +134,17 @@ export async function saveSlots(db: Db, change: Partial<Record<SlotName, string 
 export function overrideTarget(spec: string | null | undefined, env: Env = process.env, tunnel?: string | null): Target | null {
   const s = parseSpec(spec ?? undefined);
   if (!s) return null;
-  if (s.provider === "ollama") return ollamaEnabled(env, tunnel) ? { slot: "strong", provider: "ollama", model: s.model, baseUrl: ollamaBase(env, tunnel) } : null;
-  if (s.provider === "workers-ai") return { slot: "small", provider: "workers-ai", model: s.model };
+  if (s.provider === "ollama") return ollamaEnabled(env, tunnel) ? { provider: "ollama", model: s.model, baseUrl: ollamaBase(env, tunnel) } : null;
+  if (s.provider === "workers-ai") return { provider: "workers-ai", model: s.model };
   const apiKey = (env[KEY_ENV[s.provider]] || "").trim();
-  return apiKey ? { slot: "strong", provider: s.provider, model: s.model, apiKey } : null;
+  return apiKey ? { provider: s.provider, model: s.model, apiKey } : null;
 }
 
 /** Set (or with null clear) an admin's own model. */
 export async function saveOverride(db: Db, userId: number, spec: string | null, env: Env = process.env, tunnel?: string | null): Promise<string | null> {
   const key = overrideKey(userId);
   if (spec === null || spec.trim() === "") {
-    await db.delete(appSettings).where(eq(appSettings.key, key));
+    await clearSetting(db, key);
     return null;
   }
   const s = parseSpec(spec);
@@ -159,8 +155,7 @@ export async function saveOverride(db: Db, userId: number, spec: string | null, 
     throw new HttpError(400, "provider_not_configured", `The server has no ${KEY_ENV[s.provider]} set, so ${s.provider} can't answer.`, null, { field: "spec" });
   }
   const value = JSON.stringify({ spec: `${s.provider}:${s.model}` });
-  await db.insert(appSettings).values({ key, value, updatedAt: nowIso() })
-    .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedAt: nowIso() } });
+  await saveSetting(db, key, value);
   return `${s.provider}:${s.model}`;
 }
 
@@ -201,9 +196,7 @@ export async function ollamaModels(env: Env = process.env, fetchImpl: typeof fet
 }
 
 /** The settings each slot falls back to when nothing is saved (shown as the placeholder). */
-export function slotDefaults(env: Env = process.env): Record<SlotName, string> {
-  return {
-    fast: env.LLM_FAST || "", strong: env.LLM_STRONG || env.LLM_FAST || "",
-    premium: env.LLM_PREMIUM || env.LLM_STRONG || env.LLM_FAST || "", small: env.WORKERS_AI_MODEL || DEFAULT_WORKERS_AI_MODEL,
-  };
+export function slotDefaults(env: Env = process.env): Record<Slot, string> {
+  const first = (slot: Slot) => SLOT_SETTINGS[slot].map((name) => env[name]).find(Boolean) ?? "";
+  return { fast: first("fast"), strong: first("strong"), premium: first("premium"), small: first("small") || DEFAULT_WORKERS_AI_MODEL };
 }

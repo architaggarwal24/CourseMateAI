@@ -2,7 +2,7 @@
 // takes them while open, a paste inside a text box stays a normal paste, and nothing is taken when nobody asks.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { isEditable, resetFileDropForTests, useFileDrop, type FileArrival } from "./useFileDrop";
+import { isEditable, resetFileDropForTests, useFileDrop } from "./useFileDrop";
 
 const pdf = (name = "notes.pdf") => new File(["%PDF-1.4"], name, { type: "application/pdf" });
 
@@ -19,7 +19,7 @@ function paste(target: EventTarget, files: File[]) {
   return e;
 }
 
-function Taker({ name, onFiles, enabled = true }: { name: string; onFiles: (f: File[], how: FileArrival) => void; enabled?: boolean }) {
+function Taker({ name, onFiles, enabled = true }: { name: string; onFiles: (f: File[]) => void; enabled?: boolean }) {
   const { dragging } = useFileDrop(onFiles, { enabled });
   return <p data-testid={name}>{dragging ? "dragging" : "idle"}</p>;
 }
@@ -38,7 +38,7 @@ describe("useFileDrop", () => {
     const drop = drag("drop", [pdf("a.pdf"), pdf("b.pdf")]);
     act(() => { window.dispatchEvent(drop); });
     expect(drop.defaultPrevented).toBe(true);
-    expect(got).toHaveBeenCalledWith([expect.objectContaining({ name: "a.pdf" }), expect.objectContaining({ name: "b.pdf" })], "drop");
+    expect(got).toHaveBeenCalledWith([expect.objectContaining({ name: "a.pdf" }), expect.objectContaining({ name: "b.pdf" })]);
     expect(screen.getByTestId("page").textContent).toBe("idle");
   });
 
@@ -47,7 +47,7 @@ describe("useFileDrop", () => {
     render(<><Taker name="page" onFiles={got} /><textarea aria-label="Ask" /></>);
     const outside = paste(document.body, [pdf()]);
     expect(outside.defaultPrevented).toBe(true);
-    expect(got).toHaveBeenCalledWith([expect.objectContaining({ name: "notes.pdf" })], "paste");
+    expect(got).toHaveBeenCalledWith([expect.objectContaining({ name: "notes.pdf" })]);
     got.mockClear();
     const inside = paste(screen.getByLabelText("Ask"), [pdf()]);
     expect(inside.defaultPrevented).toBe(false);

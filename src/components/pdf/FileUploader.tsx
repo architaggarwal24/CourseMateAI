@@ -1,127 +1,47 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
-import { createPortal } from "react-dom";
-import { Upload, FileText, CheckCircle, Loader2, AlertCircle, RefreshCw } from "@/components/ui/icons";
-import { toast } from "@/components/ui/Toast";
+import { AlertCircle, CheckCircle, FileText, Loader2, RefreshCw, Upload } from "@/components/ui/icons";
 import { Button } from "@/components/ui";
-import { useAuth } from "@/contexts/AuthContext";
-import { useFileDrop } from "@/hooks/useFileDrop";
-import { useDocument, useSessionStore } from "@/hooks/useSessions";
-import { describeDocument, isInFlight, STAGES, stageIndex, stageLabel } from "@/lib/study/documents";
-import type { DocumentStatus } from "@/lib/api";
+import DropOverlay from "@/components/ui/DropOverlay";
+import { useDocument } from "@/hooks/useDocuments";
 import { useDocumentOutcome } from "@/hooks/useDocumentOutcome";
-import "./file-uploader.css";
-
-interface FileUploaderProps {
-  sessionId: string;
-}
+import { useDocumentUpload } from "@/hooks/useDocumentUpload";
+import { useFileDrop } from "@/hooks/useFileDrop";
+import { describeDocument, isInFlight, STAGES, stageIndex, stageLabel, type DocumentStatus } from "@/lib/study/documents";
+import { DOCUMENT_ACCEPT, DOCUMENT_KINDS } from "@/lib/study/formats";
 
 /**
- * The Arena's uploader: a PDF for the arena's own session (the Study workspace uses shell/DocumentHeader instead).
- * Upload a PDF into this session and follow it through the server's stages (queued → reading →
- * indexing → ready). What is shown always comes from the server's record of the document, so it
- * survives reloads and server restarts and notices when the server has dropped the document.
+ * The Arena's uploader: a file for the arena's own session (the Study workspace has workspace/DocumentHeader). It
+ * follows the server's record of the document through its stages (queued, reading, indexing, ready), so it survives
+ * reloads and notices when the server has dropped the document. A file dropped anywhere on the page, or pasted
+ * outside a text box, uploads too.
  */
-export default function FileUploader({ sessionId }: FileUploaderProps) {
-  const { user } = useAuth();
-  const { document: doc, loaded } = useDocument(sessionId);
-  const uploadDocument = useSessionStore((s) => s.uploadDocument);
-  const [uploading, setUploading] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-
+export default function FileUploader({ sessionId }: { sessionId: string }) {
+  const { document: doc, loaded, error, retry } = useDocument(sessionId);
+  const { inputRef, uploading, uploadMany, pick, signedIn } = useDocumentUpload(sessionId);
   useDocumentOutcome(doc);
-
-  const handleUpload = useCallback(async (file: File) => {
-    if (!user) { toast.error("Please login first to upload PDFs"); return; }
-    if (file.type !== "application/pdf") { toast.error("Please upload a PDF file"); return; }
-    if (file.size > 50 * 1024 * 1024) { toast.error("File too large. Maximum size is 50MB"); return; }
-
-    setUploading(true);
-    try {
-      // The server answers as soon as the file is registered; indexing continues there and the store
-      // polls its status, which this component renders.
-      const document = await uploadDocument(sessionId, file);
-      if (document.status === "ready") toast.success(`${document.filename} is ready to study`);   // same file as before: reused
-    } catch (error) {
-      toast.apiError(error, { onRetry: () => handleUpload(file) });
-    } finally {
-      setUploading(false);
-      if (inputRef.current) inputRef.current.value = "";
-    }
-  }, [sessionId, user, uploadDocument]);
-
-  // Dropped anywhere on the page, or pasted with Ctrl+V outside a text box (hooks/useFileDrop): the first file uploads.
-  const { dragging: isPageDragging } = useFileDrop((files) => { if (files[0]) void handleUpload(files[0]); }, { enabled: !!user });
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) handleUpload(file);
-  };
-
-  const handleLocalDrop = (e: React.DragEvent) => {
-    e.preventDefault(); setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) handleUpload(file);
-  };
-
-  const pickAnotherFile = () => inputRef.current?.click();
+  const { dragging } = useFileDrop((files) => void uploadMany(files), { enabled: signedIn });
 
   return (
-    <>
-      {/* Drag overlay — rendered via portal at body root for true full-screen coverage */}
-      {isPageDragging && typeof document !== "undefined" && createPortal(
-        <div className="drop-anywhere">
-          <div className="drop-anywhere__inner">
-            <FileText size={56} aria-hidden="true" className="drop-anywhere__icon" />
-            <div className="drop-anywhere__title">Drop your PDF anywhere</div>
-            <div className="drop-anywhere__hint">Release to upload immediately</div>
-          </div>
-        </div>,
-        document.body
+    <div className="relative">
+      <DropOverlay show={dragging} title="Drop your file anywhere" hint={`${DOCUMENT_KINDS}. Release to upload`} />
+      <input ref={inputRef} type="file" accept={DOCUMENT_ACCEPT} className="hidden" aria-label="Choose a file" disabled={uploading || !signedIn || !loaded}
+        onChange={(e) => { const files = Array.from(e.target.files ?? []); if (files.length) void uploadMany(files); }} />
+      {doc ? (
+        <DocumentChip filename={doc.filename} status={doc.status} message={describeDocument(doc)} onPickFile={uploading || doc.kind === "course" ? undefined : pick} />
+      ) : error && signedIn ? (
+        <Button onClick={retry} title="Your documents didn't load"><RefreshCw size={16} aria-hidden="true" />Load my documents again</Button>
+      ) : (
+        <Button onClick={pick} disabled={!signedIn || !loaded} loading={uploading} title={signedIn ? "Click, or drop a file anywhere on the page" : "Log in to upload"}>
+          {!uploading && <Upload size={16} aria-hidden="true" />}
+          {!signedIn ? "Log in to upload" : uploading ? "Uploading…" : !loaded ? "Checking…" : "Upload PDF"}
+        </Button>
       )}
-
-      <div className="relative">
-        <input
-          ref={inputRef} type="file" accept=".pdf"
-          onChange={handleFileChange}
-          disabled={uploading || !user || !loaded}
-          className="hidden"
-          id={`pdf-upload-${sessionId}`}
-        />
-        {doc ? (
-          <DocumentChip
-            filename={doc.filename}
-            status={doc.status}
-            message={describeDocument(doc)}
-            onPickFile={uploading || doc.kind === "course" ? undefined : pickAnotherFile}
-          />
-        ) : (
-          <label
-            htmlFor={`pdf-upload-${sessionId}`}
-            onDrop={handleLocalDrop}
-            onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
-            onDragLeave={() => setIsDragging(false)}
-            aria-disabled={!user || uploading || !loaded || undefined}
-            className={`ui-btn ui-btn--secondary select-none ${
-              !user ? "opacity-50 cursor-not-allowed"
-              : uploading || !loaded ? "opacity-70 cursor-wait"
-              : isDragging ? "border-ink-blue text-ink-blue"
-              : "cursor-pointer"
-            }`}
-            title={!user ? "Login to upload" : "Click or drag a PDF anywhere on page"}
-          >
-            <Upload size={16} aria-hidden="true" className={uploading ? "animate-pulse" : ""} />
-            <span>{!user ? "Login to Upload" : uploading ? "Uploading..." : !loaded ? "Checking..." : isDragging ? "Drop PDF here" : "Upload PDF"}</span>
-          </label>
-        )}
-      </div>
-    </>
+    </div>
   );
 }
 
-/** The document as the server reports it: a stage tracker while it is processed, then ready / failed / stale. */
+/** The document as the server reports it: a stage tracker while it is processed, then ready or failed. */
 function DocumentChip({ filename, status, message, onPickFile }: {
   filename: string; status: DocumentStatus; message: string; onPickFile?: () => void;
 }) {
@@ -150,20 +70,15 @@ function DocumentChip({ filename, status, message, onPickFile }: {
     );
   }
 
-  if (status === "failed" || status === "needs_reindex") {
-    const failed = status === "failed";
+  if (status === "failed") {
     return (
-      <div className={`flex items-center gap-2 px-3 py-2 rounded-lg border bg-panel text-sm max-w-[320px] text-fg ${
-        failed ? "border-ink-red" : "border-[var(--color-warning-text)]"}`}
-           role="alert">
-        <AlertCircle size={15} aria-hidden="true" className={`shrink-0 ${failed ? "text-ink-red" : "text-[var(--color-warning-text)]"}`} />
+      <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-ink-red bg-panel text-sm max-w-[320px] text-fg" role="alert">
+        <AlertCircle size={15} aria-hidden="true" className="shrink-0 text-ink-red" />
         <span className="text-xs min-w-0">
-          <span className="block font-medium truncate" title={filename}>{filename} — {label.toLowerCase()}</span>
+          <span className="block font-medium truncate" title={filename}>{filename}: {label.toLowerCase()}</span>
           <span className="block text-fg-2 line-clamp-2" title={message}>{message}</span>
         </span>
-        {onPickFile && (
-          <Button size="sm" onClick={onPickFile} className="ml-1 shrink-0">{failed ? "Try again" : "Re-upload"}</Button>
-        )}
+        {onPickFile && <Button size="sm" onClick={onPickFile} className="ml-1 shrink-0">Try again</Button>}
       </div>
     );
   }

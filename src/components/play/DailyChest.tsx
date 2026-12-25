@@ -4,23 +4,17 @@ import { useEffect, useState } from "react";
 import { Coins, Flame, Shirt } from "@/components/ui/icons";
 import ItemArt from "@/components/champion/ItemArt";
 import PixelConfetti from "@/components/fx/PixelConfetti";
-import { Badge, Button, toast } from "@/components/ui";
+import { Badge, Button } from "@/components/ui";
+import { toast } from "@/lib/toast";
 import { useHUDStore } from "@/hooks/useHUD";
 import { useHeroStore } from "@/hooks/useHero";
 import { coinRain } from "@/lib/fx/celebrate";
 import { sfx } from "@/lib/sound/chip";
-import { API_BASE_URL, throwForResponse } from "@/lib/api/client";
+import { api } from "@/lib/api/client";
 import "./chest.css";
 
 export interface ChestState { available: boolean; day: string; streak: number; bonus_pct: number }
 export interface ChestReward { ok: boolean; streak: number; bonus_pct: number; coins: number; items: { id: string; name: string; kind: "potion" | "skin" }[]; totals: { coins: number } }
-
-const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } };
-async function call<T>(path: string, post = false): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}${path}`, { method: post ? "POST" : "GET", credentials: "include", headers: { "content-type": "application/json", ...(zone() ? { "x-timezone": zone() } : {}) }, body: post ? "{}" : undefined });
-  if (!res.ok) await throwForResponse(res);
-  return (await res.json()) as T;
-}
 
 /** A pixel treasure chest, drawn with boxes (lid, body, lock, gold inside when open). */
 function Chest({ open }: { open: boolean }) {
@@ -45,37 +39,40 @@ function Chest({ open }: { open: boolean }) {
   );
 }
 
+/** How long the chest shakes before it opens. */
+const SHAKE_MS = 650;
+
 /**
- * The daily chest (Stage R3), on top of the quest board: once a day it shakes until opened; opening it throws the
+ * The daily chest, on top of the quest board: once a day it shakes until opened; opening it throws the
  * lid back, coins rain, and what it held is shown (coins, maybe a potion, rarely a skin). A streak adds up to +100%.
  */
 export default function DailyChest() {
   const [state, setState] = useState<ChestState | null>(null);
   const [reward, setReward] = useState<ChestReward | null>(null);
   const [opening, setOpening] = useState(false);
-  useEffect(() => { call<ChestState>("/chest").then(setState).catch(() => { /* no chest today, no harm */ }); }, []);
+  useEffect(() => { api.GET<ChestState>("/chest").then(setState).catch(() => { /* no chest today, no harm */ }); }, []);
   if (!state) return null;
 
   const open = async () => {
     if (opening) return;
     setOpening(true);
     try {
-      const r = await call<ChestReward>("/chest/open", true);
+      const r = await api.POST<ChestReward>("/chest/open");
       setTimeout(() => {
         setReward(r);
         setState({ ...state, available: false, streak: r.streak });
-        useHUDStore.setState({ coins: r.totals.coins });
+        useHUDStore.getState().patch({ coins: r.totals.coins });
         sfx("chest");
         coinRain(r.coins * 2);
         void useHeroStore.getState().reconcile();
         setOpening(false);
-      }, 650);
+      }, SHAKE_MS);
     } catch (e) { toast.apiError(e); setOpening(false); }
   };
 
   return (
     <section className="chest" data-state={reward ? "open" : state.available ? "ready" : "done"} aria-labelledby="chest-title">
-      <div className="chest__art" data-opening={opening || undefined}>
+      <div className="chest__art" data-opening={opening || undefined} style={{ "--shake-ms": `${SHAKE_MS}ms` } as React.CSSProperties}>
         <Chest open={!!reward} />
         {reward && <PixelConfetti burst={reward.items.some((i) => i.kind === "skin") ? "epic" : "rare"} className="chest__confetti" />}
       </div>

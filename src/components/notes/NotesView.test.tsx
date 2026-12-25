@@ -5,7 +5,7 @@ import { json } from "@/test/sse";
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn() }));
 vi.mock("@/hooks/useHUD", () => ({ useHUDStore: (sel: (s: unknown) => unknown) => sel({ refreshIfStale: vi.fn() }) }));
 vi.mock("next/dynamic", () => ({ default: () => (p: { citation: { n: number; page: number } }) => <div role="dialog" aria-label={`PDF at page ${p.citation.page}`} /> }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<typeof import("@/components/ui/Toast")>()), toast: toasts }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<typeof import("@/lib/toast")>()), toast: toasts }));
 
 import NotesView, { notesMarkdown } from "@/components/notes/NotesView";
 
@@ -23,7 +23,7 @@ const generate = async () => {
 };
 
 describe("NotesView", () => {
-  it("shows the generated notes as readable markdown in a column of at most 72 characters", async () => {
+  it("shows the generated notes as readable markdown", async () => {
     await generate();
     const canvas = document.querySelector(".notes-canvas") as HTMLElement;
     expect(canvas.querySelector("strong")?.textContent).toBe("energy currency");

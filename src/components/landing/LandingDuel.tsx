@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
+import PixelSprite from "@/components/pixel/PixelSprite";
 import { HEROES } from "@/lib/pixel/heroes";
 import type { AnimName } from "@/lib/pixel/heroes";
 import type { BossAnim } from "@/lib/pixel/bosses";
 import { liteMode } from "@/lib/lite";
+import { reducedMotion } from "@/lib/motion";
 
 /** A loop of one exchange: the champion strikes, the creature reels, then they reset. Still under reduced motion. */
 const BEATS: { hero: AnimName; boss: BossAnim; ms: number }[] = [
@@ -26,7 +27,7 @@ export default function LandingDuel() {
   const [hero, setHero] = useState(0);
   const [still, setStill] = useState(false);
   useEffect(() => {
-    const quiet = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("reduce-animations") || liteMode();
+    const quiet = reducedMotion() || liteMode();
     setStill(!!quiet);
     if (quiet) return;
     const t = setTimeout(() => {

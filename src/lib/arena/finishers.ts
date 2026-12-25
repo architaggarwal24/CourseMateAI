@@ -1,5 +1,5 @@
 /**
- * Each champion's FINAL MOVE (Stage 4): the finisher that ends a fight from the boss's knees. Your hero's comes from
+ * Each champion's FINAL MOVE: the finisher that ends a fight from the boss's knees. Your hero's comes from
  * its fighting style. Shared by the server (the fight) and the client (character select shows it).
  */
 export const FINISHERS: Record<string, string> = {

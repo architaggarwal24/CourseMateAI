@@ -1,4 +1,4 @@
-// The Bestiary book's words (Stage B2). The Scribe writes each page (lore from the real myths, then a fact from the
+// The Bestiary book's words. The Scribe writes each page (lore from the real myths, then a fact from the
 // old sources); a margin note in the voice of the champion you fight with; one line of tactics (the second line, the
 // bane's clue, comes from the server: it must not be in the page before its time); and the creature's Elder form,
 // met on nightmare difficulty. Shaped after the Codex in God of War (2018, Ragnarök): a sketch, a voice, two tips.
@@ -215,7 +215,7 @@ export const PAGES: Record<string, PageText> = {
 
 /** A page the player hasn't opened yet: a few words that say what kind of thing waits there. */
 /**
- * Lost pages (Stage Q1): one more page of lore per creature, found by a Hunt on the quest board. The Nemesis has
+ * Lost pages: one more page of lore per creature, found by a Hunt on the quest board. The Nemesis has
  * none: no hunt calls it.
  */
 export const LOST_PAGES: Record<string, string> = {

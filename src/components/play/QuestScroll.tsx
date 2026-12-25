@@ -12,7 +12,7 @@ const KIND_LABEL: Record<ScrollKind, string> = { daily: "Daily quest", weekly: "
 const BREAK_MS = 450;
 
 /**
- * One quest as a sealed scroll (Stage Q1). Open: its button (what you'll do: "Take a quiz", "Fight") goes where it is done. Done: the seal is cracked
+ * One quest as a sealed scroll. Open: its button (what you'll do: "Take a quiz", "Fight") goes where it is done. Done: the seal is cracked
  * and "Break the seal" claims the reward (the wax splits first). Claimed: the scroll lies open.
  */
 export default function QuestScroll({ scroll, onClaim, busy, creature }: {
@@ -37,7 +37,7 @@ export default function QuestScroll({ scroll, onClaim, busy, creature }: {
   };
 
   return (
-    <li className="qscroll" data-state={state} data-kind={scroll.kind} data-breaking={breaking || undefined} aria-labelledby={titleId}>
+    <li className="qscroll" data-state={state} data-kind={scroll.kind} data-breaking={breaking || undefined} style={{ "--break-ms": `${BREAK_MS}ms` } as React.CSSProperties} aria-labelledby={titleId}>
       <span className="qscroll__seal" aria-hidden="true">
         <span className="qscroll__half qscroll__half--l" />
         <span className="qscroll__half qscroll__half--r" />

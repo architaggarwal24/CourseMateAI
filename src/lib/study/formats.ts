@@ -49,7 +49,10 @@ export function pageWord(name: string, page: number): string {
   }
 }
 
-/** A passage's place, as citations show it: "Bio.pdf · p.2", "Cells.pptx · slide 4". */
+/** The same, spelled out ("page 2", "slide 4"): in a sentence, and for screen readers. */
+export const pageSpelled = (name: string, page: number): string => pageWord(name, page).replace(/^p\./, "page ");
+
+/** A passage's place, as citations show it: "Bio.pdf, p.2", "Cells.pptx, slide 4". */
 export function pageLabel(name: string, page: number | null | undefined): string {
   if (name && page) return `${name}, ${pageWord(name, page)}`;
   return name || (page ? `p.${page}` : "");

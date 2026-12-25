@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 
 import ThemeScope from "@/components/ui/ThemeScope";
@@ -16,15 +16,13 @@ const tab = (shift = false) => {
 };
 const esc = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 
-function Demo({ onClose = () => {}, withCancelFocus = false }: { onClose?: () => void; withCancelFocus?: boolean }) {
+function Demo({ onClose = () => {} }: { onClose?: () => void }) {
   const [open, setOpen] = useState(false);
-  const cancel = useRef<HTMLButtonElement>(null);
   return (
     <>
       <button onClick={() => setOpen(true)}>opener</button>
       <Modal open={open} onClose={() => { setOpen(false); onClose(); }} title="Confirm"
-        initialFocusRef={withCancelFocus ? cancel : undefined}
-        actions={<><Button>First</Button><Button ref={cancel}>Middle</Button><Button>Last</Button></>}>
+        actions={<><Button>First</Button><Button>Middle</Button><Button>Last</Button></>}>
         <input aria-label="field" />
       </Modal>
     </>
@@ -42,14 +40,10 @@ describe("Modal", () => {
     expect(screen.getByRole("dialog", { name: "Confirm" })).toBeTruthy();
   });
 
-  it("moves focus to the first control, or to initialFocusRef when given", () => {
+  it("moves focus to the first control", () => {
     render(<Demo />);
     openIt();
     expect(document.activeElement).toBe(screen.getByLabelText("field"));
-    cleanup();
-    render(<Demo withCancelFocus />);
-    openIt();
-    expect(document.activeElement).toBe(screen.getByText("Middle"));
   });
 
   it("traps Tab: from the last control it wraps to the first", () => {

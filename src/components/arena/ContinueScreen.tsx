@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Coins, FlaskConical, Flag } from "@/components/ui/icons";
 import { Button } from "@/components/ui";
-import { shortcutBlocked } from "@/lib/keys";
 import type { Battle } from "@/lib/arena/types";
+import { useKeys } from "@/hooks/useKeys";
+import { useSecondsLeft } from "@/hooks/useClock";
+import { CONTINUE_GRACE_MS } from "@/lib/arena/rules";
 
-/** How long after the countdown the server settles the fight (its grace), so the client asks just after. */
-const SETTLE_AFTER_MS = 5500;
+/** The server settles the fight once its grace is over: ask just after. */
+const SETTLE_AFTER_MS = CONTINUE_GRACE_MS + 500;
 
 /**
- * Knocked down (Stage 4): CONTINUE? with a countdown. A health potion from the bag brings you back free; coins cost
+ * Knocked down: CONTINUE? with a countdown. A health potion from the bag brings you back free; coins cost
  * more each time; up to 3 a fight (the boss keeps its HP). Keys: P potion, C coins, Esc give up. When the count
  * reaches 0 the fight is lost (the server settles it; this asks for the result a moment later).
  */
@@ -19,30 +21,16 @@ export default function ContinueScreen({ battle, potions, onContinue, onGiveUp, 
 }) {
   const down = battle.down!;
   const deadline = Date.parse(down.deadline);
-  const [left, setLeft] = useState(() => Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+  const left = useSecondsLeft(deadline)!;
   const [busy, setBusy] = useState<"potion" | "coins" | null>(null);
   useEffect(() => {
-    const t = setInterval(() => setLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000))), 200);
     const settle = setTimeout(onTimeout, Math.max(0, deadline - Date.now()) + SETTLE_AFTER_MS);
-    return () => { clearInterval(t); clearTimeout(settle); };
+    return () => clearTimeout(settle);
   }, [deadline]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const can = down.can_continue && left > 0 && busy === null;
   const go = async (by: "potion" | "coins") => { setBusy(by); await onContinue(by); setBusy(null); };
-  const live = useRef({ can, potions, go, onGiveUp });
-  live.current = { can, potions, go, onGiveUp };
-  useLayoutEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const l = live.current;
-      if (shortcutBlocked(e)) return;
-      const k = e.key.toLowerCase();
-      if (k === "p" && l.can && l.potions > 0) { e.preventDefault(); void l.go("potion"); }
-      else if (k === "c" && l.can) { e.preventDefault(); void l.go("coins"); }
-      else if (e.key === "Escape") { e.preventDefault(); l.onGiveUp(); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useKeys({ p: can && potions > 0 && (() => go("potion")), c: can && (() => go("coins")), Escape: onGiveUp });
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
 

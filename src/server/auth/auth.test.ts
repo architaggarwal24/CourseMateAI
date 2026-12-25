@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-// Accounts through the real Better Auth handler on a local D1 (Stage 4.1).
+// Accounts through the real Better Auth handler on a local D1.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { localPlatform, type LocalPlatform } from "../test/platform";
 import { Browser, fakeMailer, json, SETTINGS, testAuth } from "../test/auth-helpers";
@@ -134,7 +134,7 @@ describe("reset codes", () => {
   });
 
   // The door Better Auth deprecated (codes are asked for at /email-otp/request-password-reset) is closed, however its
-  // path is written (audit run 17): it had its own throttle, so open it would be a second way to ask for codes
+  // path is written: it had its own throttle, so open it would be a second way to ask for codes
   it("the deprecated reset door is closed, with a slash doubled or added, or the case changed", async () => {
     const auth = testAuth(p.env.DB, fakeMailer(false));
     for (const path of ["/api/auth/forget-password/email-otp", "/api/auth/forget-password/email-otp/", "/api/auth//forget-password/email-otp", "/api/auth/forget-password//email-otp", "/api/auth/Forget-Password/Email-OTP"]) {
@@ -239,7 +239,7 @@ describe("how many codes go out", () => {
       const r = await auth.handler(signUp(new Browser(`192.0.2.${230 + i}`), `n${i}@example.com`, { username: `newbie${i}` }));
       expect(r.status).toBe(200);
     }
-    expect(mail.sent).toHaveLength(1);                                // sign-up codes get 60% of the cap (audit run 2)
+    expect(mail.sent).toHaveLength(1);                                // sign-up codes get 60% of the cap
   });
 });
 

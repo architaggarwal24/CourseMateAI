@@ -1,4 +1,4 @@
-// Cloudflare Turnstile in the browser (security audit run 2): sign-up, sign-in and password-reset requests carry a
+// Cloudflare Turnstile in the browser: sign-up, sign-in and password-reset requests carry a
 // fresh Turnstile token in the `x-captcha-response` header when the server has the bot check on (its site key comes
 // from GET /api/v1/auth/config). Each token works once, so every guarded request asks for a new one.
 //
@@ -10,12 +10,6 @@ import { fetchAuthConfig } from "./config";
 const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 const TOKEN_TIMEOUT_MS = 60_000;
 
-/** The auth paths the server guards (src/server/auth/index.ts CAPTCHA_PATHS). */
-export const CAPTCHA_PATHS = new Set([
-  "/sign-up/email", "/sign-in/email", "/sign-in/username",
-  "/email-otp/request-password-reset", "/request-password-reset",
-  "/email-otp/send-verification-otp", "/send-verification-email",
-]);
 
 interface TurnstileApi {
   render(el: HTMLElement, opts: Record<string, unknown>): string;
@@ -93,8 +87,9 @@ export async function captchaToken(): Promise<string | null> {
   }
   settle((w) => w.reject(new Error("captcha_superseded")));
   const token = new Promise<string>((resolve, reject) => {
-    waiting = { resolve, reject };
-    setTimeout(() => settle((w) => w.reject(new Error("captcha_timeout"))), TOKEN_TIMEOUT_MS);
+    const mine = { resolve, reject };
+    waiting = mine;
+    setTimeout(() => { if (waiting === mine) settle((w) => w.reject(new Error("captcha_timeout"))); }, TOKEN_TIMEOUT_MS);      // (a later question has its own)
   });
   api.execute(widget.id);
   return token;

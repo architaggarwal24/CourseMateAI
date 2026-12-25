@@ -1,10 +1,10 @@
 // "You've been upgraded" (the window in components/fx/UpgradeCeremony.tsx): what it says, worked out from the
 // server's notice (src/server/account/plan-notices.ts). Pure, so the words are easy to test.
-import type { components } from "@/lib/api/generated/schema";
-import { FEATURES, FEATURE_NAMES, TIERS, TIER_NAMES, type Feature, type Tier } from "@/lib/account/plan-tiers";
+import type * as Api from "@/lib/api/types";
+import { TIER_NAMES, cleanNote, noticeKind, planDifference, type Tier } from "@/lib/account/plan-tiers";
 import { ROUTES } from "@/lib/routes";
 
-export type PlanNotice = components["schemas"]["PlanNotice"];
+export type PlanNotice = Api.PlanNotice;
 
 /** Raised on window when the window opens: screens showing a locked feature ask the server again. */
 export const PLAN_CHANGED_EVENT = "cmai:plan-changed";
@@ -38,7 +38,6 @@ export interface NoticeTexts {
   until: string;
   /** What's new, one line each */
   lines: string[];
-  /** The main button */
   cta: { label: string; href: string };
 }
 
@@ -74,21 +73,13 @@ export function previewNotice(o: {
   fromTier: Tier; fromExpiresAt: string | null; toTier: Tier; days: number | null; note: string; fromName: string | null;
   limits: Partial<Record<Tier, Record<string, number>>>; now?: Date;
 }): PlanNotice | null {
-  const rank = (t: Tier) => TIERS.indexOf(t);
   const now = o.now ?? new Date();
-  const expires = o.toTier === "apprentice" ? null : o.days ? new Date(now.getTime() + o.days * 86_400_000).toISOString().replace(/\.\d{3}Z$/, "Z") : null;
-  const longer = expires === null ? o.fromExpiresAt !== null : o.fromExpiresAt !== null && expires > o.fromExpiresAt;
-  const kind = rank(o.toTier) > rank(o.fromTier) ? "upgrade"
-    : o.toTier === o.fromTier && o.toTier !== "apprentice" && longer ? "extend" : null;
+  const expires = o.toTier === "apprentice" || !o.days ? null : new Date(now.getTime() + o.days * 86_400_000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const kind = noticeKind({ tier: o.fromTier, expiresAt: o.fromExpiresAt }, { tier: o.toTier, expiresAt: expires }, true);
   if (!kind) return null;
-  const has = (t: Tier, f: Feature) => rank(t) >= rank(FEATURES[f]);
-  const before = o.limits[o.fromTier] ?? {}, after = o.limits[o.toTier] ?? {};
-  const keys = ["documents", "courses", "ai_calls_day", "pdf_mb"] as const;
   return {
     id: 0, kind, tier: o.toTier, tier_name: TIER_NAMES[o.toTier], from_tier: o.fromTier, from_tier_name: TIER_NAMES[o.fromTier],
-    source: "admin", expires_at: expires, from_expires_at: o.fromExpiresAt, note: o.note.replace(/\s+/g, " ").trim().slice(0, 280) || null,
-    from_name: o.fromName, created_at: now.toISOString(),
-    unlocked: (Object.keys(FEATURES) as Feature[]).filter((f) => has(o.toTier, f) && !has(o.fromTier, f)).map((f) => ({ feature: f, name: FEATURE_NAMES[f] })),
-    gains: kind === "upgrade" ? keys.filter((k) => (after[k] ?? 0) > (before[k] ?? 0)).map((k) => ({ key: k, from: before[k] ?? 0, to: after[k] ?? 0 })) : [],
+    source: "admin", expires_at: expires, from_expires_at: o.fromExpiresAt, note: cleanNote(o.note),
+    from_name: o.fromName, created_at: now.toISOString(), ...planDifference(o.fromTier, o.toTier, (t) => o.limits[t] ?? {}),
   };
 }

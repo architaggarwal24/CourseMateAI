@@ -4,7 +4,8 @@ import { InvasionCard, ReviewScroll } from "./BridgeCards";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Swords } from "@/components/ui/icons";
-import { ButtonLink, Card, toast } from "@/components/ui";
+import { ButtonLink, Card } from "@/components/ui";
+import { toast } from "@/lib/toast";
 import ActiveBuffsSidebar from "@/components/play/ActiveBuffsSidebar";
 import { useHUDStore } from "@/hooks/useHUD";
 import { useHeroStore } from "@/hooks/useHero";
@@ -14,7 +15,7 @@ import { claimScroll, dailyScroll, fetchBoard, type Board, type Scroll } from "@
 import { ROUTES } from "@/lib/routes";
 import QuestScroll from "./QuestScroll";
 import DailyChest from "./DailyChest";
-import { announceAchievements, coinRain, type Achievement } from "@/lib/fx/celebrate";
+import { announceAchievements, coinRain } from "@/lib/fx/celebrate";
 import "./quests.css";
 
 function Section({ id, title, note, children, empty }: { id: string; title: string; note?: React.ReactNode; children: React.ReactNode[]; empty: string }) {
@@ -28,7 +29,7 @@ function Section({ id, title, note, children, empty }: { id: string; title: stri
 }
 
 /**
- * The quest board (Stage Q1): every quest is a sealed scroll. Today's quests, this week's trials, Bestiary hunts (each
+ * The quest board: every quest is a sealed scroll. Today's quests, this week's trials, Bestiary hunts (each
  * finds a creature's lost page) and the story of the champion you fight as. Level, XP, coins and streak are in the header.
  */
 export default function QuestsTab() {
@@ -64,9 +65,9 @@ export default function QuestsTab() {
           {page && <> A lost page of the {page} is in your <Link href={ROUTES.heroTab("bestiary")} className="underline">Bestiary</Link>.</>}
         </span>,
       );
-      useHUDStore.setState({ coins: r.totals.coins });
+      useHUDStore.getState().patch({ coins: r.totals.coins });
       coinRain(r.reward.coins);
-      announceAchievements((r as { new_achievements?: Achievement[] }).new_achievements);
+      announceAchievements(r.new_achievements);
       void refreshHud();
       load();
     } catch (e) {
@@ -82,7 +83,7 @@ export default function QuestsTab() {
     <div className="qboard max-w-5xl mx-auto p-4 md:p-6">
       <div className="qboard__main">
         {!guest && <DailyChest />}
-        {/* the bridges from Study (two worlds, Stage 5): reviews due, and this week's invasion */}
+        {/* the bridges from Study: reviews due, and this week's invasion */}
         {!guest && <ReviewScroll />}
         {!guest && <InvasionCard />}
         <Section id="daily" title="Today's quests" empty={guest ? "Sign in to get daily quests." : "No quests today."}>

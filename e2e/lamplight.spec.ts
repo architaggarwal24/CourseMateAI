@@ -87,9 +87,13 @@ test("the dial starts, pauses, turns and stops the focus clock; the radio plays 
   await expect(dial).toHaveAttribute("aria-valuetext", /^10 minutes of focus left$/);
   await page.keyboard.press(" ");
   await expect(dial).toHaveAttribute("aria-valuetext", /paused$/);
+  await expect(page.getByRole("button", { name: /^Volume:/ })).toHaveCount(0);       // no knob on a radio that is off
   await page.getByRole("button", { name: "Radio, off. Change station" }).click();
   await expect(page.getByRole("button", { name: "Radio, rain. Change station" })).toBeVisible();
   await expect(page.locator(".room-rain")).toHaveCount(1);
+  await page.getByRole("button", { name: "Volume: high. Change volume" }).click();   // its knob: low, medium, high
+  await expect(page.getByRole("button", { name: "Volume: low. Change volume" })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cmai_appearance")!).ambientVolume)).toBe(1);
   await dial.focus();
   await page.keyboard.press("Escape");
   await expect(dial).toHaveAttribute("aria-valuetext", /^Off/);

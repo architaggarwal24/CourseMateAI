@@ -1,9 +1,9 @@
 /** @vitest-environment node */
-// Security audit run 3: purchase()'s stack-limit refund is paid only when the extra potion really comes back out of
+// Purchase()'s stack-limit refund is paid only when the extra potion really comes back out of
 // the bag; coins and potions always balance. One fixed interleaving of two purchases and one use, forced with gates on the shop's own reads
 // (inventory / activeBuffs, wrapped per request with AsyncLocalStorage; the real functions still run). Local D1, dummy account.
 import { AsyncLocalStorage } from "node:async_hooks";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Gate = { name: string; inv: number; buffs: number };
 const als = new AsyncLocalStorage<Gate>();
@@ -53,30 +53,17 @@ vi.mock("../game/progression", async (orig) => {
 import * as purchase from "@/app/api/v1/shop/purchase/route";
 import * as useRoute from "@/app/api/v1/items/use/route";
 import * as profileRoute from "@/app/api/v1/profile/route";
-import { requestContext, setMailerForTests } from "../context";
-import { setEnvForTests } from "../env";
-import { setSearchForTests } from "../search";
-import { type Browser, fakeMailer, json, SETTINGS } from "../test/auth-helpers";
-import { localPlatform, type LocalPlatform } from "../test/platform";
-import { fakeEmbedder, fakeVectors } from "../test/search-fakes";
+import { requestContext } from "../context";
+import { type Browser, fakeMailer, json } from "../test/auth-helpers";
+import { type LocalPlatform } from "../test/platform";
 import { person } from "../test/flows";
 import { recordRewardEvent } from "../game/store";
+import { serverTest } from "../test/server";
 
 let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  mail = fakeMailer(true);
-  setMailerForTests(mail);
-  setSearchForTests({ embedder: fakeEmbedder(), vectors: fakeVectors() });
-  for (const [k, v] of Object.entries(SETTINGS)) vi.stubEnv(k, v as string);
-}, 60_000);
-afterEach(async () => {
-  setEnvForTests(null); setMailerForTests(null); setSearchForTests(null);
-  vi.unstubAllEnvs();
-  await p?.dispose();
-});
+const world = serverTest();
+beforeEach(() => { ({ p, mail } = world); });
 
 const post = (b: Browser, path: string, body: unknown) => b.request(path, { body });
 const state = async (id: number) => ({

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { CLOTH_COLORS, STARTER_LOOKS, appearanceKey, cleanAppearance, cleanLooks, starterLook } from "./appearance";
+import { STARTER_LOOKS, appearanceKey, cleanAppearance, starterLook } from "./appearance";
 
 const CHAMPS = ["kaien", "asha", "brak", "mira", "vex", "thorne"];
 
@@ -25,19 +25,11 @@ describe("build your own: looks", () => {
     expect(cleanAppearance({ ...STARTER_LOOKS.vex, main: "constructor" })).toBeNull();
   });
 
-  it("saved looks keep only real champions with valid looks", () => {
-    const raw = { kaien: STARTER_LOOKS.mira, ghost: STARTER_LOOKS.mira, asha: { hair: "x" } };
-    expect(cleanLooks(raw, CHAMPS)).toEqual({ kaien: STARTER_LOOKS.mira });
-    expect(cleanLooks("nope", CHAMPS)).toEqual({});
-  });
-
   it("the signature changes with any choice", () => {
     const a = STARTER_LOOKS.thorne;
     expect(appearanceKey(a)).toBe(appearanceKey({ ...a }));
     for (const k of Object.keys(a) as (keyof typeof a)[]) {
-      const other = k === "cape" ? "none" : k === "main" ? "red" : undefined;
-      if (other) expect(appearanceKey({ ...a, [k]: other })).not.toBe(appearanceKey(a));
+      expect(appearanceKey({ ...a, [k]: `${a[k]}x` } as typeof a), k).not.toBe(appearanceKey(a));
     }
-    expect(Object.keys(CLOTH_COLORS).length).toBeGreaterThanOrEqual(20);
   });
 });

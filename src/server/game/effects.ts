@@ -1,11 +1,11 @@
-// What a boss's blows do to your champion besides hearts (Stage 3): burns and poisons, a frozen clock, a locked move,
+// What a boss's blows do to your champion besides hearts: burns and poisons, a frozen clock, a locked move,
 // blinded options... Every boss carries a few from the SHARED pool in its normal form (drawn when the fight starts)
 // and, once enraged, its OWN two or three. A blow's effect is telegraphed with its intent, and it lands only on a
 // wrong answer (or a timeout): a right answer shrugs it off. Effects last a number of questions and tick after each.
 import { pick, type Boss, type Intent, type Rng } from "./boss";
 
 /** How an effect works. Its `power` and `turns` say how strongly and for how many questions. */
-export type EffectKind =
+type EffectKind =
   | "dot"      // -power hearts after each question
   | "clock"    // the answer clock runs at power (0.5 = half the time)
   | "lock"     // the moves in `moves` (or one at random) can't be picked
@@ -15,8 +15,7 @@ export type EffectKind =
   | "blind"    // the options stay hidden for the first `power` seconds
   | "fog"      // the question is blurred for the first `power` seconds
   | "shuffle"  // the options reshuffle `power` times while you answer
-  | "sap"      // at once: the ultimate meter loses power (0.25 = a quarter)
-  | "drain";   // at once: -power Focus
+  | "sap";     // at once: the ultimate meter loses power (0.25 = a quarter)
 
 export interface EffectDef { id: string; name: string; kind: EffectKind; power: number; turns: number; moves?: string[]; text: string }
 /** An effect on the champion now: what it is, and how many more questions it lasts. */
@@ -180,22 +179,21 @@ export function furyIntent(boss: Boss, base: number, turn: number, rng: Rng = Ma
 }
 
 const MOVES = ["strike", "jab", "heavy", "guard"];
-/** What a landed effect changes at once: the ultimate meter (sap), Focus (drain). The rest goes on the champion. */
-export function land(boss: Boss, e: EffectDef, rng: Rng = Math.random): { sapped: number; drained: number } {
+/** An effect lands: a sap empties part of the ultimate meter at once (how much); the rest goes on the champion. */
+export function land(boss: Boss, e: EffectDef, rng: Rng = Math.random): number {
   const list: ActiveEffect[] = (boss.player_effects ??= []);
   if (e.kind === "sap") {
     const kit = boss.kit;
     const before = Number(kit?.meter ?? 0);
     if (kit) kit.meter = Math.max(0, Math.round(before * (1 - e.power)));
-    return { sapped: before - Number(kit?.meter ?? 0), drained: 0 };
+    return before - Number(kit?.meter ?? 0);
   }
-  if (e.kind === "drain") return { sapped: 0, drained: e.power };
   const moves = e.moves?.includes("random") ? [pick(MOVES.filter((m) => m !== "guard"), rng)] : e.moves;
   const active: ActiveEffect = { id: e.id, name: e.name, kind: e.kind, power: e.power, turns: e.turns, text: e.text,
     ...(moves ? { moves } : {}), ...(UNIQUE[species(boss)]?.some((u) => u.id === e.id) ? { boss: true } : {}) };
   const same = list.findIndex((a) => a.id === e.id);
   if (same >= 0) list[same] = active; else list.push(active);
-  return { sapped: 0, drained: 0 };
+  return 0;
 }
 
 /** After a question: damage-over-time ticks, every effect counts down, the spent ones go. */

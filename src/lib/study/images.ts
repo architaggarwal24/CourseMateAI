@@ -1,5 +1,5 @@
-// Pictures shrunk in the browser before they go anywhere (a chat attachment, Files stage 3; a photo or a scanned page
-// for the AI to read, stage 4): at most IMAGE_MAX_PX on the long side, as JPEG on white. Cheaper, faster, and still
+// Pictures shrunk in the browser before they go anywhere (a chat attachment; a photo or a scanned page
+// for the AI to read): at most IMAGE_MAX_PX on the long side, as JPEG on white. Cheaper, faster, and still
 // sharp enough to read.
 export const IMAGE_MAX_PX = 1600;
 

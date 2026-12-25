@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 import { askChat, readSse, streamChat } from "@/lib/chat/chat-stream";
-import { frame, json, sseBody, urlOf } from "@/test/sse";
+import { frame, json, sseBody } from "@/test/sse";
 
 const ask = (over: Partial<Parameters<typeof askChat>[0]> = {}) =>
   askChat({ question: "What is ATP?", sessionId: "s1", history: [], ...over });
 
-const FINAL = { mode: "chat", sources: ["bio.pdf, p.4", "bio.pdf, p.9"], blocked: false, needs_clarification: false, rewards: null };
+const FINAL = { mode: "chat", sources: ["bio.pdf, p.4", "bio.pdf, p.9"], needs_clarification: false, rewards: null };
 const PLAIN = { mode: "chat", content: "ATP is the energy currency.", sources: ["bio.pdf, p.4"], rewards: null };
 
 const sse = (body: ReturnType<typeof sseBody>) => new Response(body.stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
@@ -14,8 +14,8 @@ const sse = (body: ReturnType<typeof sseBody>) => new Response(body.stream, { st
 let calls: string[];
 function serve(streamReply: () => Response | Promise<Response>, plain: () => Response = () => json(200, PLAIN)) {
   calls = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-    const url = new URL(urlOf(input)).pathname;
+  vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+    const url = new URL(req.url).pathname;
     calls.push(url);
     if (url.endsWith("/chat/stream")) return streamReply();
     if (url.endsWith("/chat")) return plain();
@@ -61,7 +61,7 @@ describe("streamChat", () => {
     body.close();
 
     expect(await done).toEqual({
-      content: "ATP is energy.", sources: ["bio.pdf, p.4", "bio.pdf, p.9"], citations: [], blocked: false, needsClarification: false, rewards: undefined,
+      content: "ATP is energy.", sources: ["bio.pdf, p.4", "bio.pdf, p.9"], citations: [], rewards: undefined,
       budget: null, canTopUp: false,
     });
   });
@@ -73,15 +73,6 @@ describe("streamChat", () => {
     body.push(frame("token", { text: "x" }) + frame("sources", { ...FINAL, budget: "limited", can_top_up: true }));
     body.close();
     expect(await done).toMatchObject({ budget: "limited", canTopUp: true });
-  });
-
-  it("reports the not-found answer as blocked", async () => {
-    const body = sseBody();
-    serve(() => sse(body));
-    const done = streamChat({ question: "q", sessionId: "s1", history: [] });
-    body.push(frame("token", { text: 'I cannot find "q" in the uploaded PDF.' }) + frame("sources", { ...FINAL, sources: [], blocked: true }));
-    body.close();
-    expect(await done).toMatchObject({ blocked: true, sources: [] });
   });
 });
 
@@ -122,37 +113,11 @@ describe("askChat: the plain endpoint is the fallback", () => {
   });
 
   it("does NOT fall back on an answer the server gave on purpose", async () => {
-    for (const [status, code] of [[400, "session_expired"], [404, "document_not_found"], [429, "provider_quota"]] as const) {
+    for (const [status, code] of [[400, "session_expired"], [404, "document_not_found"], [429, "rate_limited"]] as const) {
       serve(() => json(status, { error: { code, message: "no", action: null, details: null } }));
       await expect(ask()).rejects.toBeInstanceOf(ApiError);
       expect(calls).toEqual(["/api/v1/chat/stream"]);
     }
   });
 
-  it("a quota error in the middle of the stream is not retried either", async () => {
-    const body = sseBody();
-    serve(() => sse(body));
-    const done = ask();
-    body.push(frame("token", { text: "x" }) + frame("error", { error: { code: "provider_quota", message: "quota", action: "settings", details: {} } }));
-    body.close();
-    await expect(done).rejects.toMatchObject({ code: "provider_quota" });
-    expect(calls).toEqual(["/api/v1/chat/stream"]);
-  });
-
-  it("cancelling rejects with an AbortError, closes the stream and does not fall back", async () => {
-    const body = sseBody();
-    calls = [];
-    const controller = new AbortController();
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      calls.push(new URL(urlOf(input)).pathname);
-      init?.signal?.addEventListener("abort", () => body.fail(new DOMException("Aborted", "AbortError")));
-      return sse(body);
-    }));
-    const done = ask({ signal: controller.signal });
-    body.push(frame("token", { text: "ATP" }));
-    await vi.waitFor(() => expect(calls).toHaveLength(1));
-    controller.abort();
-    await expect(done).rejects.toMatchObject({ name: "AbortError" });
-    expect(calls).toEqual(["/api/v1/chat/stream"]);
-  });
 });

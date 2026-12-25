@@ -1,12 +1,14 @@
 "use client";
 
+import { pageLabel, pageWord } from "@/lib/study/formats";
 import { usePlanChanged } from "@/hooks/usePlanChanged";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brain, Layers, List, Network, RefreshCw, Swords, X } from "@/components/ui/icons";
 import StudyToolbar from "@/components/study/StudyToolbar";
 import UpgradeCard from "@/components/study/UpgradeCard";
-import { Badge, Button, ButtonLink, EmptyState, Meter, Skeleton, toast, type BadgeTone } from "@/components/ui";
-import { ApiError } from "@/lib/api";
+import { Badge, Button, ButtonLink, EmptyState, Meter, Skeleton, type BadgeTone } from "@/components/ui";
+import { toast } from "@/lib/toast";
+import { lockedPlan } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
 import {
   buildConceptMap, fetchConceptMap, heatLabel, HEATS, neighbours, type ConceptMap, type Heat, type MapConcept,
@@ -14,9 +16,12 @@ import {
 import MindMap from "./MindMap";
 import "./map.css";
 import { withViewTransition } from "@/components/fx/view-transition";
+import StudyPane from "@/components/study/StudyPane";
 
 const POLL_MS = 1500;
 const SLOW_POLL_MS = 4000;
+/** How many polls in a row may go unanswered before the page says so. */
+const MAX_MISSES = 5;
 const PEEK_MS = 600;
 const HEAT_TONE: Record<Heat, BadgeTone> = { new: "neutral", weak: "danger", learning: "warning", strong: "success" };
 const IMPORTANCE = [{ n: 3, label: "Central" }, { n: 2, label: "Important" }, { n: 1, label: "Supporting" }];
@@ -36,25 +41,25 @@ function narrow() {
 export default function ConceptMapView({ documentId }: { documentId?: string }) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [map, setMap] = useState<ConceptMap | null>(null);
-  const [plan, setPlan] = useState("Sage");
+  const [plan, setPlan] = useState("");
   const [view, setView] = useState<"graph" | "list">(() => (narrow() ? "list" : "graph"));
   const [selected, setSelected] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
-  const polls = useRef(0);
+  const polls = useRef(0), misses = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ polling = false } = {}) => {
     if (!documentId) return;
     try {
       const m = await fetchConceptMap(documentId);
+      misses.current = 0;
       setMap(m);
       setPhase("ready");
     } catch (e) {
-      if (e instanceof ApiError && e.code === "feature_locked") {
-        setPlan(String(e.details?.required_tier_name ?? "Sage"));
-        setPhase("locked");
-      } else {
-        setPhase("error");
-      }
+      // while it is being made, a lost answer is asked for again (the same map, as a new value, schedules it)
+      if (polling && ++misses.current < MAX_MISSES) { setMap((m) => m && { ...m }); return; }
+      const needed = lockedPlan(e);
+      if (needed) setPlan(needed);
+      setPhase(needed ? "locked" : "error");
     }
   }, [documentId]);
 
@@ -65,7 +70,7 @@ export default function ConceptMapView({ documentId }: { documentId?: string }) 
   const building = map?.status === "building";
   useEffect(() => {
     if (!building) { polls.current = 0; return; }
-    const t = setTimeout(() => { polls.current += 1; void load(); }, polls.current > 20 ? SLOW_POLL_MS : POLL_MS);
+    const t = setTimeout(() => { polls.current += 1; void load({ polling: true }); }, polls.current > 20 ? SLOW_POLL_MS : POLL_MS);
     return () => clearTimeout(t);
   }, [building, map, load]);
 
@@ -113,12 +118,7 @@ export default function ConceptMapView({ documentId }: { documentId?: string }) 
     </StudyToolbar>
   );
   const frame = (body: React.ReactNode) => (
-    <div className="ws-pane flex flex-col h-full overflow-hidden">
-      {toolbar}
-      <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6" tabIndex={0} role="region" aria-label="Concept map">
-        <div className="mx-auto w-full max-w-[1180px]">{body}</div>
-      </div>
-    </div>
+    <StudyPane toolbar={toolbar} label="Concept map" width="map">{body}</StudyPane>
   );
 
   if (!documentId) {
@@ -247,7 +247,10 @@ function ConceptPanel({ concept, scopeId, docNames, concepts, linked, onPick, on
   onPick: (id: string) => void; onClose: () => void;
 }) {
   const names = new Map(concepts.map((c) => [c.id, c.name]));
-  const pages = concept.pages.slice(0, 4).map((p) => `${docNames.size > 1 ? `${docNames.get(p.doc_id) ?? "PDF"}, ` : ""}p.${p.page}`);
+  const pages = concept.pages.slice(0, 4).map((p) => {
+    const name = docNames.get(p.doc_id) ?? "PDF";
+    return docNames.size > 1 ? pageLabel(name, p.page) : pageWord(name, p.page);
+  });
   return (
     <section className="cmap-panel" aria-labelledby="cmap-panel-title">
       <div className="cmap-panel__head">

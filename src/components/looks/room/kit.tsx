@@ -3,8 +3,9 @@
 // The desk's tools on the working screens (DESIGN.md): rubber stamps to grade with, the bell to ask with, and the
 // highlighters. The screens get them through useRoomKit() (components/looks/kit.ts) and carry on without them in Current.
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { cn } from "@/lib/utils";
 import { ROUTES } from "@/lib/routes";
 import { deskSound } from "@/lib/sound/desk";
 import { saveDraft } from "@/lib/study/memory";
@@ -15,9 +16,17 @@ import { INK, stampCard, unstamp } from "./stamping";
 export { deskSound, stampCard, unstamp };
 
 /** The four stamps in a row, each with the day its card would come back. */
-export function Stamps({ item, busy, used, onStamp }: { item: ReviewItem; busy: boolean; used: Rating | null; onStamp(r: Rating): void }) {
+export function Stamps({ item, busy, used, onStamp, className }: { item: ReviewItem; busy: boolean; used: Rating | null; onStamp(r: Rating): void; className?: string }) {
+  // the stamps are a row: the arrow keys walk along it
+  const walk = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    const all = [...e.currentTarget.querySelectorAll("button")], i = all.indexOf(document.activeElement as HTMLButtonElement);
+    if (!step || i < 0) return;
+    e.preventDefault();
+    all[(i + step + all.length) % all.length].focus();
+  };
   return (
-    <div className="room-stamps" role="group" aria-label="How well did you know it?">
+    <div className={cn("room-stamps", className)} role="group" aria-label="How well did you know it?" onKeyDown={walk}>
       {RATINGS.map((r) => (
         <button key={r.rating} type="button" className="room-stamp" data-rating={r.rating} data-used={used === r.rating || undefined} aria-keyshortcuts={r.key} aria-disabled={busy || undefined} title={r.hint} onClick={() => { if (!busy) onStamp(r.rating); }}>
           <Stamp color={INK[r.rating]} />

@@ -7,7 +7,7 @@
  *   weapon   -> a new finish for the champion's OWN weapon (metal + accent) and a rarity glow.
  *   pet      -> a small companion that idles beside the champion (pets.ts).
  *
- * Item ids are the shop's (backend/content/shop.json): nothing here changes what an item does in a fight or in
+ * Item ids are the shop's (server/game/content/shop.json): nothing here changes what an item does in a fight or in
  * study; only how it looks. One loadout is shared by every champion and drawn to fit whichever one is picked.
  */
 import { ramp, tint, type Material } from "./color";
@@ -192,10 +192,6 @@ function dressWeapon(look: HumanoidLook, f: WeaponFinish, rarity?: string | null
 // ── the dressed champion ──────────────────────────────────────────────────────
 
 /** Ids this module knows how to draw, per slot (the shop's wearables). */
-export function hasSkin(itemId: string): boolean {
-  return itemId in ARMOR_SKINS || itemId in HEAD_SKINS || itemId in WEAPON_SKINS;
-}
-
 /** The stable signature of a loadout (frame caches key on it). */
 export function loadoutKey(heroId: string, l: Loadout, weaponRarity?: string | null): string {
   return [heroId, l.armor ?? "", l.headgear ?? "", l.weapon ?? "", weaponRarity ?? ""].join("|");

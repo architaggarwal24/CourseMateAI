@@ -13,7 +13,7 @@ import { HEROES } from "@/lib/pixel/heroes";
 import { ROUTES } from "@/lib/routes";
 
 // The sprite and its pixel data load after the page; the phone picture is the part that paints first.
-const PixelSprite = dynamic(() => import("@/components/arena/pixel/PixelSprite"), { ssr: false });
+const PixelSprite = dynamic(() => import("@/components/pixel/PixelSprite"), { ssr: false });
 
 /**
  * A swatch colour as it may go into a style attribute: a #rrggbb hex, or nothing. The accents are constants today; the
@@ -25,10 +25,10 @@ export const swatchColour = (accent: string) => (/^#[0-9a-f]{6}$/i.test(accent) 
 /** The champions offered in the dock: the first four of the six (the other two join later in the game). */
 export const DOCK_CHAMPIONS = HEROES.slice(0, 4);
 
-export function PhoneCutout({ champion, priority = false, className = "" }: { champion: number; priority?: boolean; className?: string }) {
+export function PhoneCutout({ champion, priority = false }: { champion: number; priority?: boolean }) {
   const hero = DOCK_CHAMPIONS[champion] ?? DOCK_CHAMPIONS[0];
   return (
-    <div className={`lp-product ${className}`}>
+    <div className="lp-product">
       <div className="lp-phone">
         {/* eslint-disable-next-line @next/next/no-img-element -- a fixed picture from /public, sized and served as WebP */}
         <img src="/landing/phone-study.webp" width={585} height={1266} alt="" fetchPriority={priority ? "high" : "auto"}

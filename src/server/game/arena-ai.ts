@@ -1,12 +1,12 @@
-// The arena's AI calls (port of the model half of backend/core_brains/boss_brain.py): battle questions (filed by
+// The arena's AI calls: battle questions (filed by
 // tier), the boss's topic flavour (a small job) and an Expedition's acts. A model never decides a fight.
 import type { RequestContext } from "../context";
 import type { Caller } from "../ai/run";
-import { generateData, search } from "../study/core";
-import { BadAnswer } from "../study/schemas";
+import { search } from "../study/core";
 import { normalizeCorrectAnswer } from "../study/text";
 import { CREATURES } from "./bestiary";
 import { actsPrompt, battleQuizPrompt, flavorPrompt, nemesisBlock, RIDDLE } from "./arena-prompts";
+import { BadAnswer, generateData } from "../ai/structured";
 
 type Docs = { id: string; name: string }[];
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());

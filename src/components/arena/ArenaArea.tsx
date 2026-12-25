@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useArenaBattle } from "@/hooks/useArenaBattle";
-import { useSessionStore } from "@/hooks/useSessions";
+import { useDocumentStore } from "@/hooks/useDocuments";
 import { fetchGauntlet, fetchRun } from "@/lib/arena/api";
 import { takeInvasionIntent } from "@/lib/arena/invasion-intent";
 import { Button } from "@/components/ui";
@@ -18,13 +18,11 @@ import RunScreen, { RunStatusBar } from "./RunScreen";
 import SummonPanel from "./SummonPanel";
 import VersusScreen from "./VersusScreen";
 import "./arena.css";
-import "./arena-v2.css";
 import "./fight.css";
-import "./pixel/pixel.css";
 
 /**
  * The Arena tab of the Hero area (the Hero layout provides the Play theme). Opens on the battle already in progress,
- * if there is one; otherwise on the hub: Quick Battle, Nemesis, Expedition, Boss Rush and Survival (Stage 6).
+ * if there is one; otherwise on the hub: Quick Battle, Nemesis, Expedition, Boss Rush and Survival.
  * Every fight is decided by the server (hooks/useArenaBattle); an expedition's map lives in RunScreen.
  */
 export default function ArenaArea() {
@@ -35,7 +33,7 @@ export default function ArenaArea() {
   // ?hunt=<species> (the Bestiary's Hunt button): a Quick Battle against that creature
   const huntParam = params?.get("hunt") || undefined;
   const [hunt, setHunt] = useState<string | null>(huntParam ?? null);
-  // ?invasion=1 (the Quests page's "Face the invasion": two worlds, Stage 5): this week's invasion, at once
+  // ?invasion=1 (the Quests page's "Face the invasion"): this week's invasion, at once
   const invasionParam = params?.get("invasion") === "1";
   const invaded = useRef(false);
   // set when ?invasion=1 came without the button's mark: the arena asks before it starts the battle
@@ -43,12 +41,12 @@ export default function ArenaArea() {
   const arena = useArenaBattle({ documentId: docParam });
   const [mode, setMode] = useState<ArenaMode | null>(topicParam || huntParam ? "quick" : null);
   // A course from the map isn't in the document list: fetch its record so the uploader names it.
-  const refreshDocument = useSessionStore((s) => s.refreshDocument);
+  const refreshDocument = useDocumentStore((s) => s.refreshDocument);
   useEffect(() => { if (docParam) refreshDocument(docParam).catch(() => {}); }, [docParam, refreshDocument]);
   const [run, setRun] = useState<Run | null>(null);
   const runId = arena.battle?.run_id ?? null;
 
-  // Stage 6: a fight of a Boss Rush / Survival shows where the run stands.
+  // a fight of a Boss Rush / Survival shows where the run stands.
   const gauntletId = arena.battle?.gauntlet_id ?? null;
   const [gauntlet, setGauntlet] = useState<Gauntlet | null>(null);
   useEffect(() => {
@@ -76,7 +74,7 @@ export default function ArenaArea() {
 
   if (arena.phase === "loading") return <p className="arena__status" role="status">Looking for your battle…</p>;
 
-  // Stage 5: pick a champion, then VS, while the fight's questions are written
+  // pick a champion, then VS, while the fight's questions are written
   if (arena.phase === "select" && arena.battle) {
     return (
       <div className="arena">
@@ -136,7 +134,7 @@ export default function ArenaArea() {
     return (
       <div className="arena">
         <GauntletPanel kind={mode as GauntletKind} sessionId={arena.sessionId} starting={arena.phase === "starting"}
-          onStart={(topic) => void arena.summonGauntlet(mode as GauntletKind, topic)} onBack={() => setMode(null)} />
+          onStart={(topic) => void arena.summonGauntlet(mode as GauntletKind, topic)} onContinue={(id) => void arena.nextGauntletFight(id)} onBack={() => setMode(null)} />
       </div>
     );
   }

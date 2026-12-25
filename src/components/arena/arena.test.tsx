@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { bodyOf, json, urlOf } from "@/test/sse";
+import { json } from "@/test/sse";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn(), dismiss: vi.fn() }));
 const game = vi.hoisted(() => ({ reconcile: vi.fn() }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<typeof import("@/components/ui/Toast")>()), toast: toasts }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<typeof import("@/lib/toast")>()), toast: toasts }));
 vi.mock("@/components/pdf/FileUploader", () => ({ default: ({ sessionId }: { sessionId: string }) => <div>uploader {sessionId}</div> }));
 vi.mock("@/hooks/useHero", () => ({
   useHeroStore: Object.assign((sel: (s: unknown) => unknown) => sel({ shop: null }), { getState: () => ({ reconcile: game.reconcile }) }),
@@ -21,7 +21,7 @@ import { VS_HOLD_MS } from "./VersusScreen";
 // The verdict normally moves on by itself; most tests click Continue themselves, so it waits (one test checks the timer).
 const advance = AUTO_ADVANCE_MS as { correct: number; wrong: number };
 
-// ── A small in-memory battle server: the same contract as backend/routers/arena.py ──────────────────────────────
+// ── A small in-memory battle server: the same contract as server/game/arena-api.ts ──────────────────────────────
 type Q = { question: string; options: string[]; correct: string; explanation: string };
 const BANK: Q[] = [
   { question: "Which organelle makes ATP?", options: ["Nucleus", "Mitochondria", "Ribosome", "Golgi"], correct: "Mitochondria", explanation: "Mitochondria run oxidative phosphorylation." },
@@ -32,18 +32,20 @@ const BANK: Q[] = [
 
 function server(opts: {
   stock?: { heal: number; fifty_fifty: number }; active?: boolean; secondsLeft?: number; failQuestionOnce?: boolean; focus?: number;
-  /** Stage 2: the champion's kit and the creature's mechanic on the battle, extra outcome fields, the champion's XP. */
+  /** the champion's kit and the creature's mechanic on the battle, extra outcome fields, the champion's XP. */
   kit?: any; mechanic?: any; outcome?: (correct: boolean) => any; champion?: any;
   /** The create call takes this long (the server writes the fight's questions first). */
   createDelayMs?: number;
-  /** Stage 3: the battle's effect fields, and what the effects do to every question's screen. */
+  /** the battle's effect fields, and what the effects do to every question's screen. */
   battleExtra?: any; questionEffects?: { blind: number; fog: number; shuffle: number };
-  /** Stage 4: a miss knocks you down (CONTINUE?), and the end's score card. */
+  /** a miss knocks you down (CONTINUE?), and the end's score card. */
   knockOnMiss?: boolean; scoreCard?: any;
-  /** Stage 5: writing the questions (.../prepare) takes this long; it fails once first. */
+  /** writing the questions (.../prepare) takes this long; it fails once first. */
   prepareDelayMs?: number; failPrepareOnce?: boolean;
-  /** Stage 6: the battle is a Survival's (a chest when won). */
+  /** the battle is a Survival's (a chest when won). */
   survival?: boolean;
+  /** a Survival was left after a won fight: it waits for its next boss. */
+  betweenBosses?: boolean;
 } = {}) {
   const log = { calls: [] as string[], answers: [] as any[], items: [] as string[], forfeits: 0, created: [] as any[], gauntletStage: 0 };
   let prepFailed = false;
@@ -60,7 +62,7 @@ function server(opts: {
     battle_id: "b1", status: "active", session_id: "sess-1", topic: "cells", difficulty: "medium", phase: 1, rage: false,
     boss: { name: "Cell Warden", hp: 30, max_hp: 30 }, player: { hp: 10, max_hp: 10 }, combo: 0, max_combo: 0,
     answered: 0, correct: 0, heals_used: 0, fifty_used: 0, prepared: true,
-    mode: "quick", run_id: null, focus: 0, focus_cap: 5, shield: 0, heavy_cost: 2, free_timewarp: false, relics: [],
+    mode: "quick", run_id: null, focus: 0, focus_cap: 5, shield: 0, heavy_cost: 2, relics: [],
     intent: { kind: "attack", name: "Concept Crush", value: 4, description: "Hits for 4 on a wrong answer." },
     ...(opts.kit ? { kit: structuredClone(opts.kit) } : {}), ...(opts.mechanic ? { mechanic: structuredClone(opts.mechanic) } : {}),
     ...(opts.battleExtra ? structuredClone(opts.battleExtra) : {}),
@@ -68,7 +70,7 @@ function server(opts: {
   const profile = { name: "Cell Warden", tagline: "Guardian of cells", intro_taunt: "You will not pass.", weakness: "Nucleus" };
   const publicQuestion = () => ({
     id: seq, number: seq + 1, question: BANK[seq].question, options: BANK[seq].options.filter((o) => !removed.includes(o)),
-    phase: 1, weakness: false, fifty_used: removed.length > 0, time_limit: 30, seconds_left: opts.secondsLeft ?? 30,
+    phase: 1, weakness: false, fifty_used: removed.length >= 2, time_limit: 30, seconds_left: opts.secondsLeft ?? 30,
     ...(opts.questionEffects ? { effects: opts.questionEffects } : {}),
   });
   const end = (status: "won" | "lost") => {
@@ -90,19 +92,19 @@ function server(opts: {
   };
   if (opts.active) { battle = fresh(); battle.focus = opts.focus ?? 0; }
 
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(urlOf(input));
+  vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+    const url = new URL(req.url);
     const path = url.pathname.replace("/api/v1", "");
-    const method = (typeof input === "object" && "method" in input ? input.method : init?.method) ?? "GET";
+    const method = req.method;
     log.calls.push(`${method} ${path}${url.search}`);
     if (path === "/arena/battles/active") return json(200, { ok: true, battle: battle?.status === "active" ? { ...battle, boss_profile: profile } : null });
     if (path === "/arena/battles" && method === "POST") {
       if (battle?.status === "active") return json(409, { error: { code: "battle_in_progress", message: "Finish it first.", action: null, details: { battle_id: "b1" } } });
       if (opts.createDelayMs) await new Promise((r) => setTimeout(r, opts.createDelayMs));
       battle = fresh(); seq = -1; removed = [];
-      const body = await bodyOf(input, init);
+      const body = await req.json();
       log.created.push(body);
-      battle.topic = body.topic; battle.difficulty = body.difficulty; battle.prepared = !body.defer;
+      battle.topic = body.topic; battle.difficulty = body.difficulty; battle.prepared = false;
       return json(200, { ok: true, battle_id: "b1", resumed: false, boss: profile, battle });
     }
     if (path === "/arena/battles/b1/prepare") {
@@ -118,26 +120,27 @@ function server(opts: {
         passive: { name: "Reach", text: "Longer blows." }, ultimate: { name: "Dawnbreaker Lance", text: "A big hit." } };
       return json(200, { ok: true, battle_id: "b1", boss: profile, battle });
     }
+    const gauntletState = () => ({ gauntlet_id: "g1", kind: "survival", status: battle?.status === "lost" ? "lost" : "active", topic: "cells", session_id: "sess-1", power: 42,
+      stage: log.gauntletStage, hearts: battle?.player.hp ?? 10, max_hearts: 10, battle_id: "b1", score: 1200, chests: [], answered: 0, correct: 0, next_power: 34, next_chest_at: 5 });
     if (path === "/arena/power") {
       return json(200, { ok: true, power: { power: 42, from_score: 20, from_hunts: 12, best_scores: [800], hunted: ["minotaur"] },
         rush: { unlocked: false, hunted: 1, need: 3, bosses: [{ species: "minotaur", name: "Minotaur" }], wins: 0, best: null },
-        survival: { best: { stage: 7, score: 9000 } }, active: null });
+        survival: { best: { stage: 7, score: 9000 } }, active: opts.betweenBosses && !log.calls.includes("POST /arena/gauntlets/g1/abandon") ? gauntletState() : null });
     }
-    const gauntletState = () => ({ gauntlet_id: "g1", kind: "survival", status: battle?.status === "lost" ? "lost" : "active", topic: "cells", session_id: "sess-1", power: 42,
-      stage: log.gauntletStage, hearts: battle?.player.hp ?? 10, max_hearts: 10, battle_id: "b1", score: 1200, chests: [], answered: 0, correct: 0, next_power: 34, next_chest_at: 5 });
     if (path === "/arena/gauntlets" && method === "POST") {
-      const body = await bodyOf(input, init);
+      const body = await req.json();
       log.created.push(body);
       battle = fresh(); seq = -1; removed = []; battle.gauntlet_id = "g1"; battle.mode = "survival"; battle.prepared = false;
       return json(200, { ok: true, gauntlet: gauntletState(), battle_id: "b1", boss: profile, battle });
     }
     if (path === "/arena/gauntlets/g1") return json(200, { ok: true, gauntlet: gauntletState() });
+    if (path === "/arena/gauntlets/g1/abandon") return json(200, { ok: true, gauntlet: { ...gauntletState(), status: "abandoned" } });
     if (path === "/arena/gauntlets/g1/next") {
       battle = fresh(); seq = -1; removed = []; battle.gauntlet_id = "g1"; battle.mode = "survival"; battle.prepared = false; battle.player.hp = 6;
       return json(200, { ok: true, gauntlet: gauntletState(), battle_id: "b1", boss: profile, battle });
     }
     if (path === "/avatar/champion" && method === "PUT") {
-      chosen = (await bodyOf(input, init)).champion_id;
+      chosen = (await req.json()).champion_id;
       return json(200, { champion_id: chosen, chosen: true, progress: {} });
     }
     if (path === "/arena/weak-concepts") return json(200, { concepts: [], missed_total: 0, nemesis_ready: false });
@@ -152,7 +155,7 @@ function server(opts: {
       return json(200, { ok: true, battle, question: publicQuestion(), previous: prev, stock });
     }
     if (path === "/arena/battles/b1/answer") {
-      const body = await bodyOf(input, init);
+      const body = await req.json();
       log.answers.push(body);
       const q = BANK[body.question_id];
       const correct = body.answer === q.correct;
@@ -175,18 +178,19 @@ function server(opts: {
       });
     }
     if (path === "/arena/battles/b1/items") {
-      const { item } = await bodyOf(input, init);
+      const { item } = await req.json();
       log.items.push(item);
       if (item === "heal") { stock.heal -= 1; battle.player.hp = Math.min(10, battle.player.hp + 1); battle.heals_used += 1; }
+      else if (item === "hint") { battle.hints -= 1; removed = BANK[seq].options.filter((o) => o !== BANK[seq].correct).slice(0, 1); }
       else { stock.fifty_fifty -= 1; removed = BANK[seq].options.filter((o) => o !== BANK[seq].correct).slice(0, 2); battle.fifty_used += 1; }
-      return json(200, { ok: true, item, battle, question: item === "fifty_fifty" ? publicQuestion() : null, stock });
+      return json(200, { ok: true, item, battle, question: item === "heal" ? null : publicQuestion(), stock });
     }
     if (path === "/arena/battles/b1" && method === "GET") {
       if (previous) { previous = null; }                                      // reading the battle settles the miss
       return json(200, { ok: true, battle_id: "b1", boss: profile, battle });
     }
     if (path === "/arena/battles/b1/spells") {
-      const { spell } = await bodyOf(input, init);
+      const { spell } = await req.json();
       log.items.push(`spell:${spell}`);
       battle.focus -= 1;
       if (spell === "insight") removed = BANK[seq].options.filter((o) => o !== BANK[seq].correct).slice(0, 2);
@@ -199,7 +203,7 @@ function server(opts: {
       return json(200, { ok: true, ultimate: { name: battle.kit.ultimate.name, text: battle.kit.ultimate.text, hearts: 0, insight: false, timewarp: false }, battle, question: seq >= 0 && !answered ? publicQuestion() : null });
     }
     if (path === "/arena/battles/b1/continue") {
-      const { with: by } = await bodyOf(input, init);
+      const { with: by } = await req.json();
       log.items.push(`continue:${by}`);
       battle.down = null; battle.player.hp = 10;
       return json(200, { ok: true, continued: { by, continues: 1 }, battle, stock });
@@ -211,7 +215,7 @@ function server(opts: {
     }
     return json(404, { error: { code: "not_found", message: `unexpected ${method} ${path}`, action: null, details: null } });
   }));
-  return { log, issueOnResume: () => { battle.question_issued = true; }, expire: () => { previous = { question_id: seq, correct: false, timed_out: true, answer: null, correct_answer: BANK[seq].correct, damage_dealt: 0, damage_taken: 4, combo: 0 }; battle.player.hp -= 4; answered = true; battle.question_issued = false; } };
+  return { log, issueOnResume: () => { battle.question_issued = true; }, expire: (after: object = {}) => { previous = { question_id: seq, correct: false, timed_out: true, answer: null, correct_answer: BANK[seq].correct, damage_dealt: 0, damage_taken: 4, combo: 0 }; battle.player.hp -= 4; answered = true; battle.question_issued = false; Object.assign(battle, after); } };
 }
 
 const press = (key: string) => fireEvent.keyDown(window, { key });
@@ -224,7 +228,7 @@ const openQuick = async () => {
 const strike = async () => {
   fireEvent.click(await screen.findByRole("button", { name: /^Strike/ }));
 };
-/** Stage 5: character select (Enter keeps the champion), then the VS screen (Enter once the questions are ready). */
+/** Character select (Enter keeps the champion), then the VS screen (Enter once the questions are ready). */
 const throughVs = async () => {
   await screen.findByRole("heading", { name: "Select your champion" });
   press("Enter");
@@ -284,6 +288,17 @@ describe("Arena: summoning", () => {
 });
 
 describe("Arena: a full battle", () => {
+  it("the bar under a verdict starts full and empties exactly when the fight moves on", async () => {
+    server();
+    render(<ArenaArea />);
+    await summonBoss();
+    await screen.findByText("Which organelle makes ATP?");
+    press("1");                                                              // wrong: the verdict stays at least 4.5 seconds
+    await waitFor(() => expect(document.querySelector(".arena-advance > span")).toBeTruthy());
+    const bar = document.querySelector(".arena-advance > span") as HTMLElement;
+    expect(parseFloat(bar.style.animationDuration)).toBeGreaterThan(4000);
+  });
+
   it("WIN: correct answers wear the boss down; the verdict shows the explanation, then the result shows grade, rewards and board", async () => {
     const { log } = server();
     render(<ArenaArea />);
@@ -401,6 +416,26 @@ describe("Arena: keyboard and items", () => {
     await carryOn();
     await screen.findByText("Where is DNA stored?");
     expect(screen.getAllByRole("listitem")).toHaveLength(4);                 // the next question has all its options again
+  });
+
+  it("the fight draws whoever fights it: a run keeps its champion when the account plays another", async () => {
+    server({ active: true, battleExtra: { kit: { champion: "asha", meter: 0, max: 100, ready: false, active: false, passive: { name: "Reach", text: "" }, ultimate: { name: "Dawn Wall", text: "" }, effects: {} } } });
+    useChampion.setState({ championId: "kaien" });
+    render(<ArenaArea />);
+    expect(await screen.findByText("Asha")).toBeTruthy();
+    expect(screen.queryByText("Kaien")).toBeNull();
+  });
+
+  it("a hint from the gear worn takes one wrong option; without hints there is no such button", async () => {
+    const { log } = server({ battleExtra: { hints: 1 } });
+    render(<ArenaArea />);
+    await summonBoss();
+    await screen.findByText("Which organelle makes ATP?");
+    fireEvent.click(screen.getByRole("button", { name: /Hint/ }));
+    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(3));
+    expect(log.items).toEqual(["hint"]);
+    expect(screen.queryByRole("button", { name: /Hint/ })).toBeNull();
+    expect((screen.getByRole("button", { name: /50\/50/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("a potion heals one heart when hearts are missing", async () => {
@@ -572,7 +607,7 @@ describe("Arena v2: tactics", () => {
   });
 });
 
-// ── Phase 3 Stage 2: creature mechanics, champion kits and champion XP ─────────────────────────────────────────────
+// ── creature mechanics, champion kits and champion XP ─────────────────────────────────────────────
 const KIT = {
   champion: "kaien", meter: 100, max: 100, ready: true, active: false, effects: {},
   passive: { name: "Riposte", text: "A right Guard hits back for half a Strike." },
@@ -649,7 +684,7 @@ describe("Arena: creature mechanics and champion kits", () => {
   it("the result shows the champion's XP and a level-up's mastery skin", async () => {
     server({
       active: true,
-      champion: { id: "kaien", xp_gained: 70, xp: 120, level: 2, leveled_up: true, next_level_xp: 250, unlocked: ["mastery_kaien_outfit"] },
+      champion: { id: "kaien", xp_gained: 70, xp: 120, level: 2, leveled_up: true, level_xp: 100, next_level_xp: 250, unlocked: ["mastery_kaien_outfit"] },
     });
     render(<ArenaArea />);
     await strike();
@@ -667,7 +702,7 @@ describe("Arena: creature mechanics and champion kits", () => {
   });
 });
 
-describe("Arena: boss effects and the enraged form (Stage 3)", () => {
+describe("Arena: boss effects and the enraged form", () => {
   const burn = { id: "burn", name: "Burn", kind: "dot", turns: 2, text: "-1 heart after each of the next 2 questions" };
   it("the effects on you are in the HUD; silenced: no spells; cursed: no potions", async () => {
     server({ active: true, focus: 3, battleExtra: { effects: [burn, { id: "silence", name: "Silence", kind: "silence", turns: 1, text: "no spells" }], silenced: true, cursed: true } });
@@ -725,7 +760,7 @@ describe("Arena: boss effects and the enraged form (Stage 3)", () => {
     server({ active: true, outcome: () => ({
       phase_changed: true,
       effects: { landed: { id: "hydra_venom", name: "Hundred-Fang Venom", kind: "dot", text: "-1 heart after each of the next 4 questions" },
-        ticked: [{ id: "burn", name: "Burn", damage: 1 }], expired: ["Freeze"], damage: 1, sapped: 0, drained: 0, active: [] },
+        ticked: [{ id: "burn", name: "Burn", damage: 1 }], expired: ["Freeze"], damage: 1, sapped: 0, active: [] },
     }) });
     render(<ArenaArea />);
     await strike();
@@ -739,7 +774,7 @@ describe("Arena: boss effects and the enraged form (Stage 3)", () => {
   });
 });
 
-describe("Arena: combo, final move, score card, CONTINUE (Stage 4)", () => {
+describe("Arena: combo, final move, score card, CONTINUE", () => {
   it("the HUD shows the combo's level and the score", async () => {
     server({ active: true, battleExtra: { combo: 4, combo_level: 3, score: 1234 } });
     render(<ArenaArea />);
@@ -772,6 +807,18 @@ describe("Arena: combo, final move, score card, CONTINUE (Stage 4)", () => {
     expect(log.items).toEqual(["continue:coins"]);
   });
 
+  it("knocked down by the clock: CONTINUE? comes straight away, its countdown is running", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const s = server({ active: true, secondsLeft: 2 });
+    render(<ArenaArea />);
+    await strike();
+    await screen.findByText("Which organelle makes ATP?");
+    s.expire({ down: { deadline: new Date(Date.now() + 15_000).toISOString(), continues: 0, max: 3, coins: 100, can_continue: true } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000 + 3000 + 500); });
+    expect(await screen.findByRole("heading", { name: "Continue?" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Your move" })).toBeNull();
+  });
+
   it("the result has a score card with its rank", async () => {
     server({ active: true, scoreCard: { points: 900, speed: 200, finisher: 1000, hearts: 300, best_combo: 4, best_level: 3, specials: 0, continues: 0, total: 2200, rank: "S" } });
     render(<ArenaArea />);
@@ -791,7 +838,7 @@ describe("Arena: combo, final move, score card, CONTINUE (Stage 4)", () => {
   });
 });
 
-describe("Arena: character select and the VS screen (Stage 5)", () => {
+describe("Arena: character select and the VS screen", () => {
   beforeEach(() => { useChampion.setState({ championId: "kaien", chosen: true, signedIn: true, loaded: true, progress: {} }); });
   const summonOnly = async () => {
     await openQuick();
@@ -804,7 +851,7 @@ describe("Arena: character select and the VS screen (Stage 5)", () => {
     const { log } = server({ prepareDelayMs: 150 });
     render(<ArenaArea />);
     await summonOnly();
-    expect(log.created[0]).toMatchObject({ defer: true, topic: "cells" });
+    expect(log.created[0]).toMatchObject({ topic: "cells", difficulty: "medium" });
     expect(log.calls).toContain("POST /arena/battles/b1/prepare");
     const group = screen.getByRole("radiogroup", { name: "Select your champion" });
     expect(within(group).getByRole("radio", { name: "Kaien" }).getAttribute("aria-checked")).toBe("true");
@@ -855,7 +902,7 @@ describe("Arena: character select and the VS screen (Stage 5)", () => {
   });
 });
 
-describe("Arena: Boss Rush and Survival (Stage 6)", () => {
+describe("Arena: Boss Rush and Survival", () => {
   beforeEach(() => { useChampion.setState({ championId: "kaien", chosen: true, signedIn: true, loaded: true, progress: {} }); });
 
   it("Boss Rush shows what opens it while it is locked", async () => {
@@ -902,7 +949,32 @@ describe("Arena: Boss Rush and Survival (Stage 6)", () => {
   });
 });
 
-describe("Arena: the pause menu pauses the fight (two worlds, Stage 3)", () => {
+describe("Arena: a Survival left between two bosses", () => {
+  beforeEach(() => { useChampion.setState({ championId: "kaien", chosen: true, signedIn: true, loaded: true, progress: {} }); });
+  const open = async () => {
+    render(<ArenaArea />);
+    fireEvent.click(await screen.findByRole("button", { name: /Survival/ }));
+    await screen.findByRole("region", { name: "Survival status" });
+  };
+
+  it("goes on with its next boss", async () => {
+    const { log } = server({ betweenBosses: true });
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Next boss" }));
+    await screen.findByText("Ready. Press Enter to fight.");
+    expect(log.calls).toContain("POST /arena/gauntlets/g1/next");
+  });
+
+  it("or is given up, and a new one can start", async () => {
+    server({ betweenBosses: true });
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Give up" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Give up" }));
+    expect(await screen.findByRole("button", { name: /Start Survival/ })).toBeTruthy();
+  });
+});
+
+describe("Arena: the pause menu pauses the fight", () => {
   beforeEach(() => { useChampion.setState({ championId: "kaien", chosen: true, signedIn: true, loaded: true, progress: {} }); usePause.setState({ open: false, view: "menu" }); });
 
   it("pausing during a question hides it and stops its clock on the server; resuming brings it back", async () => {
@@ -934,6 +1006,13 @@ describe("Arena: the pause menu pauses the fight (two worlds, Stage 3)", () => {
     await waitFor(() => expect(log.calls).toContain("POST /arena/battles/b1/pause"));
   });
 
+  it("a fight found paused (the page was reloaded) stays paused until you go on", async () => {
+    const { log } = server({ active: true, battleExtra: { paused: true, pauses_left: 2 } });
+    render(<ArenaArea />);
+    await screen.findByRole("heading", { name: "Paused" });
+    expect(log.calls).not.toContain("POST /arena/battles/b1/resume");
+  });
+
   it("opened between questions it pauses nothing on the server (the turn waits for you anyway)", async () => {
     const { log } = server();
     render(<ArenaArea />);
@@ -944,5 +1023,18 @@ describe("Arena: the pause menu pauses the fight (two worlds, Stage 3)", () => {
     act(() => { usePause.getState().show(); });
     act(() => { usePause.getState().close(); });
     expect(log.calls).not.toContain("POST /arena/battles/b1/pause");
+  });
+});
+
+describe("Arena: a spell that is free this time", () => {
+  it("can be cast with no Focus at all, and says so", async () => {
+    server({ active: true, focus: 0, battleExtra: { spell_cost: { insight: 0, timewarp: 2 } } });
+    render(<ArenaArea />);
+    await strike();
+    await screen.findByText("Which organelle makes ATP?");
+    const insight = screen.getByRole("button", { name: /Insight/ });
+    expect(insight.textContent).toContain("free");
+    expect(insight).toHaveProperty("disabled", false);
+    expect(screen.getByRole("button", { name: /Timewarp/ })).toHaveProperty("disabled", true);
   });
 });

@@ -24,7 +24,7 @@ describe("error reports carry no secrets", () => {
   });
 });
 
-// Performance pass (Stage P4): real-user Web Vitals go to the existing Sentry project (only when a DSN is set).
+// Real-user Web Vitals go to the existing Sentry project (only when a DSN is set).
 describe("speed reports (Web Vitals through Sentry)", () => {
   it("sample one visit in ten by default; the env var can change or switch it off", async () => {
     const { tracesSampleRate } = await import("./monitoring");

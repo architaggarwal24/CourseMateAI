@@ -1,16 +1,17 @@
 "use client";
 
-// A free tool on its public page (SEO pass, stage 3): paste notes, press one button, get flashcards, a quiz or a
+// A free tool on its public page: paste notes, press one button, get flashcards, a quiz or a
 // summary right here (POST /api/v1/tools/run), then an invitation to do it with a whole PDF.
 import { useState } from "react";
 import { Check, RotateCcw, X } from "@/components/ui/icons";
 import Button from "@/components/ui/Button";
 import ButtonLink from "@/components/ui/ButtonLink";
 import Textarea from "@/components/ui/Textarea";
-import { SAMPLE_NOTES, type ToolKind } from "@/lib/landing/tools";
+import { FREE_TOOL_MAX_CHARS, FREE_TOOL_MIN_CHARS, SAMPLE_NOTES, type ToolKind } from "@/lib/landing/tools";
 import { ROUTES } from "@/lib/routes";
+import { apiErrorMessage, rawApi } from "@/lib/api";
 
-const MIN = 150, MAX = 4000;
+const MIN = FREE_TOOL_MIN_CHARS, MAX = FREE_TOOL_MAX_CHARS;
 type Card = { front: string; back: string };
 type Question = { question: string; options: string[]; answer: number; explanation: string };
 type Summary = { title: string; points: string[]; terms: { term: string; meaning: string }[]; takeaway: string };
@@ -96,10 +97,9 @@ export default function FreeTool({ kind }: { kind: Exclude<ToolKind, "planner"> 
   async function run() {
     setBusy(true); setError(null);
     try {
-      const res = await fetch("/api/v1/tools/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tool: kind, text }) });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) { setError(body?.error?.message ?? "Something went wrong. Please try again."); return; }
-      setResult(body as Result);
+      const { data, error: refusal } = await rawApi.POST<Result>("/tools/run", { body: { tool: kind, text } });
+      if (!data) { setError(apiErrorMessage(refusal, "Something went wrong. Please try again.")); return; }
+      setResult(data);
     } catch {
       setError("You seem to be offline. Check your connection and try again.");
     } finally {

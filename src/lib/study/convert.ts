@@ -1,19 +1,19 @@
-// Word, PowerPoint, Excel and text files, read in the browser (Files stage 2). Only their text goes to the server,
-// in the same pages a PDF's text goes in (lib/study/upload.ts), so the Worker never parses them and stays small.
+// Word, PowerPoint, Excel and text files, read in the browser. Only their text goes to the server,
+// in the same pages a PDF's text goes in (read-file.ts), so the Worker never parses them and stays small.
 // Office files are zip archives of XML: a small zip reader here (the browser's own DecompressionStream does the
 // inflating, so no library) and DOMParser read them.
 //   .docx  word/document.xml: paragraphs (headings marked "#"), table rows as "a | b | c"; parts of ~3,000 letters
 //   .pptx  ppt/slides/slideN.xml in slide order, each slide one page, with its speaker notes
 //   .xlsx  each sheet one page ("Sheet: Marks", then its rows as "a | b | c"); a big sheet is split into parts
 //   .txt .md .csv  as written, in parts
-// Guards: a file over 50 MB is refused before this; an archive may not inflate past 60 MB (a "zip bomb"), and
+// Guards: a file over MAX_FILE_MB is refused before this; an archive may not inflate past 60 MB (a "zip bomb"), and
 // reading stops at MAX_PAGES pages.
 import { ApiError } from "@/lib/api/errors";
 import { formatOf, type DocFormat } from "./formats";
+import { MAX_PAGES } from "./limits";
 
 export const PART_CHARS = 3000;
 const MAX_INFLATED = 60 * 1024 * 1024;
-const MAX_PAGES = 3000;
 
 export interface ReadText { pageCount: number; pages: { page: number; text: string }[]; textChars: number }
 

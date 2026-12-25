@@ -1,9 +1,9 @@
-// One scanned page or photo of an upload, read by the AI and indexed (Files stage 4, server/study/ocr.ts).
+// One scanned page or photo of an upload, read by the AI and indexed (server/study/ocr.ts).
 import { requireUser } from "@/server/context";
 import { ocrPage } from "@/server/study/ocr";
-import { HttpError, rateLimit, readJson } from "@/server/http";
+import { rateLimit, readJson } from "@/server/http";
 import { api } from "@/server/route";
-import { searchDeps } from "@/server/search";
+import { requireSearch } from "@/server/search";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,6 @@ export const dynamic = "force-dynamic";
 export const POST = api<{ id: string }>(async (req, ctx, { id }) => {
   const u = await requireUser(req, ctx);
   await rateLimit(ctx.db, `upload-ocr:${u.id}`, 60, 60);
-  const deps = searchDeps(ctx.env);
-  if (!deps) throw new HttpError(503, "search_unavailable", "Search isn't set up on this server yet (Workers AI and Vectorize).", "retry");
+  const deps = requireSearch(ctx.env);
   return ocrPage(ctx, deps, u, id, await readJson(req));
 });

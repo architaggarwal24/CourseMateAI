@@ -1,56 +1,24 @@
 /** @vitest-environment node */
-// The taunt (Stage A2): once a fight the boss rages, the ultimate charges +50, and the win pays +25%. And the victory
+// The taunt: once a fight the boss rages, the ultimate charges +50, and the win pays +25%. And the victory
 // emotes: free ones, shop ones, achievement ones.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as battles from "@/app/api/v1/arena/battles/route";
+import { beforeEach, describe, expect, it } from "vitest";
 import * as battleOne from "@/app/api/v1/arena/battles/[id]/route";
 import * as question from "@/app/api/v1/arena/battles/[id]/question/route";
 import * as answerRoute from "@/app/api/v1/arena/battles/[id]/answer/route";
 import * as tauntRoute from "@/app/api/v1/arena/battles/[id]/taunt/route";
 import * as emotesRoute from "@/app/api/v1/emotes/route";
-import { requestContext, setMailerForTests } from "../context";
-import { setEnvForTests, settleBackground, trackBackgroundForTests } from "../env";
-import { setSearchForTests } from "../search";
-import { setLlmFactoryForTests, type ChatMessage } from "../ai/run";
-import { type Browser, fakeMailer, json, SETTINGS } from "../test/auth-helpers";
-import { localPlatform, type LocalPlatform } from "../test/platform";
-import { fakeEmbedder, fakeVectors } from "../test/search-fakes";
-import { AI_ENV, fakeLlms } from "../test/ai-fakes";
+import { requestContext } from "../context";
+import { type Browser, fakeMailer, json } from "../test/auth-helpers";
+import { type LocalPlatform } from "../test/platform";
 import { params, person, uploadPdf } from "../test/flows";
-import { TAUNT_BONUS, TAUNT_METER } from "./arena";
+import { gameScript, serverTest, startFight } from "../test/server";
 
 let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
-let n = 0;
 const BIO = [{ page: 1, text: "Graph algorithms. Breadth first search visits neighbours level by level." }];
-function script(m: ChatMessage[]) {
-  const all = m.map((x) => x.content).join("\n");
-  if (all.includes("battle game")) {
-    return JSON.stringify({ questions: Array.from({ length: 6 }, (_, i) => {
-      n++;
-      return { question: `Battle question ${n}?`, options: ["BFS", "DFS", "DP", "Sort"], correct_answer: "BFS", explanation: "Levels.", concept: `concept ${n % 3}`, difficulty: ["easy", "medium", "hard"][i % 3] };
-    }) });
-  }
-  return JSON.stringify({ title: "Lord of Mazes" });
-}
 
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  mail = fakeMailer(true);
-  setMailerForTests(mail);
-  setSearchForTests({ embedder: fakeEmbedder(), vectors: fakeVectors() });
-  trackBackgroundForTests(true);
-  for (const [k, v] of Object.entries({ ...SETTINGS, ...AI_ENV })) vi.stubEnv(k, v as string);
-  setLlmFactoryForTests(fakeLlms({ "*": script }).factory);
-}, 60_000);
-afterEach(async () => {
-  await settleBackground();
-  trackBackgroundForTests(false);
-  setEnvForTests(null); setMailerForTests(null); setSearchForTests(null); setLlmFactoryForTests(null);
-  vi.unstubAllEnvs();
-  await p?.dispose();
-});
+const world = serverTest({ script: gameScript() });
+beforeEach(() => { ({ p, mail } = world); });
 
 const db = () => p.env.DB;
 const uid = async (b: Browser) => {
@@ -59,12 +27,12 @@ const uid = async (b: Browser) => {
   return Number((await ctx.auth.api.getSession({ headers: req.headers }))!.user.id);
 };
 const start = async (b: Browser, id: string) =>
-  json(await battles.POST(b.request("/api/v1/arena/battles", { body: { session_id: id, topic: "graph algorithms", difficulty: "easy" } })));
+  startFight(b, { session_id: id, topic: "graph algorithms", difficulty: "easy" });
 const doTaunt = (b: Browser, id: string) => tauntRoute.POST(b.request(`/api/v1/arena/battles/${id}/taunt`, { body: {} }), params({ id }));
 async function win(b: Browser, id: string) {
   await db().prepare("UPDATE arena_battles SET boss_json = json_set(boss_json, '$.current_hp', 1), boss_hp = 1, shield = 0 WHERE id = ?").bind(id).run();
   const q = await json(await question.GET(b.request(`/api/v1/arena/battles/${id}/question?move=strike`), params({ id })));
-  return json(await answerRoute.POST(b.request(`/api/v1/arena/battles/${id}/answer`, { body: { question_id: q.question.id, answer: "BFS" } }), params({ id })));
+  return json(await answerRoute.POST(b.request(`/api/v1/arena/battles/${id}/answer`, { body: { question_id: q.question.id, answer: "ATP" } }), params({ id })));
 }
 
 describe("the taunt", () => {
@@ -74,8 +42,8 @@ describe("the taunt", () => {
     const s = await start(b, id);
     expect(s.battle).toMatchObject({ taunted: false, rage: false });
     const t = await json(await doTaunt(b, s.battle_id));
-    expect(t).toMatchObject({ ok: true, taunt: { meter_gain: TAUNT_METER, enraged: true, bonus_pct: 25 }, battle: { taunted: true, rage: true, phase: 2 } });
-    expect(t.battle.kit.meter).toBe(TAUNT_METER);
+    expect(t).toMatchObject({ ok: true, taunt: { meter_gain: 50, enraged: true, bonus_pct: 25 }, battle: { taunted: true, rage: true, phase: 2 } });
+    expect(t.battle.kit.meter).toBe(50);
     const again = await doTaunt(b, s.battle_id);
     expect(again.status).toBe(409);
     expect((await json(again)).error.code).toBe("taunt_used");
@@ -83,7 +51,7 @@ describe("the taunt", () => {
     await win(b, s.battle_id);
     const done = await json(await battleOne.GET(b.request(`/api/v1/arena/battles/${s.battle_id}`), params({ id: s.battle_id })));
     const paid = done.battle.rewards.boss_defeat;
-    expect(done.battle.result.taunt_bonus).toEqual({ xp: Math.round(paid.xp_gained * TAUNT_BONUS), coins: Math.round(paid.coins_gained * TAUNT_BONUS) });
+    expect(done.battle.result.taunt_bonus).toEqual({ xp: Math.round(paid.xp_gained * 0.25), coins: Math.round(paid.coins_gained * 0.25) });
     expect((await doTaunt(b, s.battle_id)).status).toBe(409);                        // the fight is over
   }, 60_000);
 

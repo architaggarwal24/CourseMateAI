@@ -72,7 +72,7 @@ Sign-up, sign-in, email codes, two-step sign-in, Google, and the admin page all 
 | `EMAIL_DAILY_CAP` | optional | Emails a day for the whole site (default 100). Also at most 5 codes an hour go to one address. |
 | `OLLAMA_API_KEY` (Secret) | optional | Ollama's cloud models as `ollama-cloud:<model>` (e.g. `ollama-cloud:gpt-oss:120b`), no tunnel needed. Key from ollama.com → Settings → Keys. |
 | `PASSWORD_BREACH_CHECK` | optional | `off` stops checking new passwords against Have I Been Pwned (on by default). |
-| `PASSWORD_HASH_ITERATIONS` | no | Default 20000, which fits the free plan's CPU limit. On Workers Paid, set `100000` (the most Workers allows). Each password is re-hashed at the user's next sign-in. |
+| `PASSWORD_HASH_ITERATIONS` | no | Default 20000, which fits the free plan's CPU limit. On Workers Paid, set `100000` (the most Workers allows). It applies to passwords set from then on. |
 
 **Making yourself the owner:**
 1. Set `OWNER_EMAIL`.
@@ -147,7 +147,7 @@ npx wrangler vectorize create-metadata-index coursemate-chunks --property-name=d
 
 Create the metadata index before uploading anything: vectors added earlier can't be filtered by document. Also give the GitHub deploy token **Account → Vectorize → Edit** and **Account → Workers AI → Read**.
 
-**Check:** `/api/system/status` shows `search: ok`. Then upload a PDF and try `/api/v1/documents/<id>/search?q=<a question>`, which lists the passages the chat would answer from.
+**Check:** `/api/system/status` shows `search: ok`. Then upload a PDF and ask the tutor something only it says: the answer cites its page.
 
 **Running it locally:** Workers AI and Vectorize only run on Cloudflare's network. `wrangler.jsonc` marks the Vectorize binding `"remote": true`, so `npm run dev` / `cf:preview` use the real `coursemate-chunks` index; run `npx wrangler login` once on that computer (and restart `npm run dev`). Without it an upload stops with "Couldn't save this PDF to the search index" and the log says `Binding VECTORS needs to be run remotely`. Dev PDFs get their own ids, so they never mix with real users' passages; deleting a PDF in dev removes its vectors. The tests use stand-ins (`src/server/test/search-fakes.ts`).
 
@@ -304,7 +304,7 @@ Local settings go in `.dev.vars` (copy `.dev.vars.example`); it's never committe
 
 ## Rules for the server code
 
-- **Routes** go in `src/app/api/v1/<area>/…/route.ts`. Anything else under `/api` is answered by `src/app/api/[...path]/route.ts` with a JSON 404. `src/lib/api/schema.test.ts` checks every path the client is typed for has a route.
+- **Routes** go in `src/app/api/v1/<area>/…/route.ts`. Anything else under `/api` is answered by `src/app/api/[...path]/route.ts` with a JSON 404. `src/lib/api/paths.test.ts` checks every path the client is typed for has a route.
 - **Errors** use `apiError()` (`src/server/errors.ts`): the same `{ error: { code, message, action, details } }` shape the UI already reads.
 - **Bindings** come from `getEnv()` (`src/server/env.ts`). Tests use a real local D1/R2 (`localPlatform()` in `src/server/test/platform.ts`) and start server test files with `/** @vitest-environment node */`.
 - **Migrations only add.** The deploy migrates before the new version goes live, so the version still serving must keep working. `src/server/migrations.test.ts` enforces this.

@@ -6,14 +6,13 @@ const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn
 vi.mock("@/lib/api", async (orig) => ({
   ...(await orig<typeof import("@/lib/api")>()),
   rawApi: { GET: api.GET, POST: api.POST },
-  claimQuest: api.claimQuest,
-  fetchHUD: api.fetchHUD,
 }));
-vi.mock("@/components/ui/Toast", () => ({ toast: toasts }));
+vi.mock("@/lib/game/api", async (orig) => ({ ...(await orig<typeof import("@/lib/game/api")>()), claimQuest: api.claimQuest, fetchHUD: api.fetchHUD }));
+vi.mock("@/lib/toast", () => ({ toast: toasts }));
 
 import { useHUDStore } from "./useHUD";
 import {
-  INVENTORY_TABS, afterEquipToggle, afterPurchase, afterUnequip, afterUse, isWearable, ownedItems, previewEquipped, useHeroStore,
+  INVENTORY_TABS, afterEquipToggle, afterPurchase, afterUse, isWearable, ownedItems, previewEquipped, useHeroStore,
   type ShopState,
 } from "./useHero";
 
@@ -75,25 +74,25 @@ function fakeServer(shop: ShopState) {
   return { get state() { return state; } };
 }
 
+/** The Hero area opens: the balance comes with the header (/hud), the items with /shop. */
+const openShop = () => Promise.all([useHUDStore.getState().refresh(), useHeroStore.getState().loadShop()]);
 const settle = () => vi.waitFor(() => expect(useHeroStore.getState().pending).toEqual({}));
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useHeroStore.getState().reset();
+  useHeroStore.setState(useHeroStore.getInitialState(), true);
   useHUDStore.setState({ guestMode: false, coins: 250, level: 6, quests: [], xp: 900, xpInto: 40, xpToNext: 100, _epoch: 0, _seq: 0 });
 });
 
 describe("pure shop updates", () => {
-  it("buying takes the coins, owns the item and redoes what is still affordable", () => {
-    const after = afterPurchase(makeShop(250), "hat_new", 200);
-    expect(after.coins).toBe(50);
+  it("buying owns the item and redoes what is still affordable", () => {
+    const after = afterPurchase(makeShop(250), "hat_new", 50);
     expect(after.owned).toContain("hat_new");
     const hat = after.items.find((i) => i.id === "hat_new")!;
     expect(hat.owned).toBe(true);
     expect(hat.can_afford).toBe(false);                       // a non-consumable can't be bought twice
     expect(after.items.find((i) => i.id === "potion")!.can_afford).toBe(false);   // 60 > 50
-    expect(afterPurchase(makeShop(250), "hat_new", 200, false).coins).toBe(250);  // "Already owned": not charged
   });
 
   it("a consumable adds one to what is held", () => {
@@ -107,7 +106,7 @@ describe("pure shop updates", () => {
     const worn = afterEquipToggle(shop, shop.items[1], true);
     expect(worn.equipped.headgear).toBe("hat_new");
     expect(worn.items.filter((i) => i.category === "headgear" && i.equipped).map((i) => i.id)).toEqual(["hat_new"]);
-    expect(afterUnequip(worn, "headgear").equipped).toEqual({});
+    expect(afterEquipToggle(worn, shop.items[1], false).equipped).toEqual({});
   });
 
   it("the preview shows an item in its slot without wearing it", () => {
@@ -129,7 +128,7 @@ describe("pure shop updates", () => {
 describe("buying (the Done-when: coins, inventory and avatar preview update with no reload)", () => {
   it("updates coins, the inventory and the preview at once, from the answer, before any re-read", async () => {
     const server = fakeServer(makeShop(250));
-    await useHeroStore.getState().loadShop();
+    await openShop();
     expect(useHUDStore.getState().coins).toBe(250);
 
     // Try the hat on, then buy it.
@@ -145,7 +144,6 @@ describe("buying (the Done-when: coins, inventory and avatar preview update with
     await bought;
     const { shop, previewId } = useHeroStore.getState();
     expect(useHUDStore.getState().coins).toBe(50);                                   // header coins
-    expect(shop!.coins).toBe(50);                                                    // shop sidebar coins
     expect(ownedItems(shop).map((i) => i.id)).toContain("hat_new");                   // inventory
     expect(previewEquipped(shop, previewId)).toEqual({ headgear: "hat_new" });        // avatar preview keeps the item on
     expect(toasts.success).toHaveBeenCalledWith("New Hat bought");
@@ -158,7 +156,7 @@ describe("buying (the Done-when: coins, inventory and avatar preview update with
 
   it("an old answer arriving late never puts the old balance back", async () => {
     fakeServer(makeShop(250));
-    await useHeroStore.getState().loadShop();
+    await openShop();
 
     // A read that started BEFORE the purchase, and is answered after it, with the old coins.
     let answerOld!: (v: unknown) => void;
@@ -172,13 +170,12 @@ describe("buying (the Done-when: coins, inventory and avatar preview update with
     answerOld(res(makeShop(250)));
     await slowRead;
     expect(useHUDStore.getState().coins).toBe(50);
-    expect(useHeroStore.getState().shop!.coins).toBe(50);
     expect(ownedItems(useHeroStore.getState().shop).map((i) => i.id)).toContain("hat_new");
   });
 
   it("refuses without calling the server when it can't be afforded, or for a guest", async () => {
     fakeServer(makeShop(100));
-    await useHeroStore.getState().loadShop();
+    await openShop();
     const sword = useHeroStore.getState().shop!.items.find((i) => i.id === "sword")!;
     useHUDStore.setState({ coins: 100 });
     expect(await useHeroStore.getState().purchase(sword)).toBe(false);
@@ -191,7 +188,7 @@ describe("buying (the Done-when: coins, inventory and avatar preview update with
 
   it("when the game says no (HTTP 200, ok: false) nothing changes and the reason is shown", async () => {
     fakeServer(makeShop(250));
-    await useHeroStore.getState().loadShop();
+    await openShop();
     api.POST.mockResolvedValueOnce(res({ ok: false, reason: "Locked until Level 9" }));
     const hat = useHeroStore.getState().shop!.items.find((i) => i.id === "hat_new")!;
     expect(await useHeroStore.getState().purchase(hat)).toBe(false);
@@ -202,7 +199,7 @@ describe("buying (the Done-when: coins, inventory and avatar preview update with
 
   it("a failed request is a toast with the right action, not a raw message", async () => {
     fakeServer(makeShop(250));
-    await useHeroStore.getState().loadShop();
+    await openShop();
     api.POST.mockResolvedValueOnce(res({ error: { code: "internal_error", message: "boom", action: "retry" } }, false, 500));
     const hat = useHeroStore.getState().shop!.items.find((i) => i.id === "hat_new")!;
     expect(await useHeroStore.getState().purchase(hat)).toBe(false);
@@ -214,7 +211,7 @@ describe("buying (the Done-when: coins, inventory and avatar preview update with
 describe("equipping", () => {
   it("shows the change at once and the avatar everywhere follows", async () => {
     const server = fakeServer(makeShop(250));
-    await useHeroStore.getState().loadShop();
+    await openShop();
     const hat = useHeroStore.getState().shop!.items.find((i) => i.id === "hat_new")!;
     await useHeroStore.getState().purchase(hat);
     await flush();
@@ -238,7 +235,7 @@ describe("equipping", () => {
 
   it("puts the old look back when the server refuses", async () => {
     fakeServer(makeShop(250));
-    await useHeroStore.getState().loadShop();
+    await openShop();
     api.POST.mockResolvedValueOnce(res({ ok: false, reason: "You don't own this item" }));
     const hat = useHeroStore.getState().shop!.items.find((i) => i.id === "hat_new")!;
     expect(await useHeroStore.getState().equip(hat)).toBe(false);
@@ -248,7 +245,7 @@ describe("equipping", () => {
 
   it("emotes and potions are never worn: nothing is sent, nothing changes (emotes live on the victory wheel)", async () => {
     fakeServer(makeShop(250));
-    await useHeroStore.getState().loadShop();
+    await openShop();
     const before = useHeroStore.getState().shop!.equipped;
     for (const it of [item({ id: "emote_gg", category: "emote", owned: true }), item({ id: "potion", category: "potion", consumable: true, owned: true })]) {
       expect(await useHeroStore.getState().toggleEquip(it as never)).toBe(false);
@@ -261,7 +258,7 @@ describe("equipping", () => {
 
   it("unequip names the slot's item", async () => {
     const server = fakeServer(makeShop(250));
-    await useHeroStore.getState().loadShop();
+    await openShop();
     await useHeroStore.getState().unequip("headgear");
     await flush();
     expect(api.POST).toHaveBeenCalledWith("/shop/unequip", { body: { slot: "headgear" } });
@@ -273,7 +270,7 @@ describe("equipping", () => {
 describe("using an item and claiming a quest", () => {
   it("using a consumable takes one from the inventory at once", async () => {
     fakeServer(makeShop(250));
-    await useHeroStore.getState().loadShop();
+    await openShop();
     await useHeroStore.getState().purchase(useHeroStore.getState().shop!.items.find((i) => i.id === "potion")!);
     await flush();
     const potion = useHeroStore.getState().shop!.items.find((i) => i.id === "potion")!;
@@ -287,7 +284,7 @@ describe("using an item and claiming a quest", () => {
 
   it("claiming marks the quest and adds the reward to the header before the re-read", async () => {
     fakeServer(makeShop(250));
-    await useHeroStore.getState().loadShop();
+    await openShop();
     useHUDStore.setState({ quests: [{ quest_type: "q1", completed: 1, claimed: 0 }] });
     api.claimQuest.mockResolvedValueOnce({ ok: true, xp_gained: 30, coins_gained: 20 });
     api.fetchHUD.mockImplementation(async () => hudBody(270, [{ quest_type: "q1", completed: 1, claimed: 1 }]));
@@ -297,7 +294,6 @@ describe("using an item and claiming a quest", () => {
     expect(useHeroStore.getState().pending["quest:q1"]).toBe(true);                    // the button shows "Claiming..."
     await claimed;
     expect(useHUDStore.getState().coins).toBe(270);
-    expect(useHeroStore.getState().shop!.coins).toBe(270);                              // same balance in the shop
     expect(useHUDStore.getState().quests[0].claimed).toBe(1);
     expect(useHeroStore.getState().pending).toEqual({});
     expect(toasts.success).toHaveBeenCalledWith("Quest claimed", { description: "+30 XP, +20 coins", duration: 3000 });
@@ -305,9 +301,9 @@ describe("using an item and claiming a quest", () => {
 
   it("'Already claimed' is a success with the same end state", async () => {
     fakeServer(makeShop(250));
-    await useHeroStore.getState().loadShop();
+    await openShop();
     useHUDStore.setState({ quests: [{ quest_type: "q1", completed: 1, claimed: 0 }] });
-    api.claimQuest.mockResolvedValueOnce({ ok: false, reason: "Already claimed" });
+    api.claimQuest.mockResolvedValueOnce({ ok: false, reason: "Already claimed", already: true });
     api.fetchHUD.mockImplementation(async () => hudBody(250, [{ quest_type: "q1", completed: 1, claimed: 1 }]));
     expect(await useHeroStore.getState().claim("q1")).toBe(true);
     expect(useHUDStore.getState().quests[0].claimed).toBe(1);
@@ -316,7 +312,7 @@ describe("using an item and claiming a quest", () => {
 
   it("any other refusal is shown and the quest stays claimable", async () => {
     fakeServer(makeShop(250));
-    await useHeroStore.getState().loadShop();
+    await openShop();
     useHUDStore.setState({ quests: [{ quest_type: "q1", completed: 0, claimed: 0 }] });
     api.claimQuest.mockResolvedValueOnce({ ok: false, reason: "Quest not completed" });
     expect(await useHeroStore.getState().claim("q1")).toBe(false);
@@ -326,7 +322,7 @@ describe("using an item and claiming a quest", () => {
 
   it("a request error is a toast with a Retry that claims again", async () => {
     fakeServer(makeShop(250));
-    await useHeroStore.getState().loadShop();
+    await openShop();
     api.claimQuest.mockRejectedValueOnce(new Error("net"));
     expect(await useHeroStore.getState().claim("q1")).toBe(false);
     expect(toasts.apiError).toHaveBeenCalledWith(expect.any(Error), { onRetry: expect.any(Function) });
@@ -336,7 +332,7 @@ describe("using an item and claiming a quest", () => {
 describe("reconcile", () => {
   it("overlapping calls share one pass plus at most one more", async () => {
     fakeServer(makeShop(250));
-    await useHeroStore.getState().loadShop();
+    await openShop();
     api.GET.mockClear();
     await Promise.all([1, 2, 3, 4].map(() => useHeroStore.getState().reconcile()));
     expect(api.GET.mock.calls.length).toBeLessThanOrEqual(2);
@@ -345,12 +341,11 @@ describe("reconcile", () => {
 });
 
 describe("the HUD store drops a refresh that a local change has outdated", () => {
-  it("a refresh answered after markChanged does not overwrite the screen", async () => {
+  it("a refresh answered after it does not overwrite the screen", async () => {
     let answer!: (v: unknown) => void;
     api.fetchHUD.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
     const refreshing = useHUDStore.getState().refresh();
-    useHUDStore.setState({ coins: 5 });
-    useHUDStore.getState().markChanged();
+    useHUDStore.getState().patch({ coins: 5 });
     answer(hudBody(999));
     await refreshing;
     expect(useHUDStore.getState().coins).toBe(5);
@@ -370,15 +365,15 @@ describe("the HUD store drops a refresh that a local change has outdated", () =>
   });
 });
 
-// Performance pass (Stage P1): the sidebar's user menu and the Hero area (or Profile) both load the shop when the app
+// The sidebar's user menu and the Hero area (or Profile) both load the shop when the app
 // opens; they asked GET /shop twice at the same moment. A load already in flight is now shared.
 describe("loading the shop", () => {
   it("two loads at the same time ask once", async () => {
     fakeServer(makeShop(250));
     await Promise.all([useHeroStore.getState().loadShop(), useHeroStore.getState().loadShop()]);
     expect(api.GET.mock.calls.filter(([p]) => p === "/shop")).toHaveLength(1);
-    expect(useHeroStore.getState().shop!.coins).toBe(250);
-    expect(useHeroStore.getState().loading).toBe(false);
+    expect(useHeroStore.getState().shop!.items).toHaveLength(4);
+    expect(useHeroStore.getState().failed).toBe(false);
   });
 
   it("a load after the first one has answered asks again (the area opening later wants current data)", async () => {

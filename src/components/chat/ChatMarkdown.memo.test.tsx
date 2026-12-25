@@ -7,7 +7,7 @@ vi.mock("react-markdown", () => ({ default: ({ children }: { children: string })
 
 import ChatMarkdown from "./ChatMarkdown";
 
-// Performance pass (Stage P4): while an answer streams, the chat re-renders on every token; each earlier answer was
+// While an answer streams, the chat re-renders on every token; each earlier answer was
 // parsed again each time (remark + KaTeX + highlight), so a long conversation got slower with every word.
 describe("ChatMarkdown re-renders", () => {
   it("an answer whose text has not changed is not parsed again, even with a new onCite function", () => {

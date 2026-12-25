@@ -1,3 +1,6 @@
+export const isTyping = (t: EventTarget | null): boolean =>
+  t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+
 /**
  * Should a global keyboard shortcut (answer keys, move keys, flashcard arrows) ignore this key press?
  * Yes while the user is typing, while a modal / menu / listbox / tab list has the key, or while any modal dialog is open
@@ -5,9 +8,8 @@
  */
 export function shortcutBlocked(e: KeyboardEvent): boolean {
   if (e.ctrlKey || e.metaKey || e.altKey) return true;
-  const t = e.target instanceof HTMLElement ? e.target : null;
-  if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return true;
-  if (t?.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tablist"], [cmdk-root]')) return true;
+  if (isTyping(e.target)) return true;
+  if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tablist"], [cmdk-root]')) return true;
   return typeof document !== "undefined" && !!document.querySelector('[aria-modal="true"], [role="menu"][data-state="open"]');
 }
 
@@ -17,9 +19,6 @@ function isApple(): boolean {
   const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || "";
   return /mac|iphone|ipad|ipod/i.test(platform) || /Macintosh|iPhone|iPad/.test(navigator.userAgent);
 }
-
-/** The modifier's label for this keyboard: "⌘" on Apple, "Ctrl" elsewhere. */
-export const modKey = (): string => (isApple() ? "⌘" : "Ctrl");
 
 /** A shortcut as people read it: ["mod", "K"] -> "⌘K" on a Mac, "Ctrl+K" elsewhere. */
 export function shortcutLabel(keys: string[]): string {

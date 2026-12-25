@@ -1,4 +1,4 @@
-// Which model answers what (Stage 4.3; the same routes as backend/core_brains/model_router.py).
+// Which model answers what.
 //   small    Workers AI (WORKERS_AI_MODEL): boss lines, follow-up rewrites: free within the daily allowance
 //   fast     LLM_FAST, a cheap API model                 e.g. gemini:gemini-3.5-flash-lite
 //   strong   LLM_STRONG, for questions and answers        e.g. gemini:gemini-3.8-flash   (default: LLM_FAST)
@@ -6,11 +6,11 @@
 // A route is an ordered list of slots per plan and job: the first configured one answers, the next ones are the
 // fallbacks. MODEL_ROUTES_JSON overrides any of it, e.g. {"apprentice": {"strong": ["fast", "small"]}}.
 // An API slot needs its provider's key: GOOGLE_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY or NVIDIA_API_KEY.
-import { TIERS, type Tier } from "../account/plans";
+import { TIERS, type Tier } from "@/lib/account/plan-tiers";
 
 const JOBS = ["small", "strong"] as const;
 export type Job = (typeof JOBS)[number];
-const SLOTS = ["small", "fast", "strong", "premium"] as const;
+export const SLOTS = ["small", "fast", "strong", "premium"] as const;
 export type Slot = (typeof SLOTS)[number];
 
 export const DEFAULT_WORKERS_AI_MODEL = "@cf/google/gemma-4-26b-a4b-it";
@@ -38,7 +38,6 @@ export const KEY_ENV: Record<KeyedProvider, string> = {
 const ALIASES: Record<string, Provider> = { google: "gemini", anthropic: "claude", "nvidia-nim": "nvidia", ollamacloud: "ollama-cloud", "ollama-com": "ollama-cloud" };
 
 export interface Target {
-  slot: Slot;
   provider: Provider;
   model: string;
   /** The provider key (none for Workers AI). */
@@ -61,20 +60,22 @@ export function parseSpec(spec: string | undefined): { provider: Provider; model
   return { provider, model };
 }
 
+/** The settings a slot reads, in order: one that is not set falls back to the next. */
+export const SLOT_SETTINGS: Record<Slot, string[]> = {
+  fast: ["LLM_FAST"], strong: ["LLM_STRONG", "LLM_FAST"], premium: ["LLM_PREMIUM", "LLM_STRONG", "LLM_FAST"], small: ["WORKERS_AI_MODEL"],
+};
+
 /** The target a slot stands for here, or null when it isn't set up (no spec, or no key for its provider). */
 export function slotTarget(slot: Slot, env: Env = process.env): Target | null {
-  if (slot === "small") return { slot, provider: "workers-ai", model: (env.WORKERS_AI_MODEL || "").trim() || DEFAULT_WORKERS_AI_MODEL };
-  const names: Record<Exclude<Slot, "small">, string[]> = {
-    fast: ["LLM_FAST"], strong: ["LLM_STRONG", "LLM_FAST"], premium: ["LLM_PREMIUM", "LLM_STRONG", "LLM_FAST"],
-  };
-  for (const name of names[slot]) {
+  if (slot === "small") return { provider: "workers-ai", model: (env.WORKERS_AI_MODEL || "").trim() || DEFAULT_WORKERS_AI_MODEL };
+  for (const name of SLOT_SETTINGS[slot]) {
     const spec = parseSpec(env[name]);
     if (!spec) continue;
-    if (spec.provider === "workers-ai") return { slot, ...spec };
+    if (spec.provider === "workers-ai") return spec;
     if (spec.provider === "ollama") continue;                     // never for everyone
     const apiKey = (env[KEY_ENV[spec.provider]] || "").trim();
     if (!apiKey) continue;
-    return { slot, ...spec, apiKey };
+    return { ...spec, apiKey };
   }
   return null;
 }
@@ -95,9 +96,9 @@ function routeOverrides(env: Env): Partial<Record<Tier, Partial<Record<Job, Slot
   }
 }
 
-/** The targets to try, in order, for this plan and job. `capped`: the day's spend cap is reached, Workers AI only. */
-export function route(tier: Tier, job: Job, { capped = false, env = process.env }: { capped?: boolean; env?: Env } = {}): Target[] {
-  const slots = capped ? (["small"] as Slot[]) : routeOverrides(env)[tier]?.[job] ?? ROUTES[tier][job];
+/** The targets to try, in order, for this plan and job. */
+export function route(tier: Tier, job: Job, { env = process.env }: { env?: Env } = {}): Target[] {
+  const slots = routeOverrides(env)[tier]?.[job] ?? ROUTES[tier][job];
   const seen = new Set<string>();
   const out: Target[] = [];
   for (const s of slots) {

@@ -1,4 +1,4 @@
-/* The quest board (Stage Q1): quests as sealed scrolls. Flat: a rolled edge (thick top and bottom border), a wax seal
+/* The quest board: quests as sealed scrolls. Flat: a rolled edge (thick top and bottom border), a wax seal
    that cracks when the quest is done and splits when its reward is claimed. */
 .qboard { display: grid; gap: var(--space-6); }
 @media (min-width: 900px) { .qboard { grid-template-columns: minmax(0, 1fr) 18rem; align-items: start; } }
@@ -29,7 +29,7 @@
 .qscroll__seal { position: relative; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; color: var(--paint-white); }
 .qscroll__half {
   position: absolute; top: 0; width: 50%; height: 100%; background: var(--seal);
-  transition: transform 450ms cubic-bezier(.3,.7,.4,1), opacity 450ms ease;
+  transition: transform var(--break-ms) cubic-bezier(.3,.7,.4,1), opacity var(--break-ms) ease;
 }
 .qscroll__half--l { left: 0; border-radius: 999px 0 0 999px; }
 .qscroll__half--r { right: 0; border-radius: 0 999px 999px 0; }
@@ -53,9 +53,6 @@
 .qscroll__reward { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; }
 .qscroll__actions { display: flex; gap: var(--space-2); }
 .qscroll__done { font-size: 0.8rem; color: var(--color-text-secondary); }
-
-@media (prefers-reduced-motion: reduce) { .qscroll__half { transition: none; } }
-html.reduce-animations .qscroll__half { transition: none; }
 
 /* ── Phones (the mobile pass): tighter scrolls; the reward and the button share a row ─────────────────────────── */
 @media (max-width: 639.98px) {

@@ -1,10 +1,10 @@
-// The Scholar's desk around the Bestiary (round 7): what the side panels and the creature pages say, worked out from
+// The Scholar's desk around the Bestiary: what the side panels and the creature pages say, worked out from
 // the book's data (GET /bestiary) - the hunt record, the tier map, fight notes, and which pages were newly written or
 // unsealed since you last opened the book (the unlock rituals). Pure functions, so they're easy to test.
 import type { BestiaryEntry, BestiaryResponse } from "@/lib/arena/types";
+import { SILVER_WINS } from "./tiers";
+import { ROMAN } from "@/lib/game/format";
 
-const SILVER_WINS = 5;                       // server/game/tome.ts: bronze at a first win, silver at five, gold flawless/nightmare
-const ROMAN = ["", "I", "II", "III", "IV"];
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

@@ -1,14 +1,11 @@
-// Files attached to one tutor question (Files stage 3; the browser side is lib/chat/attachments.ts). Pictures go to
+// Files attached to one tutor question (the browser side is lib/chat/attachments.ts). Pictures go to
 // a model that can see them; documents and pasted text arrive as their text and are fenced as material (prompt-
 // injection guard), like the course passages. Nothing is stored: they are for this question only.
 import { HttpError } from "../http";
+import { imageDataOk, imageKindOk } from "../ai/images";
+import { MAX_ATTACHMENT_CHARS, MAX_ATTACHMENTS } from "@/lib/study/limits";
 
-const MAX_ATTACHMENTS = 5;
-const MAX_TEXT_CHARS = 40_000;
 const MAX_TOTAL_TEXT_CHARS = 120_000;
-/** Base64 of a picture shrunk to 1,600 px is well under 2 MB; this allows for a large PNG kept as it is. */
-export const MAX_IMAGE_BASE64 = 4_000_000;
-export const IMAGE_MIMES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 interface ImageIn { name: string; mime: string; data: string }
 interface TextIn { name: string; text: string }
@@ -30,13 +27,13 @@ export function readAttachments(raw: unknown): Attached {
     if (item.kind === "image") {
       const mime = String(item.mime ?? "");
       const data = typeof item.data === "string" ? item.data : "";
-      if (!(IMAGE_MIMES as readonly string[]).includes(mime)) throw bad("Pictures must be JPG, PNG or WebP.");
-      if (!data || data.length > MAX_IMAGE_BASE64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw bad("A picture is too large or unreadable. Attach a smaller one.");
+      if (!imageKindOk(mime)) throw bad("Pictures must be JPG, PNG or WebP.");
+      if (!imageDataOk(data)) throw bad("A picture is too large or unreadable. Attach a smaller one.");
       out.images.push({ name: cleanName(item.name, "Picture"), mime, data });
     } else if (item.kind === "text") {
       const text = typeof item.text === "string" ? item.text : "";
       if (!text.trim()) throw bad("An attached file has no text.");
-      if (text.length > MAX_TEXT_CHARS) throw bad(`An attached file is over ${MAX_TEXT_CHARS.toLocaleString("en-IN")} characters.`);
+      if (text.length > MAX_ATTACHMENT_CHARS) throw bad(`An attached file is over ${MAX_ATTACHMENT_CHARS.toLocaleString("en-IN")} characters.`);
       total += text.length;
       if (total > MAX_TOTAL_TEXT_CHARS) throw bad("The attached files are too long together. Attach fewer.");
       out.texts.push({ name: cleanName(item.name, "Attached text"), text });

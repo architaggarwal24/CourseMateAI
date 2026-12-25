@@ -43,14 +43,8 @@ html.reduce-animations .fx-spark { display: none; }
 /* Entrances that run from the first paint, in CSS, so server-rendered content never waits invisible for the
  * JavaScript to load (motion/react would render it at opacity 0 until hydration). Per element:
  * --fx-delay, --fx-dur, --fx-x, --fx-y. Reduced motion (OS or the in-app switch, globals.css) makes them instant. */
-.fx-rise {
-  animation: fx-rise var(--fx-dur, 600ms) var(--ease-out-expo) var(--fx-delay, 0ms) both;
-}
-@keyframes fx-rise {
-  from { opacity: 0; transform: translate(var(--fx-x, 0), var(--fx-y, 8px)); }
-}
 
-/* ── reward ceremonies (Stage R3) ──────────────────────────────────────────────────────────────────────────── */
+/* ── reward ceremonies ──────────────────────────────────────────────────────────────────────────── */
 .fx-coin-rain { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 90; image-rendering: pixelated; }
 .fx-ach { position: fixed; top: 0.75rem; left: 50%; transform: translateX(-50%); z-index: 95; width: min(92vw, 26rem); pointer-events: none; }
 .fx-ach__card {
@@ -74,8 +68,6 @@ html.reduce-animations .fx-spark { display: none; }
 .fx-level__reward { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin: 0; }
 @keyframes fx-hop { 50% { transform: translateY(-12px); } }
 @keyframes fx-pop { 0% { transform: scale(0.2); } 60% { transform: scale(1.5); } 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .fx-ach__medal, .fx-level__sprite, .fx-level__to { animation: none; } }
-html.reduce-animations :is(.fx-ach__medal, .fx-level__sprite, .fx-level__to) { animation: none; }
 
 /* ── "you've been upgraded" (UpgradeCeremony.tsx): a calm card in Study and Account, a pixel party in Hero ──── */
 .fx-up__body { display: grid; justify-items: center; gap: var(--space-3); text-align: center; }
@@ -113,10 +105,8 @@ html.reduce-animations :is(.fx-ach__medal, .fx-level__sprite, .fx-level__to) { a
 .fx-up--play .fx-up__body > :not(.fx-level__confetti) { position: relative; z-index: 3; }
 @keyframes fx-up-pop { 0% { transform: scale(0.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @keyframes fx-up-twinkle { 0% { opacity: 0; transform: scale(0.4); } 30% { opacity: 1; transform: scale(1.2); } 100% { opacity: 0; transform: scale(0.6) translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .fx-up__crest, .fx-up__spark { animation: none; } }
-html.reduce-animations :is(.fx-up__crest, .fx-up__spark) { animation: none; }
 
-/* ── the sound switch (Stage S1) ──────────────────────────────────────────────────────────────────────────── */
+/* ── the sound switch ──────────────────────────────────────────────────────────────────────────── */
 .sound-toggle {
   position: relative; display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none; cursor: pointer;
   color: var(--color-text); background: var(--color-elevated); border: 2px solid var(--color-border-strong);
@@ -127,5 +117,5 @@ html.reduce-animations :is(.fx-up__crest, .fx-up__spark) { animation: none; }
 /* music off: a slash across the note */
 .sound-toggle[data-kind="music"][data-off]::after { content: ""; position: absolute; width: 1.4rem; height: 2px; background: currentColor; transform: rotate(-45deg); }
 .sound-toggle:disabled { opacity: 0.6; cursor: default; }
-[data-theme="play"] .sound-toggle { border-radius: 0; box-shadow: 2px 2px 0 var(--px-ink, var(--paint-ink)); }
+[data-theme="play"] .sound-toggle { border-radius: 0; box-shadow: 2px 2px 0 var(--paint-ink); }
 [data-theme="play"] .sound-toggle:active { transform: translate(2px, 2px); box-shadow: none; }

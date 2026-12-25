@@ -1,4 +1,4 @@
-// Battle: write a deferred battle's questions (Stage 5: they are written while the player picks a champion).
+// Battle: write a deferred battle's questions (they are written while the player picks a champion).
 import { requireUser } from "@/server/context";
 import { rateLimit } from "@/server/http";
 import { api } from "@/server/route";

@@ -11,7 +11,7 @@ vi.mock("@/lib/sound/chip", async (orig) => {
 import HeroWorldFx from "./HeroWorldFx";
 import HeroScene, { dayTime, weatherOf } from "./HeroScene";
 import HeroSidebar from "./HeroSidebar";
-import PauseMenu from "./PauseMenu";
+import PauseMenu from "../play/PauseMenu";
 import { HERO_PREFS_DEFAULT, useHeroPrefs } from "@/hooks/useHeroPrefs";
 import { usePause } from "@/hooks/usePause";
 import { useHUDStore } from "@/hooks/useHUD";
@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-describe("the Hero world's switches (two worlds, Stage 4)", () => {
+describe("the Hero world's switches", () => {
   it("defaults: pixel cursor and menu sounds on, lobby music and scanlines off; saved in this browser; junk ignored", () => {
     useHeroPrefs.getState().load();
     expect(useHeroPrefs.getState()).toMatchObject({ cursor: true, menuSounds: true, lobbyMusic: false, scanlines: false, nudge: true });
@@ -78,7 +78,7 @@ describe("the Hero world's switches (two worlds, Stage 4)", () => {
   });
 });
 
-describe("the world behind the panel (two worlds, Stage 4)", () => {
+describe("the world behind the panel", () => {
   it("follows your clock, and your streak is its weather", () => {
     expect([4, 6, 12, 18, 22].map(dayTime)).toEqual(["night", "dawn", "day", "dusk", "night"]);
     const now = new Date(2026, 10, 12, 15);

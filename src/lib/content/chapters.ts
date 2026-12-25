@@ -1,4 +1,4 @@
-// Chapter pages (SEO pass, stage 4): one public page per syllabus chapter, with an original summary, flashcards
+// Chapter pages: one public page per syllabus chapter, with an original summary, flashcards
 // (Google's flashcard rich result: Education Q&A), a short quiz and common mistakes. Drafted with AI help, in our
 // own words (never NCERT's text, questions or diagrams), then checked by a person.
 //

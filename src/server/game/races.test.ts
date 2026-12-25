@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-// Security audit run 1: parallel requests from one player must not resolve one game action twice. An expedition
+// Parallel requests from one player must not resolve one game action twice. An expedition
 // choice is taken once, and one queued arena charge pays for one use.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { requestContext, setMailerForTests } from "../context";
@@ -7,8 +7,8 @@ import { setEnvForTests } from "../env";
 import { fakeMailer, SETTINGS } from "../test/auth-helpers";
 import { localPlatform, type LocalPlatform } from "../test/platform";
 import { person } from "../test/flows";
-import { choose } from "./expedition";
-import { applyBuff, consumeCharge } from "./progression";
+import { choose } from "./expedition-run";
+import { applyBuff, consumePotion } from "./progression";
 
 let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
@@ -63,8 +63,8 @@ describe("an arena charge", () => {
     const { id, ctx } = await player("vial@example.com", "vial");
     const c = await ctx();
     expect((await applyBuff(c, { id, tz: null } as never, "heal_1")).ok).toBe(true);
-    const used = await Promise.all([1, 2, 3].map(async () => consumeCharge(await ctx(), id, "heal_1")));
-    expect(used.filter((n) => n >= 0)).toHaveLength(1);
-    expect(await consumeCharge(c, id, "heal_1")).toBe(-1);
+    const used = await Promise.all([1, 2, 3].map(async () => consumePotion(await ctx(), id, "heal")));
+    expect(used.filter(Boolean)).toHaveLength(1);
+    expect(await consumePotion(c, id, "heal")).toBe(false);
   }, 60_000);
 });

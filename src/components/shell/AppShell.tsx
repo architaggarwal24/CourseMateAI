@@ -8,11 +8,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import ThemeScope from "@/components/ui/ThemeScope";
 import { areaOf, ROUTES } from "@/lib/routes";
-import { ErrorBoundary } from "./ErrorBoundary";
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 import NavSidebar from "./NavSidebar";
 import PortalTransition from "./PortalTransition";
 import FocusBar from "./FocusBar";
-import { TERMS_VERSION } from "@/lib/legal";
+import { needsTerms } from "@/lib/legal";
 import { useFocusMode } from "@/hooks/useFocusMode";
 import { useInRoom, useLook } from "@/hooks/useLook";
 import { applyLook, hasRoom, LOOK_EVENT } from "@/lib/look";
@@ -24,7 +24,7 @@ import dynamic from "next/dynamic";
 // The Hero world's own frame (its panel with the champion and the chiptune, the pause menu, its music and nudges)
 // loads only when you are in the Hero world: a Study page's script carries none of it (the Today speed pass).
 const HeroSidebar = dynamic(() => import("./HeroSidebar"));
-const PauseMenu = dynamic(() => import("./PauseMenu"), { ssr: false });
+const PauseMenu = dynamic(() => import("../play/PauseMenu"), { ssr: false });
 const HeroWorldFx = dynamic(() => import("./HeroWorldFx"), { ssr: false });
 const HealthyNudge = dynamic(() => import("./HealthyNudge"), { ssr: false });
 const LoreTip = dynamic(() => import("@/components/fx/LoreTip"), { ssr: false });
@@ -50,10 +50,10 @@ function BackToCurrent() {
 
 /**
  * The frame around Study, Hero and Account: the sidebar on desktop (it collapses to an icon rail), a tab bar along the
- * bottom on phones, the screen in between. Two worlds (the two-worlds UI): Study and Account keep the Study frame
+ * bottom on phones, the screen in between. Two worlds: Study and Account keep the Study frame
  * (light or dark, as chosen); the play pages are the Hero world, whose whole frame turns to Play - its own pixel
  * pause-menu panel (HeroSidebar), its own tab bar, the darker Ink - as if you stepped into another dimension.
- * It also keeps what the old home page kept for the whole session: the HUD refresh (and the review queue's due count).
+ * It also keeps the HUD (and the review queue's due count) fresh for the whole session.
  * ⌘K opens the command palette.
  */
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -65,7 +65,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // a room look dresses Study, Today and Account; in a `room` its dock takes the side panel's and the tab bar's place
   const roomy = hasRoom(pathname), dressed = useLook() !== "current" && roomy, today = pathname === ROUTES.today;
   const room = useInRoom() && dressed;
-  // Study's focus mode (two worlds, Stage 6): only in Study; crossing into the Hero world ends it
+  // Study's focus mode: only in Study; crossing into the Hero world ends it
   const focusOn = useFocusMode((s) => s.on) && !play && !(room && today);      // Today's room has its own clock: the dial on the desk
   useEffect(() => { if (play && useFocusMode.getState().on) useFocusMode.getState().exit(); }, [play]);
   // each world remembers the page you were on (the portal goes back there)
@@ -77,7 +77,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // (Offline is not signed out: the screen shows what it can, and the login page waits for a real "no".)
   const signedOut = !authLoading && !user && !unreachable;
   useEffect(() => {
-    if (signedOut) router.replace(ROUTES.loginNext(window.location.pathname + window.location.search));
+    if (signedOut) router.replace(ROUTES.loginFromHere());
   }, [signedOut, router]);
 
   // Starts GET /hud at once, alongside the sign-in check (AuthProvider reuses this request instead of asking again
@@ -87,9 +87,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // The review queue's due count (the Study badge): once signed in, and again when the user comes back to the tab or
   // the network comes back (the badge stays as it was meanwhile).
   // An account that still has to accept the current Terms sees only their dialog: the page behind it isn't rendered
-  // until they're accepted, so nothing can be used while the dialog's code loads (audit run 18).
-  const needsTerms = !!user && user.terms_version !== undefined && user.terms_version !== TERMS_VERSION;
-  const signedIn = !!user && !needsTerms;           // (the server refuses everything else until they're accepted, too)
+  // until they're accepted, so nothing can be used while the dialog's code loads.
+  const mustAccept = needsTerms(user);
+  const signedIn = !!user && !mustAccept;           // (the server refuses everything else until they're accepted, too)
   const loadReview = () => { void useReview.getState().load(); };
   useEffect(() => { if (signedIn) loadReview(); }, [signedIn]);
   useRevalidate(loadReview, signedIn);
@@ -100,7 +100,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {focusOn && <FocusBar />}
       {dressed && <ErrorBoundary fallback={<BackToCurrent />}><RoomFrame room={room} scene={!today} /></ErrorBoundary>}
       {play ? <ErrorBoundary quiet><HeroSidebar /></ErrorBoundary> : !room && <NavSidebar />}
-      <main id="main-content" tabIndex={-1} className="app-main" data-theme={play ? "play" : undefined}>
+      <main id="main-content" tabIndex={-1} className="app-main">
         {authLoading && !signedOut && !play ? (
           // Study: the page's shape while you're recognised (a heading and three cards), not a spinner in the middle
           <div className="app-skeleton" role="status" aria-busy="true">
@@ -117,7 +117,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               {play && !signedOut && <LoreTip />}
             </div>
           </div>
-        ) : needsTerms ? (
+        ) : mustAccept ? (
           <div className="app-skeleton" role="status" aria-label="Loading the Terms" aria-busy="true">
             <span className="app-skeleton__title" aria-hidden="true" />
             <span className="app-skeleton__line" aria-hidden="true" />
@@ -127,20 +127,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {!room && <BottomNav />}
       <CommandPalette />
       <PortalTransition world={play ? "hero" : "study"} />
-      {/* the extras load on their own; one that fails to download is simply missing (audit run 18) */}
+      {/* the extras load on their own; one that fails to download is simply missing */}
       <ErrorBoundary quiet>
         {play && user && <PauseMenu />}
         {play && <HeroWorldFx />}
         {play && user && <HealthyNudge />}
-        {/* reward ceremonies, from anywhere in the app (Stage R3) */}
+        {/* reward ceremonies, from anywhere in the app */}
         <CoinRain />
         <AchievementBanner />
         {user && <LevelUpCeremony />}
         {user && <UpgradeCeremony />}
       </ErrorBoundary>
-      {/* the Terms / Privacy Policy, accepted once (legal and trust pass): its code loads only for an account that
+      {/* the Terms / Privacy Policy, accepted once: its code loads only for an account that
           still has to accept them */}
-      {needsTerms && <TermsGate />}
+      {mustAccept && <TermsGate />}
     </div>
     </ThemeScope>
   );

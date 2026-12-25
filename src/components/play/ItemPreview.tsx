@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Play, X } from "@/components/ui/icons";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
+import PixelSprite from "@/components/pixel/PixelSprite";
+import EmoteStage from "@/components/champion/EmoteStage";
 import GearChips from "@/components/champion/GearChips";
 import ItemArt from "@/components/champion/ItemArt";
 import { useChampionLook } from "@/components/champion/useChampionLook";
@@ -13,27 +14,21 @@ import { studyBonuses } from "@/lib/game/bonuses";
 import { RARITY_LABEL, rarityClass, rarityOf } from "@/lib/game/rarity";
 import type { AnimName } from "@/lib/pixel/heroes";
 import { sfx } from "@/lib/sound/chip";
-import "@/components/arena/emotes.css";
 
 const ANIMS: { id: AnimName; label: string }[] = [{ id: "idle", label: "Idle" }, { id: "attack", label: "Attack" }, { id: "win", label: "Win" }];
 
 /** The item on the champion: worn gear and pets on the sprite, a title over it, an emote acted out, a potion on its own. */
 function Stage({ item }: { item: ShopItem }) {
-  const { hero, petId, petStage } = useChampionLook({ preview: true });
+  const { hero, pet } = useChampionLook({ preview: true });
   const [anim, setAnim] = useState<AnimName>("idle");
   const [take, setTake] = useState(0);
   useEffect(() => { setTake(Date.now()); setAnim(item.category === "weapon" ? "attack" : "idle"); }, [item.id, item.category]);
 
   if (item.category === "emote") {
-    const def = EMOTES[item.id];
     return (
       <>
         <div className="ipv__stage emote" data-kind="emote">
-          <div className="emote__stage" data-motion={def?.motion} key={take}>
-            {def && <p className="emote__bubble pixel-font">{def.bubble}</p>}
-            {def?.sparkle && <span className="emote__sparkles" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <i key={i} style={{ "--i": i } as React.CSSProperties} />)}</span>}
-            <PixelSprite hero={hero} pet={petId} petStage={petStage} anim={def?.anim ?? "win"} label={`${hero.name} acting out ${item.name}`} className="emote__sprite" />
-          </div>
+          <EmoteStage key={take} hero={hero} pet={pet} emote={EMOTES[item.id]} label={`${hero.name} acting out ${item.name}`} />
         </div>
         <Button size="sm" onClick={() => { sfx("emote"); setTake(Date.now()); }}><Play size={14} aria-hidden="true" />Play again</Button>
       </>
@@ -46,7 +41,7 @@ function Stage({ item }: { item: ShopItem }) {
     <>
       <div className="ipv__stage" data-kind="worn">
         {item.category === "title" && <p className="ipv__titlebar pixel-font">{item.name}</p>}
-        <PixelSprite key={`${anim}-${take}`} hero={hero} pet={petId} petStage={petStage} anim={anim} fidget={anim === "idle"}
+        <PixelSprite key={`${anim}-${take}`} hero={hero} pet={pet} anim={anim} fidget={anim === "idle"}
           label={`${hero.name}${item.category === "title" ? `, titled ${item.name}` : `, wearing ${item.name}`}`} className="ipv__sprite" />
       </div>
       <div className="champ-anims" role="group" aria-label="Animation">
@@ -109,7 +104,7 @@ export default function ItemPreview({ item, status, children }: { item: ShopItem
   return (
     <section ref={ref} className={`ipv ${rarityClass(rarity)}`} aria-label={`Preview: ${item.name}`} data-testid="item-preview" data-rarity={rarity}>
       <div className="ipv__head">
-        <p className="hero-label m-0">{isWearable(item) ? "Try it on" : item.category === "emote" ? "Victory emote" : "Item"}</p>
+        <p className="hero-label !m-0">{isWearable(item) ? "Try it on" : item.category === "emote" ? "Victory emote" : "Item"}</p>
         <Button size="sm" variant="ghost" icon aria-label="Close preview" title="Close (Esc)" onClick={() => setPreview(null)}><X size={16} aria-hidden="true" /></Button>
       </div>
       <Stage item={item} />

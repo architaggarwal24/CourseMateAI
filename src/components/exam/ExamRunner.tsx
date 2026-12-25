@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, useLayoutEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Clock, Flag, Send } from "@/components/ui/icons";
-import { Button, Modal, toast } from "@/components/ui";
-import { useCountdown } from "@/hooks/useCountdown";
+import { Button, Modal } from "@/components/ui";
+import { toast } from "@/lib/toast";
+import { useCountdown } from "@/hooks/useClock";
 import { ApiError } from "@/lib/api";
-import { shortcutBlocked } from "@/lib/keys";
 import { clock, saveExamAnswer, type Exam, type ExamQuestion } from "@/lib/study/exam";
+import { numberKeys, useKeys } from "@/hooks/useKeys";
 
 const MAX_KEY = 4;
+/** The longest a hand-in waits for answers still being saved. */
+const SAVE_WAIT_MS = 4000;
 
 /**
  * Taking an exam: one question at a time, a clock that never stops, no hints and no feedback. Answers are saved on
@@ -25,60 +28,55 @@ export default function ExamRunner({ exam, onSubmit, submitting }: { exam: Exam;
   const flagged = questions.filter((x) => x.flagged).length;
   const heading = useRef<HTMLHeadingElement>(null);
 
+  // Answers are saved one after the other, in the order they were picked, and the exam is handed in after the last of
+  // them (or a few seconds later, when the connection is gone).
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const handIn = useCallback(async () => {
+    await Promise.race([saving.current, new Promise((r) => setTimeout(r, SAVE_WAIT_MS))]);
+    onSubmit();
+  }, [onSubmit]);
+
   // the clock ran out: hand it in (the server grades whatever is saved even if this never arrives)
   const fired = useRef(false);
   useEffect(() => {
-    if (left === 0 && exam.seconds_left > 0 && !fired.current) {
+    if (left === 0 && !fired.current) {
       fired.current = true;
       toast.info("Time's up. Your exam was handed in.");
-      onSubmit();
+      void handIn();
     }
-  }, [left, exam.seconds_left, onSubmit]);
+  }, [left, handIn]);
 
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [index]);
 
   const patch = (i: number, change: Partial<ExamQuestion>) =>
     setQuestions((list) => list.map((x) => (x.index === i ? { ...x, ...change } : x)));
 
-  const save = async (i: number, change: { answer?: string; clear?: boolean; flagged?: boolean }, undo: Partial<ExamQuestion>) => {
-    try {
-      await saveExamAnswer(exam.id, i, change);
-    } catch (e) {
-      patch(i, undo);
+  /** Show a change at once and save it; one that isn't saved goes back, unless the student has changed it again since. */
+  const save = (i: number, change: { answer?: string; clear?: boolean; flagged?: boolean }, shown: Partial<ExamQuestion>, undo: Partial<ExamQuestion>) => {
+    patch(i, shown);
+    saving.current = saving.current.then(() => saveExamAnswer(exam.id, i, change)).catch((e: unknown) => {
+      const still = (x: ExamQuestion) => (Object.keys(shown) as (keyof ExamQuestion)[]).every((k) => x[k] === shown[k]);
+      setQuestions((list) => list.map((x) => (x.index === i && still(x) ? { ...x, ...undo } : x)));
       if (e instanceof ApiError && e.code === "exam_closed") { onSubmit(); return; }
       toast.apiError(e);
-    }
+    });
   };
 
   const pick = (option: string) => {
     if (!q || submitting) return;
     const before = { answer: q.answer };
-    if (q.answer === option) { patch(q.index, { answer: null }); void save(q.index, { clear: true }, before); }
-    else { patch(q.index, { answer: option }); void save(q.index, { answer: option }, before); }
+    if (q.answer === option) save(q.index, { clear: true }, { answer: null }, before);
+    else save(q.index, { answer: option }, { answer: option }, before);
   };
   const toggleFlag = () => {
     if (!q || submitting) return;
-    patch(q.index, { flagged: !q.flagged });
-    void save(q.index, { flagged: !q.flagged }, { flagged: q.flagged });
+    save(q.index, { flagged: !q.flagged }, { flagged: !q.flagged }, { flagged: q.flagged });
   };
   const go = (i: number) => setIndex(Math.max(0, Math.min(questions.length - 1, i)));
 
-  const live = useRef({ pick, toggleFlag, go, index, q, confirm });
-  live.current = { pick, toggleFlag, go, index, q, confirm };
-  // A layout effect: bound before the screen paints, so a key pressed the moment it shows is never missed.
-  useLayoutEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const l = live.current;
-      if (l.confirm || shortcutBlocked(e) || !l.q) return;
-      const n = ["1", "2", "3", "4"].indexOf(e.key);
-      if (n >= 0 && n < l.q.options.length) { e.preventDefault(); l.pick(l.q.options[n]); }
-      else if (e.key === "ArrowRight") { e.preventDefault(); l.go(l.index + 1); }
-      else if (e.key === "ArrowLeft") { e.preventDefault(); l.go(l.index - 1); }
-      else if (e.key.toLowerCase() === "f") { e.preventDefault(); l.toggleFlag(); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useKeys(confirm || !q ? {} : {
+    ...numberKeys(q.options, pick), ArrowRight: () => go(index + 1), ArrowLeft: () => go(index - 1), f: toggleFlag,
+  });
 
   if (!q) return null;
   const low = left <= 60;
@@ -135,7 +133,7 @@ export default function ExamRunner({ exam, onSubmit, submitting }: { exam: Exam;
       <Modal open={confirm} onClose={() => setConfirm(false)} title="Submit your exam?"
              actions={<>
                <Button onClick={() => setConfirm(false)}>Keep going</Button>
-               <Button variant="primary" loading={submitting} onClick={() => { setConfirm(false); onSubmit(); }}>Submit exam</Button>
+               <Button variant="primary" loading={submitting} onClick={() => { setConfirm(false); void handIn(); }}>Submit exam</Button>
              </>}>
         <p className="m-0 text-fg-2">
           {answered === questions.length ? "Every question has an answer." : `${questions.length - answered} of ${questions.length} questions have no answer yet.`}

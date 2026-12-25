@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mockApi } from "./fixtures/api";
 
-// The speed pass (BreakingBreach performance toolkit, fix 16): the page's HTML asks who you are (GET /auth/me) and
+// The page's HTML asks who you are (GET /auth/me) and
 // for the HUD while its JavaScript downloads, and the app's own requests reuse those answers: one request each.
 test("an app screen asks for /auth/me and /hud once each, starting with the HTML", async ({ page }) => {
   await mockApi(page);

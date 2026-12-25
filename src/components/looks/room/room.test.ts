@@ -1,12 +1,12 @@
 // @vitest-environment node
 // Lamplight's rules (DESIGN.md, sections 3, 4 and 10), read from its stylesheets.
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import postcss from "postcss";
 import { describe, expect, it } from "vitest";
+import { DESK_COLOR, DIM, LAMPLIGHT } from "@/lib/looks/room";
+import { offenders, read, sources, withoutCssComments } from "@/test/source";
 
-const read = (f: string) => readFileSync(join(__dirname, f), "utf8");
-const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
-const tokens = strip(read("tokens.css")), css = strip(read("room.css")), skin = strip(read("skin.css"));
+const room = (f: string) => withoutCssComments(read(`components/looks/room/${f}`));
+const tokens = room("tokens.css"), css = room("room.css"), skin = room("skin.css");
 
 const hex = (name: string) => tokens.match(new RegExp(`--lamp-${name}: (#[0-9a-f]{6})`))![1];
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -40,15 +40,31 @@ describe("Lamplight: words stay readable in the light and in the dark", () => {
     expect(ratio(rgb(hex("ink")), rgb(hex("brass")))).toBeGreaterThanOrEqual(4.5);
   });
   it("white on every book's cloth is at least 4.5:1", () => {
-    const cloths = read("art.tsx").match(/const CLOTHS = \[([^\]]+)\]/)![1].match(/#[0-9a-f]{6}/g)!;
+    const cloths = room("art.tsx").match(/const CLOTHS = \[([^\]]+)\]/)![1].match(/#[0-9a-f]{6}/g)!;
     expect(cloths.length).toBeGreaterThan(3);
     for (const c of cloths) expect(ratio([255, 255, 255], rgb(c)), c).toBeGreaterThanOrEqual(4.5);
   });
-  it("the focus ring shows: brass on the room, ink on paper", () => {
-    expect(tokens).toMatch(/--focus-ring-color: var\(--room-focus\)/);
-    expect(tokens).toMatch(/\.room-paper \{[^}]*--focus-ring-color: var\(--room-ink\)/);
-    expect(tokens).toMatch(/:is\(body, \[data-theme="study"\]\), \.night \.sheet \{[^}]*--focus-ring-color: var\(--room-ink\)/);
+  it("the brass focus ring shows on the wall and the desk", () => {
     for (const s of ["navy", "walnut"]) expect(ratio(rgb(hex("brass")), rgb(hex(s)))).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("Lamplight: what is written down twice says the same", () => {
+  // the room's code needs numbers before (or without) its stylesheet: the desks and the dark for the studio and for
+  // readable words, the first paint for a reload (components/shell/shell.css)
+  const shell = withoutCssComments(read("components/shell/shell.css"));
+  it("the desks' colours and how dark each hour is: lib/looks/room.ts and tokens.css", () => {
+    expect(DESK_COLOR.walnut).toBe(hex("walnut"));
+    const { walnut: _, ...custom } = DESK_COLOR;
+    for (const [desk, color] of Object.entries(custom)) expect(tokens, desk).toMatch(new RegExp(`\\[data-desk="${desk}"\\] \\{\\s*--room-desk: ${color};`));
+    expect(dims).toEqual([DIM.night, DIM.evening, DIM.day]);
+    expect(LAMPLIGHT).toMatchObject({ wall: hex("navy"), tint: hex("ivory"), light: hex("warm"), accent: hex("ink") });
+  });
+  it("the first paint has the room's wall, desk and the wall's height, on every screen size", () => {
+    expect(shell).toContain(`--lamplight-wall: ${hex("navy")}; --lamplight-desk: ${hex("walnut")};`);
+    const walls = [...css.matchAll(/--wall: ([\d.]+rem)/g)].map((m) => m[1]);
+    expect(walls).toHaveLength(2);
+    expect([...shell.matchAll(/data-room="today"\] \{ --look-wall-h: ([\d.]+rem)/g)].map((m) => m[1])).toEqual(walls);
   });
 });
 
@@ -58,10 +74,13 @@ describe("Lamplight: glass, motion and tokens", () => {
     expect(skin.replace(/--mm-\d: #[0-9a-f]{6};/g, "").match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) ?? []).toEqual([]);
   });
   it("skin.css only styles a dressed page: every rule needs the room's marks on <html> or the shell, or a room class", () => {
-    const rules = [...skin.replace(/@(?:media|keyframes)[^{]*\{/g, "").matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1].trim()).filter((r) => r && !/^(\d+%|from|to)/.test(r));
-    expect(rules.length).toBeGreaterThan(100);
-    const loose = rules.flatMap((r) => r.split(/,(?![^(]*\))/)).filter((r) => !/data-dressed|data-room|data-btn|data-frame|\.room-|html\.lite|\.ws-top/.test(r));
-    expect(loose).toEqual([]);
+    const loose: string[] = [];
+    postcss.parse(skin).walkRules((r) => {
+      const within = r.parent?.type === "rule" ? `${(r.parent as postcss.Rule).selector} ` : "";       // the skin nests one level
+      if (!/keyframes/.test((r.parent as postcss.AtRule).name ?? "")) loose.push(...r.selectors.map((one) => within + one));
+    });
+    expect(loose.length).toBeGreaterThan(100);
+    expect(loose.filter((r) => !/data-dressed|data-room|data-btn|data-frame|\.room-|html\.lite|\.ws-top/.test(r))).toEqual([]);
   });
   it("only the dock and the toasts are glass, and both turn solid in Lite mode and with reduced transparency", () => {
     const glass = [...css.matchAll(/([^{}]+)\{[^{}]*(?<!-webkit-)backdrop-filter:\s*blur/g)].map((m) => m[1].trim().split(/\s+/).pop());
@@ -86,9 +105,7 @@ describe("Lamplight: glass, motion and tokens", () => {
     for (const [, n] of css.matchAll(/font(?:-size)?:[^;}]*?(\d*\.?\d+)rem/g)) expect(Number(n)).toBeGreaterThanOrEqual(0.78);
   });
   it("renders only in the browser: nothing in the app imports a room file except through dynamic() (the drawings, which are plain SVG, aside)", () => {
-    const SRC = join(__dirname, "../../..");
-    const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : /\.tsx?$/.test(e.name) ? [join(d, e.name)] : []);
-    const hits = walk(SRC).filter((f) => !f.replace(/\\/g, "/").includes("components/looks/room/") && /from\s+["']@\/components\/looks\/room\/(?!art["'])/.test(readFileSync(f, "utf8")));
-    expect(hits).toEqual([]);
+    const outside = sources(/\.tsx?$/).filter((f) => !f.file.startsWith("components/looks/room/"));
+    expect(offenders(outside, /from\s+["']@\/components\/looks\/room\/(?!art["'])/)).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-// Sign-in defences on top of Better Auth's per-IP limits (security fix #5):
+// Sign-in defences on top of Better Auth's per-IP limits:
 //   * per account: after ACCOUNT_FAILS wrong passwords in ACCOUNT_WINDOW seconds, that account's password sign-in
 //     pauses until the window ends, whichever IPs the guesses come from. Counted per account, not per name typed, so
 //     the email and the username of one account share the count. A right password or a password reset clears it.
@@ -51,7 +51,7 @@ async function accountKey(db: Db, path: string, body: Record<string, unknown>): 
   return u ? `signin-fail:${u.email.toLowerCase()}` : `signin-fail:u:${name}`;
 }
 
-// ── an emailed code proves the mailbox, not the account (security audit run 1) ─────────────────────────────────────
+// ── an emailed code proves the mailbox, not the account ─────────────────────────────────────
 // Verifying an address never signs anyone in (emailVerification.autoSignInAfterVerification is off in ./index.ts), an
 // address that is already verified can't be verified again, and a first verification of an account that has a
 // password needs that password too (sent as `password` alongside the code), unless the request comes from that
@@ -59,7 +59,7 @@ async function accountKey(db: Db, path: string, body: Record<string, unknown>): 
 // it OWNER_EMAIL's rights) the moment the victim proved the mailbox, and an email-only sign-in would skip two-step.
 // The before-hook below notes what the request carried; checkFirstVerification runs once Better Auth has accepted the
 // code (emailVerification.beforeEmailVerification), so a wrong password is never told apart from a wrong code.
-// The note is kept against the request object itself (audit run 2): keyed by email, a second request for the same
+// The note is kept against the request object itself: keyed by email, a second request for the same
 // address could swap its own password in while the real holder's verification was in flight.
 const VERIFY_PATH = "/email-otp/verify-email";
 const attempts = new WeakMap<Request, { email: string; password?: string; sessionUserId?: string }>();
@@ -93,7 +93,7 @@ export function checkFirstVerification(db: Db) {
 export function authGuards({ db, breachCheck, log = logs.warn }: GuardOptions) {
   const before = createAuthMiddleware(async (ctx) => {
     const body = (ctx.body ?? {}) as Record<string, unknown>;
-    // a reset code comes only from the reset routes (audit run 3): this door sends verification codes and nothing else
+    // a reset code comes only from the reset routes: this door sends verification codes and nothing else
     if (ctx.path === "/email-otp/send-verification-otp" && body.type !== "email-verification") {
       throw new APIError("BAD_REQUEST", { code: "INVALID_OTP_TYPE", message: "Ask for a reset code on the password reset page." });
     }
@@ -152,7 +152,7 @@ export function authGuards({ db, breachCheck, log = logs.warn }: GuardOptions) {
 /** The real check against Have I Been Pwned (an error means it couldn't be checked). */
 export const pwnedCheck: BreachCheck = (password) => isPasswordCompromised(password);
 
-// ── how many codes go out (security fix #8, split by audit run 2) ────────────────────────────────────────────────
+// ── how many codes go out ────────────────────────────────────────────────
 // Better Auth already limits each code endpoint per IP. On top: at most MAIL_PER_ADDRESS codes an hour to one
 // address (whoever asks, from however many IPs), and EMAIL_DAILY_CAP emails a day for the whole site (default 100,
 // Resend's free daily allowance), so nobody can flood one inbox or use up the sending quota. Over either limit the
@@ -193,7 +193,7 @@ export function limitedMailer<M extends { canSend: boolean; send: (m: Mail) => P
         return;
       }
       // and at most MAIL_PER_ADDRESS_DAY a day to one address, so a few accounts of one's own can't take the day's cap
-      // with two-step codes (audit run 3)
+      // with two-step codes
       if (await bumpCounter(db, `mail-to-day:${to}`, 86_400) > MAIL_PER_ADDRESS_DAY) {
         log(`[coursemate-email] not sent: over ${MAIL_PER_ADDRESS_DAY} codes today for one address`);
         return;

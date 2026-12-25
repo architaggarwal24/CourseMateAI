@@ -3,7 +3,7 @@
 import { DropdownMenu } from "radix-ui";
 import { BookMarked, Check, ChevronsUpDown, FileText, FolderPlus, Trash2 } from "@/components/ui/icons";
 import ThemeScope from "@/components/ui/ThemeScope";
-import type { DocumentInfo } from "@/lib/api";
+import type { DocumentInfo } from "@/lib/study/documents";
 import type { Course } from "@/lib/study/courses";
 
 /**

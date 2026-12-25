@@ -1,4 +1,4 @@
-// The AI money limits, made so that no one can spend past them (Stage B1 of the budgets pass):
+// The AI money limits, made so that no one can spend past them (of the budgets pass):
 //   global          the daily spend cap (usage.ts: app_settings "ai_daily_cap_usd", never off, never above the ceiling)
 //   plan:<tier>     all users of a plan together, per day (e.g. the free plan's $0.25)
 //   user:<id>       one user, per day (the limit set for their plan)
@@ -24,10 +24,12 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "../db";
 import { aiBudget, aiWallet, appSettings, manaLedger } from "../db/schema";
 import { HttpError } from "../http";
-import { TIERS, nowIso, type Tier } from "../account/plans";
-import { CAP_KEY, capCeilingUsd, capFrom, costMicroUsd, dayOf, price, recordAnonymousCallQuery, recordCallQueries } from "./usage";
+import { TIERS, type Tier } from "@/lib/account/plan-tiers";
+import { CAP_KEY, capCeilingUsd, capFrom, costMicroUsd, price, recordAnonymousCallQuery, recordCallQueries } from "./usage";
 import { IMAGE_TOKENS, outputCeiling } from "./providers";
 import type { Target } from "./models";
+import { utcDay } from "../time";
+import { saveSetting } from "./settings";
 
 type Env = Record<string, string | undefined>;
 /** US dollars a day, or null for no limit at this level. */
@@ -96,8 +98,7 @@ export function checkBudgets(input: unknown, env: Env = process.env): Budgets {
 
 export async function saveBudgets(db: Db, b: Budgets): Promise<void> {
   const value = JSON.stringify(b);
-  await db.insert(appSettings).values({ key: BUDGETS_KEY, value, updatedAt: nowIso() })
-    .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedAt: nowIso() } });
+  await saveSetting(db, BUDGETS_KEY, value);
 }
 
 export interface Limits { capUsd: number; budgets: Budgets }
@@ -165,7 +166,7 @@ function overLimit(e: unknown): boolean {
  * A free call (worst 0) is always allowed and touches nothing.
  */
 export async function reserve(db: Db, scopes: Scope[], worstMicro: number, now = new Date(), wallet?: number): Promise<Hold | null> {
-  const day = dayOf(now);
+  const day = utcDay(now);
   if (worstMicro <= 0 || (!scopes.length && wallet === undefined)) return { day, worstMicro: 0, scopes: [] };
   if (scopes.some((s) => s.limitMicro < worstMicro)) return null;
   const stmts: BatchItem<"sqlite">[] = scopes.map((s) => db.insert(aiBudget)
@@ -246,7 +247,7 @@ export async function meterAnonymous(db: Db, call: Parameters<typeof recordAnony
 
 /** Admin: today's money per scope (plans, the free tools and the global cap; users are left out). */
 export async function budgetToday(db: Db, now = new Date()): Promise<Record<string, { spent_usd: number; reserved_usd: number }>> {
-  const rows = await db.select().from(aiBudget).where(and(eq(aiBudget.day, dayOf(now)), not(like(aiBudget.scope, "user:%")))).all();
+  const rows = await db.select().from(aiBudget).where(and(eq(aiBudget.day, utcDay(now)), not(like(aiBudget.scope, "user:%")))).all();
   return Object.fromEntries(rows.map((r) => [r.scope, { spent_usd: r.spentMicro / 1e6, reserved_usd: r.reservedMicro / 1e6 }]));
 }
 
@@ -257,7 +258,7 @@ export async function budgetToday(db: Db, now = new Date()): Promise<Record<stri
 export async function allowanceToday(db: Db, who: { id: number; owner: boolean; tier: Tier }, now = new Date(), env: Env = process.env) {
   const [settings, budget, wallet] = await db.batch([
     db.select().from(appSettings).where(inArray(appSettings.key, [CAP_KEY, BUDGETS_KEY])),
-    db.select().from(aiBudget).where(and(eq(aiBudget.scope, `user:${who.id}`), eq(aiBudget.day, dayOf(now)))),
+    db.select().from(aiBudget).where(and(eq(aiBudget.scope, `user:${who.id}`), eq(aiBudget.day, utcDay(now)))),
     db.select().from(aiWallet).where(eq(aiWallet.userId, who.id)),
   ]);
   const budgets = parseBudgets(settings.find((r) => r.key === BUDGETS_KEY)?.value, env);

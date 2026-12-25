@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { claimStudyStorage, clearStudyStorage } from "./sessions";
 
-// Security audit run 1: study sessions live in this browser's localStorage, so they must never outlast the account
+// Study sessions live in this browser's localStorage, so they must never outlast the account
 // that wrote them on a shared computer.
 afterEach(() => { localStorage.clear(); sessionStorage.clear(); });
 
@@ -15,6 +15,7 @@ const seed = () => {
   sessionStorage.setItem("cmai_arena_session", "doc-a");
   sessionStorage.setItem("other_tab_state", "x");
   localStorage.setItem("cmai_appearance", '{"theme":"dark"}');                    // a device setting: stays
+  localStorage.setItem("cmai_level_seen", "7");                                    // what the account has seen
   localStorage.setItem("other_app", "x");
 };
 

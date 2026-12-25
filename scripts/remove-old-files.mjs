@@ -1,11 +1,12 @@
 // One-off cleanup: files later stages replaced or removed. Unzipping updates cannot delete files,
 // so run this once from the repo root:   node scripts/remove-old-files.mjs
-// Safe to run again: missing files are skipped. (PostCSS config is checked and repaired by scripts/doctor.mjs.)
+// Safe to run again: missing files are skipped.
+// The list: every file a hand-over deletes or moves (git diff --name-only --diff-filter=D --no-renames <last one> HEAD).
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const OLD = [
-  // Redesign Stage 1: headings moved to Fraunces; the wordmark keeps a 4 KB cut of Bricolage (BricolageGrotesque-wordmark.woff2)
+  // headings moved to Fraunces; the wordmark keeps a 4 KB cut of Bricolage (BricolageGrotesque-wordmark.woff2)
   "src/fonts/BricolageGrotesque-Variable.woff2",
   "src/components/arena/BossCanvas.tsx",   // dead code: breaks the type check (bossSize / drawBoss no longer exist)
   "tailwind.config.js",                    // Tailwind 4 reads its config from src/app/globals.css
@@ -13,7 +14,7 @@ const OLD = [
   "src/fonts/Inter-latin-variable.woff2",
   "src/fonts/LICENSE-Inter.txt",
   "undefined",                             // a stray screenshots folder
-  // Pixel arena (Stage C): the SVG boss, the 3D core and the old scene were replaced by src/lib/pixel
+  // Pixel arena: the SVG boss, the 3D core and the old scene were replaced by src/lib/pixel
   "src/components/arena/Scene.tsx",
   "src/components/arena/bosses.tsx",
   "src/components/arena/HeroSprite.tsx",
@@ -29,7 +30,7 @@ const OLD = [
   "src/components/AvatarDisplay.tsx",
   "src/components/AvatarFace.tsx",
   "src/components/PixelAvatar.tsx",
-  "src/components/PixelSprite.tsx",        // the old 16x16 item icon (the pixel sprite is components/arena/pixel/PixelSprite.tsx)
+  "src/components/PixelSprite.tsx",        // the old 16x16 item icon (the pixel sprite is components/pixel/PixelSprite.tsx)
   "src/components/avatarRendering.test.tsx",
   "src/components/hero/AvatarTab.tsx",     // -> components/play/ChampionTab.tsx
   // (the old components/hero/ForgeTab.tsx was listed here: a new ForgeTab.tsx, the Forge, took that path; it is now
@@ -73,7 +74,7 @@ const OLD = [
   "src/components/fx/usePointerVars.ts",
   // Performance pass: an empty leftover file
   "src/hooks/useApi.ts",
-  // Stage Q1: the quest board's scrolls (components/play/QuestScroll.tsx) replaced the old quest list
+  // the quest board's scrolls (components/play/QuestScroll.tsx) replaced the old quest list
   "src/components/QuestPanel.tsx",
   // The Bestiary lives in its own tab (the book); the arena tab no longer shows the creature grid
   "src/components/arena/pixel/Bestiary.tsx",
@@ -107,6 +108,83 @@ const OLD = [
   "src/test/soft-canvas.ts",               // the retired vector avatar's test canvas
   "scripts/restructure.mjs",               // the November layout move, run long ago
   "src/lib/arena/no-legacy.test.ts",       // -> no-raw-html.test.ts (it keeps the rule, not the history)
+  "src/components/ui/Tooltip.tsx",         // a kit component no screen used
+  // The untangling (December 2026): moved, merged into one place, or no longer used
+  "e2e/account-stage7.spec.ts",
+  "e2e/fixtures/api-key.json",
+  "e2e/fixtures/providers.json",
+  "e2e/hero-stage8.spec.ts",
+  "e2e/polish.spec.ts",
+  "e2e/public-stage9.spec.ts",
+  "e2e/qa-stage11.spec.ts",
+  "e2e/study-tools-stage6.spec.ts",
+  "scripts/doctor.mjs",
+  "src/app/api/v1/arena/gauntlets/active/route.ts",
+  "src/app/api/v1/arena/runs/leaderboard/route.ts",
+  "src/app/api/v1/documents/[id]/search/route.ts",
+  "src/app/api/v1/history/route.ts",
+  "src/app/api/v1/history/session/[id]/route.ts",
+  "src/components/arena/arena-v2.css",
+  "src/components/arena/emotes.css",
+  "src/components/arena/pixel/PixelArena.tsx",
+  "src/components/arena/pixel/PixelSprite.test.tsx",
+  "src/components/arena/pixel/PixelSprite.tsx",
+  "src/components/arena/pixel/Roster.tsx",
+  "src/components/arena/pixel/pixel.css",
+  "src/components/arena/pixel/useFighter.ts",
+  "src/components/chat/NotFoundCard.tsx",
+  "src/components/course/DeleteDocument.tsx",
+  "src/components/fx/motion.ts",
+  "src/components/history/session-meta.test.tsx",
+  "src/components/looks/room/RoomToday.tsx",
+  "src/components/pdf/file-uploader.css",
+  "src/components/play/SeasonBanner.tsx",
+  "src/components/shell/AccountNav.tsx",
+  "src/components/shell/DocumentHeader.tsx",
+  "src/components/shell/DropOverlay.tsx",
+  "src/components/shell/ErrorBoundary.test.tsx",
+  "src/components/shell/ErrorBoundary.tsx",
+  "src/components/shell/InsightMeter.tsx",
+  "src/components/shell/PauseMenu.test.tsx",
+  "src/components/shell/PauseMenu.tsx",
+  "src/components/shell/PortalLink.tsx",
+  "src/components/shell/StudyWorkspace.test.tsx",
+  "src/components/shell/StudyWorkspace.tsx",
+  "src/components/shell/SubNav.test.tsx",
+  "src/components/shell/SubNav.tsx",
+  "src/components/shell/ToolSheet.test.tsx",
+  "src/components/shell/ToolSheet.tsx",
+  "src/components/shell/VolumeKnob.test.tsx",
+  "src/components/shell/VolumeKnob.tsx",
+  "src/components/shell/drop-overlay.css",
+  "src/components/shell/overlays.test.ts",
+  "src/components/shell/palette-keys.ts",
+  "src/components/ui/kit-stage2.test.tsx",
+  "src/components/ui/kit-usage.test.ts",
+  "src/hooks/useCountdown.ts",
+  "src/hooks/useReviewSession.tsx",
+  "src/hooks/useSessions.test.ts",
+  "src/hooks/useSessions.ts",
+  "src/lib/account/upgrade-notice.ts",
+  "src/lib/api/generated/schema.d.ts",
+  "src/lib/api/index.test.ts",
+  "src/lib/api/schema.test.ts",
+  "src/lib/arena/no-raw-html.test.ts",
+  "src/lib/undo.tsx",
+  "src/server/account/plan-notices.test.ts",
+  "src/server/account/plans.ts",
+  "src/server/auth/account.ts",
+  "src/server/import-cycles.test.ts",
+  "src/server/study/addpages-race.test.ts",
+  "src/server/study/plan.ts",
+  "src/server/study/reupload-race.test.ts",
+  "src/styles/a11y.test.ts",
+  "src/styles/error-pattern.test.ts",
+  "src/styles/retro.css",
+  "src/styles/study-screens.test.ts",
+  "src/styles/ux-details.test.ts",
+  "src/test/locale.test.ts",
+  "src/types/index.ts",
 ];
 
 for (const rel of OLD) {

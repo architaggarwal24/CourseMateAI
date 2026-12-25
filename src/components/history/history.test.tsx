@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn(), dismiss: vi.fn() }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<typeof import("@/components/ui/Toast")>()), toast: toasts }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<typeof import("@/lib/toast")>()), toast: toasts }));
+
+const nav = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => nav }));
 
 import HistoryPanel from "@/components/history/HistoryPanel";
 import HistoryView from "@/components/history/HistoryView";
@@ -15,8 +18,10 @@ const seed = () => saveMetadata({
   c1: { type: "chat", preview: "What is ATP?", updated: hoursAgo(0), title: "bio.pdf" } as any,   // now: "Today" at any hour (1h ago is yesterday just after midnight)
   q1: { type: "quiz", preview: "cells, 3/5 answered", updated: hoursAgo(30) },
   n1: { type: "notes", preview: "key concepts, Normal", updated: hoursAgo(24 * 40) },
-  f1: { type: "flashcards", preview: "cells, 1/10", updated: hoursAgo(50) },
-  a1: { type: "arena", preview: "boss fight", updated: hoursAgo(2) },
+  f1: { type: "flashcards", preview: "cells, 1/10", updated: hoursAgo(50), doc: "course-1" },
+  // whatever an older version left behind is not listed
+  a1: { type: "arena", preview: "boss fight", updated: hoursAgo(2) } as any,
+  x1: { type: "constructor", preview: "boss fight", updated: hoursAgo(2) } as any,
 });
 beforeEach(() => { localStorage.clear(); seed(); });
 afterEach(cleanup);
@@ -60,11 +65,10 @@ describe("HistoryView", () => {
     expect(screen.getByText("What is ATP?")).toBeTruthy();
   });
 
-  it("opens a session in its own tool", () => {
-    const onNavigate = vi.fn();
-    render(<HistoryView onNavigate={onNavigate} />);
+  it("opens a session in its own tool, on what it was made on", () => {
+    render(<HistoryView />);
     fireEvent.click(screen.getByRole("button", { name: /Flashcards[\s\S]*cells, 1\/10/ }));
-    expect(onNavigate).toHaveBeenCalledWith("flashcards", "f1");
+    expect(nav.push).toHaveBeenCalledWith("/study?tab=flashcards&doc=course-1&session=f1");
   });
 
   it("deletes a session at once with an Undo toast; it is only removed for good when the window closes", async () => {
@@ -76,8 +80,7 @@ describe("HistoryView", () => {
     const [message, options] = toasts.success.mock.calls.at(-1)!;
     expect(message).toBe("Session deleted");
 
-    const undo = render(<>{options.action}</>);
-    fireEvent.click(undo.getByRole("button", { name: "Undo" }));
+    act(() => options.onUndo());
     expect(screen.getByText("cells, 3/5 answered")).toBeTruthy();                 // back
     await act(async () => { flushUndoables(); });
     expect(loadMetadata().q1).toBeTruthy();
@@ -98,7 +101,7 @@ describe("HistoryView", () => {
 
 describe("HistoryPanel", () => {
   it("starts on the tool's own tab, lists its sessions with icon, label and date, and switches tabs", () => {
-    render(<HistoryPanel activeMode="notes" onSelect={vi.fn()} onNew={vi.fn()} onClose={vi.fn()} />);
+    render(<HistoryPanel tool="notes" onSelect={vi.fn()} onNew={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole("tab", { name: "Notes" }).getAttribute("aria-selected")).toBe("true");
     const rows = screen.getAllByRole("listitem");
     expect(rows).toHaveLength(1);
@@ -111,33 +114,26 @@ describe("HistoryPanel", () => {
 
   it("selects, creates and closes", () => {
     const onSelect = vi.fn(), onNew = vi.fn(), onClose = vi.fn();
-    render(<HistoryPanel activeMode="chat" onSelect={onSelect} onNew={onNew} onClose={onClose} />);
+    render(<HistoryPanel tool="chat" onSelect={onSelect} onNew={onNew} onClose={onClose} />);
     fireEvent.click(screen.getByRole("button", { name: /What is ATP\?/ }));
-    expect(onSelect).toHaveBeenCalledWith("c1", "chat");
+    expect(onSelect).toHaveBeenCalledWith("c1");
     fireEvent.click(screen.getByRole("button", { name: "New" }));
     fireEvent.click(screen.getByRole("button", { name: "Close history" }));
     expect(onNew).toHaveBeenCalled(); expect(onClose).toHaveBeenCalled();
   });
 
-  it("deletes a session at once with an Undo toast", async () => {
-    render(<HistoryPanel activeMode="quiz" onSelect={vi.fn()} onNew={vi.fn()} onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
-    expect(screen.queryByText("cells, 3/5 answered")).toBeNull();
-    expect(loadMetadata().q1).toBeTruthy();
-    const [message, options] = toasts.success.mock.calls.at(-1)!;
-    expect(message).toBe("Session deleted");
-    const undo = render(<>{options.action}</>);
-    fireEvent.click(undo.getByRole("button", { name: "Undo" }));
-    expect(screen.getByText("cells, 3/5 answered")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
-    await act(async () => { flushUndoables(); });
-    expect(loadMetadata().q1).toBeUndefined();
+  it("another tool's session, or one of another course, opens where it belongs", () => {
+    const onSelect = vi.fn();
+    render(<HistoryPanel tool="chat" documentId="course-2" onSelect={onSelect} onNew={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("tab", { name: "All" }));
+    fireEvent.click(screen.getByRole("button", { name: /cells, 1\/10/ }));
+    expect(nav.push).toHaveBeenLastCalledWith("/study?tab=flashcards&doc=course-1&session=f1");
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it("shows the empty state for a mode with no sessions", () => {
     localStorage.clear();
-    render(<HistoryPanel onSelect={vi.fn()} onNew={vi.fn()} onClose={vi.fn()} />);
+    render(<HistoryPanel tool="chat" onSelect={vi.fn()} onNew={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText("No history yet")).toBeTruthy();
   });
 });

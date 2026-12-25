@@ -1,7 +1,4 @@
 // The side-by-side PDF viewer's helpers: lazy pdf.js, and finding a cited passage among a page's text items.
-import { API_BASE_URL } from "@/lib/api/client";
-
-export const documentFileUrl = (documentId: string) => `${API_BASE_URL}/documents/${encodeURIComponent(documentId)}/file`;
 
 /** pdf.js, loaded only when the viewer first opens (the legacy build runs on older Safari too). */
 export async function loadPdfJs() {

@@ -16,7 +16,8 @@ vi.mock("@/lib/study/pdf", () => ({
   }),
 }));
 
-import { PAGES_PER_BATCH, readDocument, readPdf, sendUpload, setPageImageForTests } from "./upload";
+import { readDocument, readPdf } from "./read-file";
+import { PAGES_PER_BATCH, sendUpload, setPageImageForTests } from "./upload";
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
 

@@ -6,6 +6,7 @@ import { Button, Card, Input } from "@/components/ui";
 import { requestPasswordReset, resetPassword } from "@/lib/auth/auth-api";
 import CodeField from "./CodeField";
 import { TurnstileSlot } from "./TurnstileSlot";
+import { PASSWORD_MIN, emailOk } from "@/lib/auth/rules";
 
 /** Forgot password: email -> a 6-digit code -> a new password. */
 export default function ResetPassword({ initialEmail = "", onDone, onCancel }: {
@@ -23,7 +24,7 @@ export default function ResetPassword({ initialEmail = "", onDone, onCancel }: {
 
   async function ask(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) { setError({ field: "email", message: "Enter your email" }); return; }
+    if (!emailOk(email.trim())) { setError({ field: "email", message: "Enter your email" }); return; }
     setBusy(true);
     setError(null);
     const r = await requestPasswordReset(email);
@@ -35,7 +36,7 @@ export default function ResetPassword({ initialEmail = "", onDone, onCancel }: {
   async function reset(e: React.FormEvent) {
     e.preventDefault();
     if (code.length !== 6) { setError({ field: "code", message: "Enter the 6-digit code from the email" }); return; }
-    if (password.length < 8) { setError({ field: "password", message: "Password must be at least 8 characters" }); return; }
+    if (password.length < PASSWORD_MIN) { setError({ field: "password", message: `Password must be at least ${PASSWORD_MIN} characters` }); return; }
     setBusy(true);
     setError(null);
     const r = await resetPassword(email, code, password);
@@ -61,7 +62,7 @@ export default function ResetPassword({ initialEmail = "", onDone, onCancel }: {
           <p className="text-sm text-fg-2" role="status">If {email.trim()} has an account, a code is on its way.</p>
           <CodeField value={code} onChange={(v) => { setCode(v); setError(null); }} error={error?.field === "code" ? error.message : undefined} />
           <Input label="New password" type={show ? "text" : "password"} name="password" value={password} autoComplete="new-password"
-            hint="At least 8 characters" error={error?.field === "password" ? error.message : undefined}
+            hint={`At least ${PASSWORD_MIN} characters`} error={error?.field === "password" ? error.message : undefined}
             onChange={(e) => { setPassword(e.currentTarget.value); setError(null); }}
             trailing={
               <Button variant="ghost" size="sm" icon onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"}>

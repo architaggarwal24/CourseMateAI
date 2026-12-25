@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
 import { Feather, Hammer, Lock, ShieldHalf, Sword } from "@/components/ui/icons";
 import { MOVES, MOVE_INFO, type Battle, type Move } from "@/lib/arena/types";
-import { shortcutBlocked } from "@/lib/keys";
 import Intent from "./Intent";
 import MechanicHud from "./MechanicHud";
+import { MOVE_RULES, percent } from "@/lib/arena/rules";
+import { useKeys } from "@/hooks/useKeys";
 
 const ICON: Record<Move, typeof Sword> = { strike: Sword, jab: Feather, heavy: Hammer, guard: ShieldHalf };
 
@@ -21,7 +22,7 @@ export default function MovePicker({ battle, onPick, disabled, repeat = null }: 
   repeat?: Move | null;
 }) {
   const focus = battle.focus ?? 0;
-  const heavyCost = battle.heavy_cost ?? 2;
+  const heavyCost = battle.heavy_cost ?? MOVE_RULES.heavy.cost;
   // locked by the creature (a Kraken's grab) or by an effect on you (a stun)
   const locked = new Set(battle.locked_moves ?? battle.mechanic?.locked_moves ?? []);
   const byEffect = (m: Move) => battle.effects?.find((e) => e.kind === "lock" && e.moves?.includes(m));
@@ -31,23 +32,11 @@ export default function MovePicker({ battle, onPick, disabled, repeat = null }: 
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
 
-  // Q W E R pick a move. One listener reading the latest props through a ref (no gap between re-renders).
   const again: Move = repeat && can(repeat) ? repeat : "strike";
-  const live = useRef({ disabled, onPick, can, again });
-  live.current = { disabled, onPick, can, again };
-  // A layout effect: bound as the screen appears, so a key pressed the moment it shows is never missed.
-  useLayoutEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const l = live.current;
-      if (l.disabled || shortcutBlocked(e)) return;
-      // Enter or Space: last turn's move again (a focused button answers its own key press)
-      if ((e.key === "Enter" || e.key === " ") && !(e.target instanceof HTMLButtonElement) && l.can(l.again)) { e.preventDefault(); l.onPick(l.again); return; }
-      const m = MOVES.find((x) => MOVE_INFO[x].key.toLowerCase() === e.key.toLowerCase());
-      if (m && l.can(m)) { e.preventDefault(); l.onPick(m); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useKeys(disabled ? {} : {
+    ...Object.fromEntries(MOVES.map((m) => [MOVE_INFO[m].key.toLowerCase(), can(m) && (() => onPick(m))])),
+    Enter: can(again) && (() => onPick(again)),                      // last turn's move
+  });
 
   return (
     <section className="arena-moves" aria-labelledby="arena-moves-title">
@@ -73,7 +62,7 @@ export default function MovePicker({ battle, onPick, disabled, repeat = null }: 
                 <span className="arena-move__tier">{info.tier}</span>
                 <span id={`arena-move-${m}`} className="arena-move__blurb">
                   {locked.has(m) ? (byEffect(m) ? `Locked: ${byEffect(m)!.name} (${byEffect(m)!.turns} more).` : `Locked: ${battle.boss.name} has it pinned.`)
-                    : m === "heavy" ? `180% damage. Costs ${heavyCost} Focus.` : info.blurb}
+                    : m === "heavy" ? `${percent(MOVE_RULES.heavy.mult)} damage. Costs ${heavyCost} Focus.` : info.blurb}
                   {m === "heavy" && !ok && !locked.has(m) && <> (you have {focus})</>}
                 </span>
                 <kbd className="kbd arena-move__key" aria-hidden="true">{info.key}</kbd>

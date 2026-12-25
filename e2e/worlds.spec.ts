@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { mockApi } from "./fixtures/api";
 
-// The two worlds: the Hero world's own touches (Stage 4 on).
+// The two worlds: the Hero world's own touches.
 
-test("Stage 4: the Hero world has its pixel cursor and its scene; Options switch on scanlines, kept after a reload", async ({ page }, info) => {
+test("the Hero world has its pixel cursor and its scene; Options switch on scanlines, kept after a reload", async ({ page }, info) => {
   const { unanswered } = await mockApi(page);
   await page.goto("/quests");
   const shell = page.locator(".app-shell");
@@ -15,7 +15,7 @@ test("Stage 4: the Hero world has its pixel cursor and its scene; Options switch
     await expect(scene).toHaveAttribute("data-weather", /clear|cloudy|rain/);
   }
   // Esc opens the pause menu once the page has hydrated; a press that lands before then does nothing, so try again
-  // until the menu is up (Stage 11: it timed out on a slower Windows machine)
+  // until the menu is up (it timed out on a slower Windows machine)
   const paused = page.getByRole("dialog", { name: "Paused" });
   await expect(async () => {
     if (!(await paused.isVisible())) await page.keyboard.press("Escape");
@@ -35,7 +35,7 @@ test("Stage 4: the Hero world has its pixel cursor and its scene; Options switch
   expect(unanswered).toEqual([]);
 });
 
-test("Stage 5: the bridges - reviews due and the weekly invasion in Hero; Insight and the invasion's hint in Study", async ({ page }) => {
+test("the bridges - reviews due and the weekly invasion in Hero; Insight and the invasion's hint in Study", async ({ page }) => {
   const { unanswered } = await mockApi(page);
   await page.goto("/quests");
   await expect(page.getByRole("region", { name: /reviews? awaits?/ })).toBeVisible();
@@ -50,7 +50,7 @@ test("Stage 5: the bridges - reviews due and the weekly invasion in Hero; Insigh
   expect(unanswered).toEqual([]);
 });
 
-test("Stage 6: Study's focus mode clears the frame and runs the clock; Study's accent colour sticks", async ({ page }) => {
+test("Study's focus mode clears the frame and runs the clock; Study's accent colour sticks", async ({ page }) => {
   test.skip(process.env.E2E_LOOK === "lamplight", "the Current look's focus button and accent; a room starts focus from its dial (lamplight.spec.ts)");
   const { unanswered } = await mockApi(page);
   await page.goto("/today");
@@ -65,7 +65,7 @@ test("Stage 6: Study's focus mode clears the frame and runs the clock; Study's a
   await expect(bar).toBeHidden();
   await page.goto("/account/settings");
   // the settings page is server-rendered first: a click that lands before React takes over does nothing, so try again
-  // until it takes (Stage 11; it failed now and then under load)
+  // until it takes (it failed now and then under load)
   await expect(async () => {
     await page.getByRole("radiogroup", { name: "Accent colour" }).getByRole("radio", { name: "Teal" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-accent", "teal", { timeout: 1000 });
@@ -75,7 +75,7 @@ test("Stage 6: Study's focus mode clears the frame and runs the clock; Study's a
   expect(unanswered).toEqual([]);
 });
 
-test("Stage 7: a season's banner on the hub and Today; the Adventurer card downloads as an image", async ({ page }) => {
+test("a season's banner on the hub and Today; the Adventurer card downloads as an image", async ({ page }) => {
   const { unanswered } = await mockApi(page);
   await page.goto("/arena");
   const banner = page.getByRole("region", { name: "Finals Week" });

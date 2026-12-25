@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Input, Select, Skeleton, toast } from "@/components/ui";
+import { Button, Input, Select, Skeleton } from "@/components/ui";
+import { toast } from "@/lib/toast";
 import { adminApi, type AiModels } from "@/lib/admin/admin-api";
 import TestConnection from "./TestConnection";
 

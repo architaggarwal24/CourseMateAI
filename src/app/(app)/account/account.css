@@ -1,6 +1,6 @@
 /* Account: a profile banner with live stats; settings with a section rail on wide screens. Tokens only. */
 
-/* Every account page shares one frame (Stage 7): the same width, gutters, title and lead line. */
+/* Every account page shares one frame: the same width, gutters, title and lead line. */
 .acct-page { width: 100%; max-width: 64rem; margin-inline: auto; padding: var(--space-6); display: grid; gap: var(--space-6); align-content: start; }
 .acct-title { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: var(--color-text); }
 .acct-lead { margin: var(--space-1) 0 0; font-size: 0.875rem; color: var(--color-muted); }
@@ -12,7 +12,7 @@
   .acct-signout__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
-/* the profile banner: one flat card on the elevated surface, with the accent wash as its one light (Stage 7) */
+/* the profile banner: one flat card on the elevated surface, with the accent wash as its one light */
 .profile-hero {
   position: relative; overflow: hidden;
   display: grid; gap: var(--space-5);
@@ -29,7 +29,6 @@
   padding: 4px;
 }
 .profile-hero__ring > * { border-radius: 50%; background: var(--color-surface-sunken); }
-.profile-hero__initial { display: grid; place-items: center; width: 100%; height: 100%; font-size: 2rem; font-weight: 700; }
 .profile-hero__name { margin: 0; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; }
 .profile-hero__handle { margin: 0; color: var(--color-muted); font-size: 0.9rem; }
 .profile-hero__xp { width: min(22rem, 100%); margin-top: var(--space-3); }
@@ -91,7 +90,6 @@
 .profile-link__text { display: grid; min-width: 0; flex: 1; }
 .profile-link__title { font-weight: 600; font-size: 0.9rem; }
 .profile-link__detail { color: var(--color-muted); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.profile-link__go { flex: none; color: var(--color-muted); }
 .profile-link:focus-visible { outline-offset: calc(-1 * var(--focus-ring-width)); }
 
 /* Account -> Trash (data-loss safety): one row per deleted PDF or course */

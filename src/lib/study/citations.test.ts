@@ -40,7 +40,7 @@ describe("finding the cited passage on a page", () => {
   });
 });
 
-// audit run 20: a format read back from a saved answer is used only if it is one of the known kinds
+// A format read back from a saved answer is used only if it is one of the known kinds
 describe("isDocFormat", () => {
   it("accepts the known kinds only", async () => {
     const { isDocFormat } = await import("./formats");

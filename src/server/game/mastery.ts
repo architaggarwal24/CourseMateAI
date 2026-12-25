@@ -4,16 +4,15 @@
 // Fight challenges are counted from what the fight recorded (kits.ts KitState.stats) when it ends; study challenges
 // count for the champion who is equipped when the studying happens.
 import { and, eq } from "drizzle-orm";
+import { MASTERY_XP_SHARE } from "@/lib/game/level";
 import type { RequestContext } from "../context";
 import { championChallenges } from "../db/schema";
-import { DEFAULT_CHAMPION, isChampion, type Champion } from "./content";
+import { DEFAULT_CHAMPION, HERO_ID, isChampion, type Champion } from "./content";
 import type { FightStat } from "./kits";
-import { LEVEL_XP } from "./kits";
+import { MAX_LEVEL_XP } from "./kits";
 import { getAvatar, getProgress, nowIso } from "./store";
 
-const XP_SHARE = 70;
 const CHALLENGE_SHARE = 5;
-const MAX_XP = LEVEL_XP[LEVEL_XP.length - 1];
 /** Mastery % at which a champion's passive can be learned by your hero, and the whole kit / style / look (100). */
 const PASSIVE_AT = 50;
 
@@ -65,7 +64,7 @@ export const CHALLENGES: Record<Champion, Challenge[]> = {
 };
 
 type Row = typeof championChallenges.$inferSelect;
-export interface ChallengeView { id: string; text: string; progress: number; target: number; done: boolean }
+interface ChallengeView { id: string; text: string; progress: number; target: number; done: boolean }
 export interface MasteryView { pct: number; challenges: ChallengeView[]; passive_learnable: boolean; complete: boolean }
 
 /** Mastery for one champion from its XP and its challenge rows. */
@@ -75,7 +74,7 @@ export function masteryOf(champion: Champion, xp: number, rows: Row[]): MasteryV
     const done = !!r?.doneAt;
     return { id: c.id, text: c.text, target: c.target, progress: done ? c.target : Math.min(c.target, r?.progress ?? 0), done };
   });
-  const pct = Math.min(100, Math.floor(XP_SHARE * Math.min(1, xp / MAX_XP) + CHALLENGE_SHARE * challenges.filter((c) => c.done).length));
+  const pct = Math.min(100, Math.floor(MASTERY_XP_SHARE * Math.min(1, xp / MAX_LEVEL_XP) + CHALLENGE_SHARE * challenges.filter((c) => c.done).length));
   return { pct, challenges, passive_learnable: pct >= PASSIVE_AT, complete: pct >= 100 };
 }
 
@@ -116,14 +115,14 @@ export function recordFight(ctx: RequestContext, userId: number, champion: strin
 }
 
 /** Studying counts for the equipped champion: a reviewed card, a quiz at 80%+, and the study streak. */
-export async function recordStudy(ctx: RequestContext, userId: number, event: StudyEvent | null, n = 1): Promise<string[]> {
+export async function recordStudy(ctx: RequestContext, userId: number, event: StudyEvent | null): Promise<string[]> {
   const a = await getAvatar(ctx, userId);
-  if (a.championId === "hero") return [];                     // your hero isn't a champion: nothing to master
+  if (a.championId === HERO_ID) return [];                     // your hero isn't a champion: nothing to master
   const champion: Champion = isChampion(a.championId) ? a.championId : DEFAULT_CHAMPION;
   const streak = (await getProgress(ctx, userId)).streakDays;
   return advance(ctx, userId, champion, (c, cur) => {
     if (c.streak) return Math.max(cur, streak);
-    if (event && c.study === event) return cur + n;
+    if (event && c.study === event) return cur + 1;
     return null;
   });
 }

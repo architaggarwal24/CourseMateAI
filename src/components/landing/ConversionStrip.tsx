@@ -1,7 +1,7 @@
 "use client";
 
 // The landing page's last word: the price, a choice of plan and one key on a sticky note, above the oversized wordmark. The
-// plans and prices come from the server's catalogue (src/server/account/plans.ts), never from copy.
+// plans and prices come from the server's catalogue (src/server/plans.ts), never from copy.
 import { useState } from "react";
 import ButtonLink from "@/components/ui/ButtonLink";
 import { ROUTES } from "@/lib/routes";

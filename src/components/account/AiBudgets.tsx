@@ -3,8 +3,10 @@
 // the free tools on the public pages. Past a budget, calls go to the free Workers AI model until midnight UTC. An
 // empty field is no limit at that level (the daily cap above still holds). The owner edits; other admins only see.
 import { useState } from "react";
-import { Button, Input, toast } from "@/components/ui";
-import { adminApi, TIER_OPTIONS, usd, type AiBudgets as Budgets, type AiReport, type Tier } from "@/lib/admin/admin-api";
+import { Button, Input } from "@/components/ui";
+import { toast } from "@/lib/toast";
+import { adminApi, TIER_OPTIONS, usd, type AiBudgets as Budgets, type AiReport } from "@/lib/admin/admin-api";
+import type { Tier } from "@/lib/account/plan-tiers";
 
 type Draft = { plan: Record<Tier, string>; user: Record<Tier, string>; tools: string };
 

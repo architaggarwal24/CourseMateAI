@@ -1,5 +1,6 @@
 import { pageMetadata } from "@/lib/site";
-import { OPERATOR, UPDATED } from "../legal";
+import { OPERATOR } from "../legal";
+import { TERMS_UPDATED as UPDATED } from "@/lib/legal";
 
 export const metadata = pageMetadata("/legal/terms");
 

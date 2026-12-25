@@ -1,30 +1,26 @@
 /** @vitest-environment node */
 // Admin AI control: models for everyone (saved in D1, over the LLM_* settings), each admin's own model for testing,
 // and Ollama on the admin's own computer during local development only.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, type Db } from "../db";
-import { localPlatform, type LocalPlatform } from "../test/platform";
-import { AI_ENV, fakeLlms } from "../test/ai-fakes";
+import { type LocalPlatform } from "../test/platform";
+import { fakeLlms } from "../test/ai-fakes";
 import { route } from "./models";
 import { generate, setLlmFactoryForTests } from "./run";
 import { DEFAULT_BUDGETS, saveBudgets } from "./budget";
 import { setCapUsd } from "./usage";
+import { serverTest } from "../test/server";
 import {
   aiSettings, checkOllamaUrl, effectiveEnv, ollamaBase, ollamaEnabled, ollamaModels, overrideTarget, providerStatus, saveOllamaUrl, saveOverride, saveSlots,
 } from "./config";
 
 let p: LocalPlatform;
 let db: Db;
+const world = serverTest();
 beforeEach(async () => {
-  p = await localPlatform();
+  ({ p } = world);
   db = getDb(p.env.DB);
-  for (const [k, v] of Object.entries(AI_ENV)) vi.stubEnv(k, v);
   await p.env.DB.prepare("INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (1, 'A', 'a@x.io', 1, 0, 0), (2, 'B', 'b@x.io', 1, 0, 0)").run();
-}, 60_000);
-afterEach(async () => {
-  setLlmFactoryForTests(null);
-  vi.unstubAllEnvs();
-  await p?.dispose();
 });
 
 const ctx = () => ({ db, env: { AI: {} } });
@@ -136,7 +132,7 @@ describe("Ollama on the live site, through an admin's tunnel", () => {
     expect(ollamaBase({}, "http://localhost:11434/v1")).toBe("http://localhost:11434");          // already saved that way
     expect(await saveOllamaUrl(db, 1, `${TUNNEL}/`)).toBe(TUNNEL);
     expect((await aiSettings(db, 1)).ollamaUrl).toBe(TUNNEL);
-    expect((await aiSettings(db, 2)).ollamaUrl).toBeNull();                       // each admin's own (security audit run 1)
+    expect((await aiSettings(db, 2)).ollamaUrl).toBeNull();                       // each admin's own
     expect((await aiSettings(db)).ollamaUrl).toBeNull();
     await saveOverride(db, 1, "ollama:my-custom-model:q4", process.env, TUNNEL);            // any model name
     expect(overrideTarget("ollama:my-custom-model:q4", process.env, TUNNEL)).toMatchObject({ provider: "ollama", model: "my-custom-model:q4", baseUrl: TUNNEL });
@@ -160,7 +156,7 @@ describe("Ollama on the live site, through an admin's tunnel", () => {
     expect((await generate(ctx(), student, "strong", [{ role: "user", content: "hi" }])).target.provider).not.toBe("ollama");
   });
 
-  it("another admin saving a tunnel never moves this admin's own model (security audit run 1)", async () => {
+  it("another admin saving a tunnel never moves this admin's own model", async () => {
     vi.stubEnv("NODE_ENV", "production");
     await saveOllamaUrl(db, 1, TUNNEL);
     await saveOverride(db, 1, "ollama:phi4", process.env, TUNNEL);

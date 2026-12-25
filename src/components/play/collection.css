@@ -48,7 +48,7 @@
 .ipv__stage .emote__stage { width: 11rem; height: 11rem; margin: -4.5rem 0 0 -5.5rem; }
 .ipv__titlebar {
   position: absolute; top: var(--space-3); left: 50%; transform: translateX(-50%); margin: 0; padding: 0.3rem 0.6rem; white-space: nowrap;
-  border: 2px solid var(--px-ink); background: var(--color-reward); color: var(--px-ink); font-size: 0.6rem; box-shadow: 3px 3px 0 0 var(--px-ink);
+  border: 2px solid var(--paint-ink); background: var(--color-reward); color: var(--paint-ink); font-size: 0.6rem; box-shadow: 3px 3px 0 0 var(--paint-ink);
 }
 .ipv .champ-anims { justify-self: center; }
 .ipv .champ-anims__btn[aria-pressed="true"] { color: var(--color-text); background: var(--color-elevated); box-shadow: inset 0 0 0 2px var(--color-reward); }
@@ -70,30 +70,11 @@
 .collection-title__name { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--color-text); font-family: var(--font-label); font-size: 1rem; letter-spacing: 0.03em; }
 .collection-title__desc { margin: var(--space-1) 0 0; color: var(--color-muted); font-size: 0.8125rem; }
 
-/* ── compact item tiles ─────────────────────────────────────────────────────────────────────────────────────── */
-.hero-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); gap: var(--space-3); }
-.hero-item { gap: var(--space-2); padding: var(--space-3); }
-.hero-item__top { min-height: 1.25rem; }
-.hero-item__open {
-  display: grid; gap: var(--space-1); justify-items: start; width: 100%; padding: 0; border: 0; background: none;
-  color: inherit; font: inherit; text-align: left;
-}
-button.hero-item__open { cursor: pointer; }
-.hero-item__open .hero-item__sprite { justify-self: center; min-width: 0; min-height: 0; width: 100%; height: 6rem; margin-bottom: var(--space-1); padding: var(--space-2); }
-button.hero-item__open:hover .hero-item__sprite { border-color: var(--color-reward); }
-.hero-item__name { font-size: 0.875rem; }
-.hero-item__desc { margin: 0; display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 0.75rem; line-height: 1.45; }
-.hero-item__gear { margin: 0; }
-.hero-item--preview { outline: 3px solid var(--color-reward); outline-offset: 2px; }
-.hero-item__actions { flex-direction: column; }
-.hero-item__actions > .ui-btn { width: 100%; }
-.hero-item__note { font-size: 0.75rem; }
-
 /* ── the filter strip: one framed row of options, the chosen one lit ─────────────────────────────────────────── */
 .px-filter {
   display: inline-flex; flex-wrap: wrap; gap: 3px; max-width: 100%; padding: 3px;
   border: 2px solid var(--px-rim, var(--color-border-strong)); background: var(--color-surface-sunken);
-  box-shadow: 3px 3px 0 0 var(--px-ink, var(--color-border));
+  box-shadow: 3px 3px 0 0 var(--paint-ink);
 }
 .px-filter__opt {
   position: relative; flex: none; display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.25rem; padding: 0 0.75rem;
@@ -102,7 +83,7 @@ button.hero-item__open:hover .hero-item__sprite { border-color: var(--color-rewa
 }
 .px-filter--lg .px-filter__opt { min-height: 2.6rem; font-size: 0.6rem; }
 .px-filter__opt:hover { color: var(--color-text); background: var(--color-elevated); }
-.px-filter__opt[aria-pressed="true"] { color: var(--color-on-accent); background: var(--color-accent); border-color: var(--px-ink, transparent); box-shadow: var(--px-bevel, none); }
+.px-filter__opt[aria-pressed="true"] { color: var(--color-on-accent); background: var(--color-accent); border-color: var(--paint-ink); box-shadow: var(--px-bevel, none); }
 .px-filter__opt[data-locked] { opacity: 0.7; }
 .px-filter__count { padding: 1px 0.35rem; border: 1px solid currentColor; font-size: 0.5rem; opacity: 0.85; }
 .px-filter__opt:focus-visible { outline: 2px solid var(--color-reward); outline-offset: 1px; }
@@ -115,7 +96,7 @@ button.hero-item__open:hover .hero-item__sprite { border-color: var(--color-rewa
 /* ── the loader: four blocks hopping in turn ───────────────────────────────────────────────────────────────── */
 .px-loader { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-8) var(--space-4); }
 .px-loader__blocks { display: flex; gap: 6px; height: 1.6rem; align-items: flex-end; }
-.px-loader__blocks i { width: 10px; height: 10px; border: 2px solid var(--px-ink, var(--color-border)); background: var(--color-accent); animation: px-hop 720ms steps(3, end) infinite; }
+.px-loader__blocks i { width: 10px; height: 10px; border: 2px solid var(--paint-ink); background: var(--color-accent); animation: px-hop 720ms steps(3, end) infinite; }
 .px-loader__blocks i:nth-child(2) { animation-delay: 120ms; background: var(--color-reward); }
 .px-loader__blocks i:nth-child(3) { animation-delay: 240ms; }
 .px-loader__blocks i:nth-child(4) { animation-delay: 360ms; background: var(--color-reward); }
@@ -124,20 +105,15 @@ button.hero-item__open:hover .hero-item__sprite { border-color: var(--color-rewa
 @keyframes px-hop { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-12px); } }
 @keyframes px-dots { from { width: 0; } to { width: 1.2em; } }
 
-@media (prefers-reduced-motion: reduce) {
-  .ipv, .px-loader__blocks i, .px-loader__text::after { animation: none; }
-}
-html.reduce-animations .ipv, html.reduce-animations .px-loader__blocks i { animation: none; }
-
 /* ── the Forge: a grid of tiles, the picked one in the side panel ───────────────────────────────────────────── */
 .forge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .forge-tile {
   display: grid; gap: var(--space-2); width: 100%; height: 100%; padding: var(--space-3); text-align: left; cursor: pointer;
   border: 2px solid var(--px-rim, var(--color-border-strong)); background: var(--color-elevated); color: var(--color-text);
-  box-shadow: 0 0 0 2px var(--px-ink, transparent), 4px 4px 0 0 var(--px-ink, transparent);
+  box-shadow: 0 0 0 2px var(--paint-ink), 4px 4px 0 0 var(--paint-ink);
   transition: transform 90ms steps(2, end), box-shadow 90ms steps(2, end);
 }
-.forge-tile:hover { transform: translate(-2px, -2px); box-shadow: 0 0 0 2px var(--px-ink, transparent), 6px 6px 0 0 var(--px-ink, transparent); }
+.forge-tile:hover { transform: translate(-2px, -2px); box-shadow: 0 0 0 2px var(--paint-ink), 6px 6px 0 0 var(--paint-ink); }
 .forge-tile--ready { border-color: var(--color-reward); }
 .forge-tile[aria-pressed="true"] { outline: 3px solid var(--color-reward); outline-offset: 2px; }
 .forge-tile__art { display: grid; place-items: center; height: 4.5rem; background: var(--color-surface-sunken); border: 2px solid var(--color-border); }
@@ -147,9 +123,9 @@ html.reduce-animations .ipv, html.reduce-animations .px-loader__blocks i { anima
 .forge-tile__tier { color: var(--color-reward); font-size: 0.6rem; }
 .forge-tile__tags { display: flex; flex-wrap: wrap; gap: 4px; min-height: 1.25rem; }
 .forge-pips { display: inline-flex; gap: 3px; }
-.forge-pips i { width: 8px; height: 8px; border: 2px solid var(--px-ink, var(--color-border)); background: var(--color-surface-sunken); }
+.forge-pips i { width: 8px; height: 8px; border: 2px solid var(--paint-ink); background: var(--color-surface-sunken); }
 .forge-pips i[data-on] { background: var(--color-reward); }
-.forge-bar { display: block; height: 0.6rem; border: 2px solid var(--px-ink, var(--color-border)); background: var(--color-border); overflow: hidden; }
+.forge-bar { display: block; height: 0.6rem; border: 2px solid var(--paint-ink); background: var(--color-border); overflow: hidden; }
 .forge-bar > span { display: block; height: 100%; background-color: var(--color-reward); background-image: var(--px-ticks, none); }
 .forge-bar--max > span { width: 100%; background-color: var(--color-accent-alt-text, var(--color-reward)); }
 
@@ -184,7 +160,7 @@ html.reduce-animations .ipv, html.reduce-animations .px-loader__blocks i { anima
 .profile__side { display: grid; gap: var(--space-5); min-width: 0; }
 .profile-box {
   display: grid; gap: var(--space-3); padding: var(--space-4); border: 2px solid var(--px-rim, var(--color-border-strong)); background: var(--color-elevated);
-  box-shadow: 0 0 0 2px var(--px-ink, transparent), 5px 5px 0 0 var(--px-ink, transparent);
+  box-shadow: 0 0 0 2px var(--paint-ink), 5px 5px 0 0 var(--paint-ink);
 }
 .profile-box .hero-label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .profile-box__empty, .profile-box__note { margin: 0; color: var(--color-muted); font-size: 0.8125rem; line-height: 1.5; }
@@ -205,17 +181,17 @@ html.reduce-animations .ipv, html.reduce-animations .px-loader__blocks i { anima
 .ach__pct { display: grid; justify-items: end; margin: 0 0 0 auto; color: var(--color-reward); font-size: 1.3rem; line-height: 1.1; }
 .ach__pct span { color: var(--color-muted); font-family: var(--font-sans); font-size: 0.6875rem; }
 .ach__filters { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-.ach__dot { width: 8px; height: 8px; border: 2px solid var(--px-ink, var(--color-border)); background: var(--rarity); }
+.ach__dot { width: 8px; height: 8px; border: 2px solid var(--paint-ink); background: var(--rarity); }
 .ach__body { flex: 1; overflow-y: auto; padding: var(--space-5); }
 .ach__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .ach-card {
   display: grid; gap: var(--space-3); align-content: start; padding: var(--space-4);
   border: 2px dashed var(--color-border-strong); background: var(--color-elevated);
 }
-.ach-card[data-unlocked] { border-style: solid; border-color: var(--rarity); box-shadow: 0 0 0 2px var(--px-ink, transparent), 4px 4px 0 0 var(--px-ink, transparent); }
+.ach-card[data-unlocked] { border-style: solid; border-color: var(--rarity); box-shadow: 0 0 0 2px var(--paint-ink), 4px 4px 0 0 var(--paint-ink); }
 .ach-card__top { display: flex; align-items: flex-start; gap: var(--space-3); }
 .ach-card__icon { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border: 2px solid var(--color-border); background: var(--color-surface-sunken); color: var(--color-muted); }
-.ach-card[data-unlocked] .ach-card__icon { background: var(--rarity); border-color: var(--px-ink, var(--rarity)); color: var(--px-ink, var(--color-surface)); }
+.ach-card[data-unlocked] .ach-card__icon { background: var(--rarity); border-color: var(--paint-ink); color: var(--paint-ink); }
 .ach-card__icon svg { width: 1.4rem; height: 1.4rem; }
 .ach-card__name { margin: 0; color: var(--color-text); font-size: 0.875rem; font-weight: 700; line-height: 1.3; }
 .ach-card:not([data-unlocked]) .ach-card__name { color: var(--color-text-secondary); }
@@ -227,7 +203,7 @@ html.reduce-animations .ipv, html.reduce-animations .px-loader__blocks i { anima
 .ach-card__reward { display: inline-flex; gap: var(--space-2); font-weight: 600; }
 
 /* a segmented bar, like an HP bar */
-.px-meter { display: block; height: 0.9rem; border: 2px solid var(--px-ink, var(--color-border)); background: var(--color-border); }
+.px-meter { display: block; height: 0.9rem; border: 2px solid var(--paint-ink); background: var(--color-border); }
 .px-meter > span { display: block; height: 100%; background-color: var(--color-reward); background-image: var(--px-ticks, none); }
 .px-meter--thin { height: 8px; }
 /* all seven (six champions and your hero) in one row when the page is wide enough */

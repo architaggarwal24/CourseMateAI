@@ -22,16 +22,16 @@ export const LORE_TIPS: string[] = [
 ];
 
 /**
- * A line of lore or a tip, changing every few seconds (Hero loading screens: the two worlds, Stage 3). It starts
+ * A line of lore or a tip, changing every few seconds (Hero loading screens). It starts
  * at a random line so each wait reads differently; it is quiet for screen readers (it is flavour, not news).
  */
-export default function LoreTip({ every = 5000 }: { every?: number }) {
+export default function LoreTip() {
   const [i, setI] = useState<number | null>(null);
   useEffect(() => {
     setI(Math.floor(Math.random() * LORE_TIPS.length));
-    const t = setInterval(() => setI((k) => ((k ?? 0) + 1) % LORE_TIPS.length), every);
+    const t = setInterval(() => setI((k) => ((k ?? 0) + 1) % LORE_TIPS.length), 5000);
     return () => clearInterval(t);
-  }, [every]);
+  }, []);
   if (i === null) return null;
   return (
     <p className="lore-tip" aria-hidden="true" data-testid="lore-tip">

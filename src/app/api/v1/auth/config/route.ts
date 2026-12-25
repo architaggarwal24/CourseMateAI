@@ -1,4 +1,4 @@
-import { authConfig } from "@/server/auth/account";
+import { authConfig } from "@/server/account/profile";
 import { api } from "@/server/route";
 
 export const dynamic = "force-dynamic";

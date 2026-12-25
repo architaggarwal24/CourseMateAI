@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { reducedMotion } from "@/components/fx/motion";
+import { reducedMotion } from "@/lib/motion";
 import type { RoomConfig } from "@/lib/looks/room";
 import { liteMode } from "@/lib/lite";
 import { deskSound } from "@/lib/sound/desk";

@@ -4,7 +4,7 @@ import { Minus, Plus } from "@/components/ui/icons";
 import { Button } from "@/components/ui";
 
 /**
- * How many (questions, cards): [-] a slider [value] [+] (Stage 6: one control for every tool that asks for a count,
+ * How many (questions, cards): [-] a slider [value] [+] (one control for every tool that asks for a count,
  * instead of a copy in each). The slider's filled part follows the value through --fill.
  */
 export default function CountField({ id, label, value, min, max, onChange, fewerLabel, moreLabel }: {

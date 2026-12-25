@@ -2,15 +2,15 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
+import PixelSprite from "@/components/pixel/PixelSprite";
 import { useChampion } from "@/hooks/useChampion";
 import { useHUDStore } from "@/hooks/useHUD";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { fetchBestiary, fetchBestiaryPage } from "@/lib/arena/api";
-import type { BestiaryEntry, BestiaryPage, BestiaryResponse, Move } from "@/lib/arena/types";
+import { MOVE_INFO, type BestiaryEntry, type BestiaryPage, type BestiaryResponse } from "@/lib/arena/types";
 import { LOST_PAGES, PAGES, SCRIBE, SEALED_LINES } from "@/lib/bestiary/content";
 import { heroById } from "@/lib/pixel/heroes";
-import { shortcutBlocked } from "@/lib/keys";
 import { tome, tomeCaps } from "@/fonts/tome";
 import Link from "next/link";
 import { ROUTES } from "@/lib/routes";
@@ -19,6 +19,9 @@ import {
 } from "@/lib/bestiary/desk";
 import { DeskProps, HuntRecordPanel, TierMapPanel } from "./DeskPanels";
 import "./book.css";
+import { ROMAN, minSec } from "@/lib/game/format";
+import { TIER_NAMES, TIER_OF, TIER_OPENS, TIERS } from "@/lib/bestiary/tiers";
+import { useKeys } from "@/hooks/useKeys";
 
 // ── pages ─────────────────────────────────────────────────────────────────────────────────────────────────────
 export type Leaf = { kind: "title" } | { kind: "contents" } | { kind: "art"; species: string } | { kind: "text"; species: string } | { kind: "end" };
@@ -34,19 +37,14 @@ export function spreads(all: Leaf[]): [Leaf, Leaf | null][] {
   return out;
 }
 
-const ROMAN = ["", "I", "II", "III", "IV"];
-const MOVE: Record<Move, string> = { strike: "Strike", jab: "Jab", heavy: "Heavy", guard: "Guard" };
 const MASTERY = { none: "", bronze: "Bronze seal", silver: "Silver seal", gold: "Gold seal" } as const;
-const mmss = (s: number | null) => (s === null ? "-" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
 
 /** The order of the book, and a visitor's view before (or without) the server's: tier I open. */
 function fallback(): BestiaryResponse {
-  const TIER: Record<string, number> = { minotaur: 1, cyclops: 1, oni: 1, kitsune: 1, naga: 2, rakshasa: 2, sphinx: 2, fenrir: 2, hydra: 3, kraken: 3, ammit: 3, simurgh: 4, jormungandr: 4 };
   const NAME: Record<string, [string, string]> = { minotaur: ["Minotaur", "Greek"], cyclops: ["Cyclops", "Greek"], oni: ["Oni", "Japanese"], kitsune: ["Kitsune", "Japanese"] };
-  const names = ["", "Beasts of the Wilds", "Tricksters and Hunters", "Ancient Horrors", "World-Enders"];
   return {
-    tiers: [1, 2, 3, 4].map((t) => ({ tier: t, name: names[t], open: t === 1, beaten: 0, total: Object.values(TIER).filter((x) => x === t).length, opens_next_at: t < 4 ? 2 : null })),
-    creatures: Object.keys(TIER).map((s) => ({ species: s, tier: TIER[s], open: TIER[s] === 1, met: false, defeated: false, name: NAME[s]?.[0] ?? null,
+    tiers: TIERS.map((t) => ({ tier: t, name: TIER_NAMES[t], open: t === 1, beaten: 0, total: Object.values(TIER_OF).filter((x) => x === t).length, opens_next_at: t < 4 ? TIER_OPENS : null })),
+    creatures: Object.keys(TIER_OF).map((s) => ({ species: s, tier: TIER_OF[s], open: TIER_OF[s] === 1, met: false, defeated: false, name: NAME[s]?.[0] ?? null,
       origin: NAME[s]?.[1] ?? null, teaser_topic: null, mastery: "none", record: null, bane: null })),
   };
 }
@@ -148,7 +146,7 @@ function ContentsPage({ data, goTo, pageOf }: { data: BestiaryResponse; goTo: (s
 const scaleText = (x: number, what: string, more: boolean) => (x === 1 ? `base ${what}` : `${more ? "+" : "−"}${Math.round(Math.abs(x - 1) * 100)}% ${what}`);
 
 /**
- * A creature's sketch, alive (round 7): drawn in brown ink on the page, it takes its colours when you point at it,
+ * A creature's sketch, alive: drawn in brown ink on the page, it takes its colours when you point at it,
  * and tapping it provokes it into a strike. Only on the open page (not on a leaf that's turning).
  */
 function LiveSketch({ c }: { c: BestiaryEntry }) {
@@ -196,7 +194,7 @@ function ArtPage({ c, nextTierHint, live, canHunt }: { c: BestiaryEntry; nextTie
       <dl className="tome-record" aria-label="Your record">
         <div><dt>Fights</dt><dd>{r?.fights ?? 0}</dd></div>
         <div><dt>Victories</dt><dd>{r?.wins ?? 0}</dd></div>
-        <div><dt>Best time</dt><dd>{mmss(r?.best_seconds ?? null)}</dd></div>
+        <div><dt>Best time</dt><dd>{typeof r?.best_seconds === "number" ? minSec(r.best_seconds) : "-"}</dd></div>
         <div><dt>Best aim</dt><dd>{r?.best_accuracy !== null && r?.best_accuracy !== undefined ? `${r.best_accuracy}%` : "-"}</dd></div>
       </dl>
       {c.stats && (
@@ -217,20 +215,21 @@ function ArtPage({ c, nextTierHint, live, canHunt }: { c: BestiaryEntry; nextTie
   );
 }
 
-/** The unlock rituals (round 7): a newly written page burns its ink in; a newly unsealed tier's wax seal cracks. */
+/** The unlock rituals: a newly written page burns its ink in; a newly unsealed tier's wax seal cracks. */
 function Ritual({ kind, reduce, onDone }: { kind: "burn" | "seal"; reduce: boolean; onDone: () => void }) {
+  const ms = RITUAL_MS[kind], time = { "--ms": `${ms}ms` } as CSSProperties;
   useEffect(() => {
-    const t = setTimeout(onDone, reduce ? 0 : kind === "seal" ? RITUAL_MS.seal : RITUAL_MS.burn);
+    const t = setTimeout(onDone, reduce ? 0 : ms);
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (reduce) return null;
   return kind === "burn" ? (
-    <div className="tome-burn" aria-hidden="true"><span className="tome-burn__edge" /></div>
+    <div className="tome-burn" aria-hidden="true" style={time}><span className="tome-burn__edge" /></div>
   ) : (
-    <div className="tome-wax" aria-hidden="true"><span className="tome-wax__half" data-half="l" /><span className="tome-wax__half" data-half="r" /></div>
+    <div className="tome-wax" aria-hidden="true" style={time}><span className="tome-wax__half" data-half="l" /><span className="tome-wax__half" data-half="r" /></div>
   );
 }
-const RITUAL_MS = { burn: 2300, seal: 1700 } as const;
+const RITUAL_MS = { burn: 2200, seal: 1600 };
 
 function TextPage({ c, page, champion }: { c: BestiaryEntry; page: BestiaryPage | null; champion: string }) {
   const text = PAGES[c.species];
@@ -238,7 +237,7 @@ function TextPage({ c, page, champion }: { c: BestiaryEntry; page: BestiaryPage 
     return (
       <div className="tome-text tome-text--sealed">
         <p className="tome-sealed">This page is sealed.</p>
-        <p className="tome-sealed__line">Beat two creatures of the tier before it, and the wax will break.</p>
+        <p className="tome-sealed__line">Beat {TIER_OPENS} creatures of the tier before it, and the wax will break.</p>
       </div>
     );
   }
@@ -253,7 +252,7 @@ function TextPage({ c, page, champion }: { c: BestiaryEntry; page: BestiaryPage 
       <ul className="tome-tactics">
         <li>{text.tactic}</li>
         {bane && (bane.moves ? (
-          <li className="tome-bane"><span className="tome-label">Bane.</span> {bane.moves.map((m) => MOVE[m]).join(", then ")}: it staggers and loses its turn.</li>
+          <li className="tome-bane"><span className="tome-label">Bane.</span> {bane.moves.map((m) => MOVE_INFO[m].label).join(", then ")}: it staggers and loses its turn.</li>
         ) : (
           <li className="tome-bane tome-bane--clue"><span className="tome-label">Bane.</span> “{bane.clue}”{bane.found_alone ? " You found it; a win will write it in." : ""}</li>
         ))}
@@ -347,7 +346,7 @@ function Strip({ i, front, back, refs }: { i: number; front: ReactNode; back: Re
 
 function CurlLeaf({ front, back, single, refs, leafRef }: { front: ReactNode; back: ReactNode; single: boolean; refs: (HTMLDivElement | null)[]; leafRef: (el: HTMLDivElement | null) => void }) {
   return (
-    <div className="tome-leaf" data-single={single || undefined} ref={leafRef} aria-hidden="true" inert>
+    <div className="tome-leaf" data-single={single || undefined} ref={leafRef} aria-hidden="true" inert style={{ "--strips": STRIPS } as CSSProperties}>
       <Strip i={0} front={front} back={back} refs={refs} />
     </div>
   );
@@ -374,7 +373,7 @@ export default function BestiaryBook() {
   const guest = useHUDStore((s) => s.guestMode);
   const champion = useChampion((s) => s.championId);
   const wide = useMediaQuery("(min-width: 900px)");
-  const reduce = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const reduce = useReducedMotion();
   const [data, setData] = useState<BestiaryResponse>(fallback);
   const [details, setDetails] = useState<Record<string, BestiaryPage>>({});
   const [at, setAt] = useState(0);
@@ -504,16 +503,8 @@ export default function BestiaryBook() {
   const firstOfTier = useCallback((tier: number) => data.creatures.find((c) => c.tier === tier)?.species, [data.creatures]);
   const goToTier = useCallback((tier: number) => { const sp = firstOfTier(tier); if (sp) goTo(sp); }, [firstOfTier, goTo]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (shortcutBlocked(e)) return;
-      if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); flip(1); }
-      else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); flip(-1); }
-      else if (e.key === "Home") { e.preventDefault(); turnTo(wide ? 0 : 1); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [flip, turnTo, wide]);
+  const on = () => flip(1), back = () => flip(-1);
+  useKeys({ ArrowRight: on, PageDown: on, ArrowLeft: back, PageUp: back, Home: () => turnTo(wide ? 0 : 1) });
 
   // dragging a page: left turns forward, right turns back; let go past a third and it finishes the turn
   const onPointerDown = (e: React.PointerEvent) => {
@@ -564,7 +555,7 @@ export default function BestiaryBook() {
     ) : null;
     if (l.kind === "art") {
       const prev = data.tiers.find((t) => t.tier === c.tier - 1);
-      const hint = !c.open && prev ? `Beat ${prev.opens_next_at ?? 2} creatures of tier ${ROMAN[prev.tier]} to break this seal (${prev.beaten} so far).` : null;
+      const hint = !c.open && prev ? `Beat ${prev.opens_next_at ?? TIER_OPENS} creatures of tier ${ROMAN[prev.tier]} to break this seal (${prev.beaten} so far).` : null;
       return <Paper side={side} label={label} seed={seed} folio={folio}><ArtPage c={c} nextTierHint={hint} live={live} canHunt={live && !guest} />{ritual}</Paper>;
     }
     return <Paper side={side} label={label} seed={seed} folio={folio}><TextPage c={c} page={details[l.species] ?? null} champion={champion} />{ritual}</Paper>;

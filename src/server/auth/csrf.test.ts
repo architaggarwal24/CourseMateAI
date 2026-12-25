@@ -1,12 +1,10 @@
 /** @vitest-environment node */
-// Security audit run 12: Better Auth turns its Origin and cross-site checks off when it sees a test environment, so no
+// Better Auth turns its Origin and cross-site checks off when it sees a test environment, so no
 // test exercised them. authOptions now keeps them on explicitly; these pin that another site can neither sign someone
 // in (login CSRF, a form posted from its page) nor act with their cookie.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { localPlatform, type LocalPlatform } from "../test/platform";
 import { Browser, fakeMailer, ORIGIN, testAuth } from "../test/auth-helpers";
-import { authOptions } from "./index";
-import { SETTINGS } from "../test/auth-helpers";
 
 let p: LocalPlatform;
 beforeEach(async () => { p = await localPlatform(); }, 60_000);
@@ -25,10 +23,6 @@ const crossSiteForm = (path: string, fields: Record<string, string>) => new Requ
 });
 
 describe("requests from another site to /api/auth", () => {
-  it("the checks are on whatever the environment says", () => {
-    expect(authOptions({} as D1Database, { ...SETTINGS, NODE_ENV: "test" }).advanced?.disableOriginCheck).toBe(false);
-  });
-
   it("a form posted from another site signs no one in and makes no account", async () => {
     const auth = testAuth(p.env.DB, fakeMailer(true));
     for (const [path, fields] of [

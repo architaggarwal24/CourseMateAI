@@ -1,8 +1,11 @@
-// Kits (port of backend/core_brains/kits.py, grown for Your Hero): the abilities a fighter brings into a fight -
+// Kits: the abilities a fighter brings into a fight -
 // a passive, an ultimate, weaknesses, and for your hero a fighting style, perks and skill-tree ranks - plus champion
 // progression (XP, levels, mastery skins). The six champions have fixed kits; your hero's is built (build.ts).
 // Every rule below is keyed by ABILITY, not by champion, so a champion's passive learned by your hero plays the same.
-import type { Champion } from "./content";
+import { DEFAULT_CHAMPION, HERO_ID, isChampion, type Champion, type Fighter } from "./content";
+import { MOVE_RULES } from "@/lib/arena/rules";
+import { COMBO_CAP, COMBO_STEP } from "./boss";
+import type { Levelled } from "@/lib/game/level";
 
 const CUT_MULT = 2.5;
 const ASHA_JAB_MULT = 0.8;
@@ -14,8 +17,6 @@ const VANISH_BLOWS = 2;
 const VANISH_MULT = 1.5;
 const LAST_CHAPTER_HEARTS = 3;
 
-export interface Kit { champion: Champion; passive_name: string; passive_text: string; ultimate_name: string; ultimate_text: string; weakness_name: string; weakness_text: string }
-
 // ── weaknesses (each champion's con, sized against its passive) ──────────────────────────────────────────────
 const GLASS_EDGE_HEARTS = 1;        // Kaien: a wrong Heavy also costs a heart
 const LONG_HAFT_EXTRA = 1;          // Asha: Heavy costs 1 more Focus
@@ -23,30 +24,9 @@ const FRAIL_HEARTS = 2;             // Mira: 2 fewer hearts
 const LIGHT_BLADES_HEAVY = 1.5;     // Vex: Heavy hits x1.5 (not x1.8)
 const HEAVY_PLATE_CHARGE = 0.8;     // Thorne: the ultimate charges 20% slower
 
-export const KITS: Record<Champion, Kit> = {
-  kaien: { champion: "kaien", passive_name: "Riposte", passive_text: "A right Guard against a blow hits back for half a Strike.",
-           ultimate_name: "Ninth Page Cut", ultimate_text: `Your next right answer hits x${CUT_MULT} and cuts through shields.`,
-    weakness_name: "Glass Edge", weakness_text: `A wrong Heavy also costs you ${GLASS_EDGE_HEARTS} heart.` },
-  asha: { champion: "asha", passive_name: "Reach", passive_text: `Your Jab hits x${ASHA_JAB_MULT} instead of x0.6.`,
-          ultimate_name: "Dawn Wall", ultimate_text: `For ${WALL_TURNS} turns the boss's blows are halved and every right answer gives +1 Focus.`,
-    weakness_name: "Long Haft", weakness_text: `Heavy costs ${2 + LONG_HAFT_EXTRA} Focus (not 2).` },
-  brak: { champion: "brak", passive_name: "Iron Combo", passive_text: `Your combo bonus is doubled and grows up to ${BRAK_COMBO_CAP} (not 5).`,
-          ultimate_name: "Iron Rush", ultimate_text: `Your next right answer hits x(1 + ${RUSH_PER_COMBO} x combo).`,
-    weakness_name: "Reckless", weakness_text: "A right Guard halves a blow instead of blocking it." },
-  mira: { champion: "mira", passive_name: "Quiet Study", passive_text: "A spell you cast gives its Focus back if you answer right.",
-          ultimate_name: "Arcane Library", ultimate_text: `Insight and Timewarp, free, and your next right answer hits x${LIBRARY_MULT}.`,
-    weakness_name: "Frail", weakness_text: `You fight with ${FRAIL_HEARTS} fewer hearts.` },
-  vex: { champion: "vex", passive_name: "Shadowstep", passive_text: "Now and then you slip past a blow entirely (25% easy, 20% medium and hard, 15% nightmare).",
-         ultimate_name: "Vanish", ultimate_text: `The boss's next ${VANISH_BLOWS} blows miss, and your next right answer hits x${VANISH_MULT}.`,
-    weakness_name: "Light Blades", weakness_text: `Heavy hits x${LIGHT_BLADES_HEAVY} (not x1.8).` },
-  thorne: { champion: "thorne", passive_name: "Bulwark", passive_text: "A right answer cuts a blow to a third instead of half.",
-            ultimate_name: "Last Chapter", ultimate_text: `+${LAST_CHAPTER_HEARTS} hearts now, and the next turn's blow is fully blocked.`,
-    weakness_name: "Heavy Plate", weakness_text: `Your ultimate charges ${Math.round((1 - HEAVY_PLATE_CHARGE) * 100)}% slower.` },
-};
-
 /**
  * A champion fighting with their own mastery weapon (the level 10 skin): one small perk, exclusive attack and
- * ultimate animations, and a finisher on the KO (Stage C1). The perks are deliberately small.
+ * ultimate animations, and a finisher on the KO. The perks are deliberately small.
  */
 export const SIGNATURE_RIPOSTE = 0.75;
 const SIGNATURE_JAB = 0.9;
@@ -65,12 +45,15 @@ export const SIGNATURES: Record<Champion, Signature> = {
 export const hasSignature = (champion: string, equipped: Record<string, string | undefined>) =>
   !!SIGNATURES[champion as Champion] && equipped.weapon === SIGNATURES[champion as Champion].weapon;
 
-export const LEVEL_XP = [0, 100, 250, 450, 700, 1000, 1350, 1750, 2200, 2700];
+const LEVEL_XP = [0, 100, 250, 450, 700, 1000, 1350, 1750, 2200, 2700];
 const MAX_LEVEL = LEVEL_XP.length;
 const MASTERY: [string, string, number][] = [["outfit", "armor", 3], ["head", "headgear", 6], ["weapon", "weapon", 10]];
 
 export const levelFor = (xp: number) => LEVEL_XP.reduce((lvl, need, i) => (xp >= need ? i + 1 : lvl), 1);
-export const nextLevelXp = (level: number): number | null => (level < MAX_LEVEL ? LEVEL_XP[level] : null);
+/** Where a champion stands in its level. (The level is stored: it never goes down.) */
+export const championLevel = (level: number, xp: number): Levelled =>
+  ({ level, xp, level_xp: LEVEL_XP[level - 1], next_level_xp: level < MAX_LEVEL ? LEVEL_XP[level] : null });
+export const MAX_LEVEL_XP = LEVEL_XP[MAX_LEVEL - 1];
 export const masteryUnlocks = (champion: string) => MASTERY.map(([part, slot, level]) => ({ id: `mastery_${champion}_${part}`, slot, level }));
 
 // ── the abilities (shared by champions and your hero) ────────────────────────────────────────────────────────
@@ -89,8 +72,8 @@ const SECOND_WIND_HEARTS = 2, FOCUS_FLOW_EVERY = 3, OPENING_MULT = 1.25, FINISHE
 const info = (name: string, text: string) => ({ name, text });
 export const PASSIVES: Record<PassiveId, { name: string; text: string }> = {
   riposte: info("Riposte", "A right Guard against a blow hits back for half a Strike."),
-  reach: info("Reach", `Your Jab hits x${ASHA_JAB_MULT} instead of x0.6.`),
-  iron_combo: info("Iron Combo", `Your combo bonus is doubled and grows up to ${BRAK_COMBO_CAP} (not 5).`),
+  reach: info("Reach", `Your Jab hits x${ASHA_JAB_MULT} instead of x${MOVE_RULES.jab.mult}.`),
+  iron_combo: info("Iron Combo", `Your combo bonus is doubled and grows up to ${BRAK_COMBO_CAP} (not ${COMBO_CAP}).`),
   quiet_study: info("Quiet Study", "A spell you cast gives its Focus back if you answer right."),
   shadowstep: info("Shadowstep", "Now and then you slip past a blow entirely (25% easy, 20% medium and hard, 15% nightmare)."),
   bulwark: info("Bulwark", "A right answer cuts a blow to a third instead of half."),
@@ -112,14 +95,14 @@ export const ULTIMATES: Record<UltimateId, { name: string; text: string }> = {
 };
 export const WEAKNESSES: Record<WeaknessId, { name: string; text: string; points: number }> = {
   glass_edge: { ...info("Glass Edge", `A wrong Heavy also costs you ${GLASS_EDGE_HEARTS} heart.`), points: 0 },
-  long_haft: { ...info("Long Haft", `Heavy costs ${2 + LONG_HAFT_EXTRA} Focus (not 2).`), points: 0 },
+  long_haft: { ...info("Long Haft", `Heavy costs ${MOVE_RULES.heavy.cost + LONG_HAFT_EXTRA} Focus (not ${MOVE_RULES.heavy.cost}).`), points: 0 },
   reckless: { ...info("Reckless", "A right Guard halves a blow instead of blocking it."), points: 0 },
   frail: { ...info("Frail", `You fight with ${FRAIL_HEARTS} fewer hearts.`), points: 0 },
-  light_blades: { ...info("Light Blades", `Heavy hits x${LIGHT_BLADES_HEAVY} (not x1.8).`), points: 0 },
+  light_blades: { ...info("Light Blades", `Heavy hits x${LIGHT_BLADES_HEAVY} (not x${MOVE_RULES.heavy.mult}).`), points: 0 },
   heavy_plate: { ...info("Heavy Plate", `Your ultimate charges ${Math.round((1 - HEAVY_PLATE_CHARGE) * 100)}% slower.`), points: 0 },
   untrained: { ...info("Untrained", "Your ultimate charges 10% slower."), points: 0 },
   loose_grip: { ...info("Loose Grip", "Strike hits x0.9."), points: 0 },
-  paper_silk: { ...info("Paper Silk", "Heavy costs 3 Focus (not 2)."), points: 0 },
+  paper_silk: { ...info("Paper Silk", `Heavy costs ${MOVE_RULES.heavy.cost + 1} Focus (not ${MOVE_RULES.heavy.cost}).`), points: 0 },
   wild_swing: { ...info("Wild Swing", "A wrong answer costs 1 Focus."), points: 0 },
   // extra weaknesses your hero can take for loadout points
   brittle_guard: { ...info("Brittle Guard", "A right Guard halves a blow instead of blocking it."), points: 1 },
@@ -135,7 +118,7 @@ export const STYLES: Record<StyleId, { name: string; bonus: string; weakness: We
   apprentice: { name: "Apprentice Blade", bonus: "A right Guard also gives +1 Focus.", weakness: "untrained", anim: "sword" },
   katana: { name: "Katana", bonus: "Strike hits x1.1.", weakness: "glass_edge", anim: "blade", champion: "kaien" },
   spear: { name: "Spear", bonus: `Jab hits x${ASHA_JAB_MULT}.`, weakness: "long_haft", anim: "lance", champion: "asha" },
-  fists: { name: "Fists", bonus: "Your combo grows to 7 (not 5).", weakness: "reckless", anim: "fist", champion: "brak" },
+  fists: { name: "Fists", bonus: `Your combo grows to ${COMBO_CAP + 2} (not ${COMBO_CAP}).`, weakness: "reckless", anim: "fist", champion: "brak" },
   staff: { name: "Staff", bonus: "You start fights with 1 Focus.", weakness: "frail", anim: "mage", champion: "mira" },
   daggers: { name: "Twin Daggers", bonus: "10% chance to slip past a blow.", weakness: "light_blades", anim: "twin", champion: "vex" },
   greatsword: { name: "Greatsword", bonus: "Heavy hits x2.0.", weakness: "heavy_plate", anim: "heavy", champion: "thorne" },
@@ -161,12 +144,18 @@ export const CHAMPION_KIT: Record<Champion, { passive: PassiveId; ultimate: Ulti
   thorne: { passive: "bulwark", ultimate: "last_chapter", weakness: "heavy_plate", style: "greatsword" },
 };
 
-// ── the battle rules (port of kits.py prepare / settle / activate) ──────────────────────────────────────────
+/** A champion's kit in words. */
+export const kitText = (c: Champion) => {
+  const k = CHAMPION_KIT[c], { name, text } = WEAKNESSES[k.weakness];
+  return { passive: PASSIVES[k.passive], ultimate: ULTIMATES[k.ultimate], weakness: { name, text } };
+};
+
+// ── the battle rules ──────────────────────────────────────────
 const DIFFICULTY_INDEX: Record<string, number> = { easy: 0, medium: 1, hard: 2, nightmare: 3 };
 export const METER_MAX = 100;
 const METER_PER_RIGHT = 25, METER_STREAK_BONUS = 10, METER_STREAK_FROM = 3;
 const RIPOSTE_RATIO = 0.5;
-const BRAK_COMBO_STEP = 6, BASE_COMBO_CAP = 5, BASE_COMBO_STEP = 3;
+const BRAK_COMBO_STEP = 2 * COMBO_STEP;
 const VEX_DODGE = [0.25, 0.2, 0.2, 0.15];
 const DAGGER_DODGE = 0.1;
 const THORNE_DIVISOR = 3;
@@ -180,7 +169,7 @@ export type FightStat = "riposte" | "right_jab" | "wall_blow" | "combo8" | "rush
 
 export interface KitState {
   /** A champion id, or "hero" for your hero (whose abilities come from its build). */
-  champion: Champion | "hero";
+  champion: Fighter;
   meter: number; armed: string | null; wall: number; vanish: number; fortress: number; spent: Record<string, number>; library_pending?: boolean;
   /** Fighting with the champion's own mastery weapon (SIGNATURES); `oath`: Thorne's first blow still to block. */
   signature?: boolean; oath?: number;
@@ -197,14 +186,14 @@ export interface KitState {
 
 /** A kit's abilities, filling in the champion's own for fights saved before abilities were stored. */
 function kitOf(s: KitState) {
-  const own = s.champion !== "hero" ? CHAMPION_KIT[s.champion] ?? CHAMPION_KIT.kaien : null;
+  const own = s.champion !== HERO_ID ? CHAMPION_KIT[s.champion] ?? CHAMPION_KIT.kaien : null;
   const style = s.style ?? own?.style;
   const weaknesses = s.weaknesses ?? (own ? [own.weakness] : []);
   return { passive: s.passive ?? own?.passive ?? "second_wind", ultimate: s.ultimate ?? own?.ultimate ?? "rally", weaknesses, style, perks: s.perks ?? [], tree: s.tree ?? {} };
 }
 const has = (s: KitState, w: WeaknessId) => kitOf(s).weaknesses.includes(w);
 const rank = (s: KitState, n: NodeId) => kitOf(s).tree[n] ?? 0;
-const hero = (s: KitState) => s.champion === "hero";
+const hero = (s: KitState) => s.champion === HERO_ID;
 const styleIs = (s: KitState, st: StyleId) => hero(s) && kitOf(s).style === st;
 const perk = (s: KitState, p: PerkId) => kitOf(s).perks.includes(p);
 
@@ -213,12 +202,12 @@ export class KitTurn {
   dodge = false; vanished = false; block = false; halveAfter = false; focusDelta = 0; refund = 0;
   /** Weaknesses: hearts a wrong move costs on top of the blow, a right Guard that only halves, a weaker Heavy. */
   selfDamage = 0; guardHalves = false; heavyMult: number | null = null; strikeMult: number | null = null;
-  /** Your hero: the first wrong answer costs no heart (Thick Skin); a wrong Guard's blow cut 25% (Steady); a heal. */
-  forgive = false; steady = false; heal = 0; comboBonus = 0;
+  /** Your hero: the first wrong answer costs no heart (Thick Skin); a wrong Guard's blow cut 25% (Steady). */
+  forgive = false; steady = false; comboBonus = 0;
   /** Set by the arena before prepare(): hearts now and the boss's share of HP left (Last Stand, Finisher). */
   hp = 99; bossRatio = 1;
   events: { type: string; text: string }[] = [];
-  constructor(public champion: Champion | "hero", public difficulty: string, public state: KitState, public move: string, public correct: boolean,
+  constructor(public champion: Fighter, public difficulty: string, public state: KitState, public move: string, public correct: boolean,
               public combo: number, public damaging: boolean, public rng: () => number = Math.random, public seq: number | null = null) {
     if (kitOf(state).passive === "bulwark") this.divisor = THORNE_DIVISOR;
   }
@@ -226,9 +215,10 @@ export class KitTurn {
   event(type: string, text: string) { this.events.push({ type, text }); }
 }
 
-export const kitFor = (champion: unknown): Kit => KITS[(champion as Champion)] ?? KITS.kaien;
+/** A champion by id; anything else is the first one. */
+export const championOf = (id: unknown): Champion => (isChampion(id) ? id : DEFAULT_CHAMPION);
 export function initKit(champion: unknown, signature = false): KitState {
-  const c = kitFor(champion).champion, own = CHAMPION_KIT[c];
+  const c = championOf(champion), own = CHAMPION_KIT[c];
   const s: KitState = { champion: c, meter: 0, armed: null, wall: 0, vanish: 0, fortress: 0, spent: {},
     passive: own.passive, ultimate: own.ultimate, weaknesses: [own.weakness], style: own.style };
   if (signature) { s.signature = true; if (s.champion === "thorne") s.oath = 1; }
@@ -237,7 +227,7 @@ export function initKit(champion: unknown, signature = false): KitState {
 
 /** Your hero's kit, from its build (build.ts validates it first). */
 export function initHeroKit(b: { name: string; passive: PassiveId; ultimate: UltimateId; style: StyleId; perks: PerkId[]; weaknesses: WeaknessId[]; tree: Partial<Record<NodeId, number>> }): KitState {
-  return { champion: "hero", name: b.name, meter: 0, armed: null, wall: 0, vanish: 0, fortress: 0, spent: {},
+  return { champion: HERO_ID, name: b.name, meter: 0, armed: null, wall: 0, vanish: 0, fortress: 0, spent: {},
     passive: b.passive, ultimate: b.ultimate, style: b.style, perks: [...b.perks], tree: { ...b.tree },
     // the style's own weakness always comes with it; extra ones are the build's choice
     weaknesses: [STYLES[b.style].weakness, ...b.weaknesses.filter((w) => w !== STYLES[b.style].weakness)] };
@@ -289,7 +279,7 @@ export function spent(s: KitState, seq: number, focus: number) {
 
 /** The combo the damage bonus counts to (5 normally; Fists, Combo Fuel raise it; Iron Combo doubles it). */
 export function comboCap(s: KitState) {
-  return BASE_COMBO_CAP + (styleIs(s, "fists") ? 2 : 0) + (perk(s, "combo_fuel") ? 1 : 0);
+  return COMBO_CAP + (styleIs(s, "fists") ? 2 : 0) + (perk(s, "combo_fuel") ? 1 : 0);
 }
 
 export function prepare(t: KitTurn) {
@@ -301,8 +291,8 @@ export function prepare(t: KitTurn) {
   if (t.correct) {
     // the combo bonus counts higher (Fists, Combo Fuel), builds faster (Twin Kamas) or doubles (Iron Combo)
     const cap = comboCap(s), eff = styleIs(s, "twin_kamas") ? Math.floor(t.combo * 1.5) : t.combo;
-    let extra = (Math.min(eff, cap) - Math.min(t.combo, BASE_COMBO_CAP)) * BASE_COMBO_STEP;
-    if (k.passive === "iron_combo") extra = Math.min(t.combo, BRAK_COMBO_CAP) * BRAK_COMBO_STEP - Math.min(t.combo, BASE_COMBO_CAP) * BASE_COMBO_STEP;
+    let extra = (Math.min(eff, cap) - Math.min(t.combo, COMBO_CAP)) * COMBO_STEP;
+    if (k.passive === "iron_combo") extra = Math.min(t.combo, BRAK_COMBO_CAP) * BRAK_COMBO_STEP - Math.min(t.combo, COMBO_CAP) * COMBO_STEP;
     t.comboExtra = Math.max(0, extra);
   }
   if (t.damaging) {
@@ -334,10 +324,10 @@ export function prepare(t: KitTurn) {
     if (styleIs(s, "chain_whip") && t.move === "jab") t.jabMult = Math.max(t.jabMult ?? 0, 0.7);
     if (styleIs(s, "greatsword") && t.move === "heavy") t.heavyMult = 2.0;
     if (t.move === "strike" && rank(s, "o1")) t.strikeMult = (t.strikeMult ?? 1) * (1 + 0.05 * rank(s, "o1"));
-    if (t.move === "heavy" && rank(s, "o4")) t.heavyMult = (t.heavyMult ?? 1.8) + 0.1 * rank(s, "o4");
+    if (t.move === "heavy" && rank(s, "o4")) t.heavyMult = (t.heavyMult ?? MOVE_RULES.heavy.mult) + 0.1 * rank(s, "o4");
     if (t.correct && rank(s, "o2") && !s.used?.opening) t.mult *= OPENING_MULT;
     if (t.correct && rank(s, "o5") && t.bossRatio < FINISHER_BELOW) t.mult *= FINISHER_MULT;
-    if (!t.correct && k.passive === "thick_skin" && !s.used?.thick_skin) t.forgive = true;
+    if (!t.correct && k.passive === "thick_skin" && !s.used?.thick_skin) { t.forgive = true; t.selfDamage = 0; }
     if (!t.correct && t.move === "guard" && rank(s, "d4")) t.steady = true;
     if (t.correct && t.move === "guard" && rank(s, "d2")) t.comboBonus = 1;          // Parry
     if (!t.correct && t.move === "guard" && t.hp <= 1 && rank(s, "d5") && !s.used?.last_stand && t.damaging) t.block = true;
@@ -345,7 +335,7 @@ export function prepare(t: KitTurn) {
 }
 
 export function settle(t: KitTurn) {
-  const s = t.state, cid = t.champion, k = kitOf(s);
+  const s = t.state, k = kitOf(s);
   if (k.passive === "quiet_study" && t.seq !== null) {
     const paid = s.spent?.[String(t.seq)] ?? 0;
     if (s.spent) delete s.spent[String(t.seq)];
@@ -374,7 +364,6 @@ export function settle(t: KitTurn) {
     if (t.forgive) { s.used.thick_skin = true; t.event("thick_skin", "Thick Skin: the miss costs no heart."); }
     if (t.block && !t.correct && t.move === "guard" && rank(s, "d5") && t.hp <= 1 && !s.used.last_stand) { s.used.last_stand = true; t.event("last_stand", "Last Stand: you hold the line."); }
   }
-  void cid;
 }
 
 /** After the blow: Second Wind heals once when the hero drops to 1 heart (returns the hearts healed). */
@@ -388,10 +377,9 @@ export function afterBlow(s: KitState, hearts: number, max: number, t?: KitTurn)
 
 /** Focus a Heavy costs this kit (Long Haft and Paper Silk add one), on top of what relics already decided. */
 export const heavyCostFor = (champion: unknown, base: number, s?: KitState) =>
-  base + ((s ? has(s, "long_haft") || has(s, "paper_silk") : kitFor(champion).champion === "asha") ? LONG_HAFT_EXTRA : 0);
+  base + ((s ? has(s, "long_haft") || has(s, "paper_silk") : championOf(champion) === "asha") ? LONG_HAFT_EXTRA : 0);
 /** Hearts this kit fights with (Frail, Glass Body take some; the Tough node adds). */
-export function heartsFor(champion: unknown, base: number, s?: KitState) {
-  if (!s) return Math.max(1, base - (kitFor(champion).champion === "mira" ? FRAIL_HEARTS : 0));
+export function heartsFor(base: number, s: KitState) {
   return Math.max(1, base - (has(s, "frail") ? FRAIL_HEARTS : 0) - (has(s, "glass_body") ? 3 : 0) + rank(s, "d1"));
 }
 /** Focus cap and starting Focus (Deep Focus, Unfocused; the Staff starts with 1). */
@@ -400,30 +388,28 @@ export const startFocusFor = (s: KitState) => (styleIs(s, "staff") ? 1 : 0);
 /** Seconds added to (or taken from) a question's timer by this kit. */
 export const timeBonusFor = (s: KitState, move: string) =>
   (rank(s, "m5") ? 2 : 0) + (perk(s, "quick_hands") ? 3 : 0) - (has(s, "short_fuse") ? 3 : 0) + (styleIs(s, "chain_whip") && move === "jab" ? 5 : 0);
-/** The first Insight of a fight is free (Insightful); true once, then it is used. */
-export function freeInsight(s: KitState): boolean {
-  if (!hero(s) || !rank(s, "m2") || s.used?.insight) return false;
-  s.used = { ...(s.used ?? {}), insight: true };
-  return true;
-}
+/** Does this kit's ultimate cast Timewarp too (Arcane Library), or only Insight (Clarity)? */
+export const castsTimewarp = (s: KitState) => kitOf(s).ultimate === "library";
+/** Insightful: the first Insight of a fight is free. */
+export const insightIsFree = (s: KitState) => hero(s) && rank(s, "m2") > 0 && !s.used?.insight;
 /** Vampiric perk: every 5-combo heals 1 heart. */
 export const vampiric = (s: KitState, combo: number) => perk(s, "vampiric") && combo > 0 && combo % 5 === 0;
 
 export function kitHud(s: KitState) {
   const k = kitOf(s);
-  const named = s.champion === "hero" ? { name: s.name ?? "Your hero" } : null;
+  const named = s.champion === HERO_ID ? { name: s.name ?? "Your hero" } : null;
   return {
     champion: s.champion, meter: s.meter || 0, max: METER_MAX, ready: ready(s), active: active(s),
     passive: PASSIVES[k.passive], ultimate: ULTIMATES[k.ultimate],
     weakness: k.weaknesses.length ? { name: k.weaknesses.map((w) => WEAKNESSES[w].name).join(", "), text: k.weaknesses.map((w) => WEAKNESSES[w].text).join(" ") } : undefined,
     effects: Object.fromEntries((["armed", "wall", "vanish", "fortress", "overdrive", "dome"] as const).filter((x) => s[x]).map((x) => [x, s[x]])),
-    signature: s.signature && s.champion !== "hero" ? { name: SIGNATURES[s.champion].perk_name, text: SIGNATURES[s.champion].perk_text, finisher: SIGNATURES[s.champion].finisher } : null,
+    signature: s.signature && s.champion !== HERO_ID ? { name: SIGNATURES[s.champion].perk_name, text: SIGNATURES[s.champion].perk_text, finisher: SIGNATURES[s.champion].finisher } : null,
     style: k.style ? { id: k.style, name: STYLES[k.style].name } : null,
     hero: named,
   };
 }
 
-export const bumpStat = (s: KitState, k: FightStat, n = 1) => { s.stats = s.stats ?? {}; s.stats[k] = (s.stats[k] ?? 0) + n; };
+export const bumpStat = (s: KitState, k: FightStat) => { s.stats = s.stats ?? {}; s.stats[k] = (s.stats[k] ?? 0) + 1; };
 
 export const battleXp = (correct: number, won: boolean) => XP_PER_RIGHT * correct + (won ? XP_PER_WIN : 0);
 export const unlockedBetween = (champion: string, oldLevel: number, newLevel: number) =>

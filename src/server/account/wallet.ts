@@ -1,4 +1,4 @@
-// Mana: AI use bought with real money (top-up packs, Stage 3 of the budgets pass). When a paid user's daily AI budget
+// Mana: AI use bought with real money (top-up packs). When a paid user's daily AI budget
 // runs out, Mana pays for their calls instead of the free model answering (ai/budget.ts reserves against the wallet,
 // ai/run.ts asks it). Mana never expires, is only for AI answers and has nothing to do with the game's coins.
 //   1 Mana = MANA_MICRO_USD of real AI cost ($0.006), so ₹1 of a pack buys about $0.006 of AI: roughly half of the

@@ -1,6 +1,28 @@
-// Pure helpers for showing a document's processing stages. The server decides the status; this only
-// turns it into labels and steps.
-import type { DocumentInfo, DocumentStatus } from "@/lib/api";
+// The logged-in user's documents: the server's list of them, and their processing stages as labels and steps. (The
+// server is the only source of truth for a document and its status.)
+import { ApiError, api, at } from "@/lib/api";
+import type { DocumentOut } from "@/lib/api/types";
+
+export type DocumentInfo = DocumentOut;
+export type DocumentStatus = DocumentInfo["status"];
+
+/** All of them, most recently used first. */
+export const fetchDocuments = async () => (await api.GET<{ documents: DocumentInfo[] }>("/documents")).documents;
+
+/** One document, or null when the server no longer has it (expired, deleted, never uploaded). */
+export async function fetchDocument(documentId: string): Promise<DocumentInfo | null> {
+  try {
+    return await api.GET<DocumentInfo>(at`/documents/${documentId}`);
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "document_not_found") return null;
+    throw err;
+  }
+}
+
+/** Move a document to the Trash. */
+export async function deleteDocument(documentId: string): Promise<void> {
+  await api.DELETE(at`/documents/${documentId}`);
+}
 
 /** The happy path, in order. `failed` and `needs_reindex` are side exits, not steps. */
 export const STAGES: { status: DocumentStatus; label: string }[] = [
@@ -19,10 +41,6 @@ export function isInFlight(status: DocumentStatus | undefined): boolean {
   return status === "queued" || status === "reading" || status === "indexing";
 }
 
-export function isUsable(doc: Pick<DocumentInfo, "status"> | null | undefined): boolean {
-  return doc?.status === "ready";
-}
-
 export function stageIndex(status: DocumentStatus): number {
   return STAGES.findIndex((s) => s.status === status);
 }
@@ -31,8 +49,6 @@ export function stageLabel(status: DocumentStatus): string {
   switch (status) {
     case "failed":
       return "Failed";
-    case "needs_reindex":
-      return "Needs re-indexing";
     default:
       return STAGES.find((s) => s.status === status)?.label ?? status;
   }
@@ -45,8 +61,6 @@ export function describeDocument(doc: DocumentInfo): string {
       return `${doc.filename} is ready`;
     case "failed":
       return doc.error || `${doc.filename} could not be processed`;
-    case "needs_reindex":
-      return `${doc.filename} was indexed with a different embedding model - upload it again to re-index`;
     default:
       return `${doc.filename}: ${stageLabel(doc.status).toLowerCase()}…`;
   }

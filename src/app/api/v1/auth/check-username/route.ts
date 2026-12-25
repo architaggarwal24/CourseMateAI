@@ -1,4 +1,4 @@
-import { checkUsername } from "@/server/auth/account";
+import { checkUsername } from "@/server/account/profile";
 import { currentUser } from "@/server/context";
 import { rateLimit, clientIp } from "@/server/http";
 import { api } from "@/server/route";

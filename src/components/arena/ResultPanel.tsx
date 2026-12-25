@@ -11,17 +11,20 @@ import { useHeroStore } from "@/hooks/useHero";
 import { heroById, fighterLabel } from "@/lib/pixel/heroes";
 import { ROUTES } from "@/lib/routes";
 import { Badge, Button } from "@/components/ui";
-import PixelSprite from "./pixel/PixelSprite";
+import PixelSprite from "../pixel/PixelSprite";
+import BoardRows from "./BoardRows";
 import EmoteWheel from "./EmoteWheel";
 import { GauntletOutcome } from "./GauntletBar";
 import { announceAchievements } from "@/lib/fx/celebrate";
 import { sfx } from "@/lib/sound/chip";
-import { useFighter, useFighterPet } from "./pixel/useFighter";
+import { useFighterLook } from "@/components/champion/useChampionLook";
 import { fetchLeaderboard } from "@/lib/arena/api";
 import type { Battle, BattleResult, BattleRewards, LeaderboardEntry } from "@/lib/arena/types";
 import { DIFFICULTY_LABEL } from "@/lib/arena/types";
+import { ROMAN, fightTime } from "@/lib/game/format";
+import { CONTINUE_KEEPS, percent } from "@/lib/arena/rules";
+import { levelProgress } from "@/lib/game/level";
 
-const mmss = (seconds: number) => `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`;
 
 function totals(rewards: BattleRewards | null) {
   let xp = 0, coins = 0;
@@ -42,14 +45,13 @@ export default function ResultPanel({ battle, rewards, retreated, bossName, onAg
   againLabel?: string;
 }) {
   const won = battle.status === "won";
-  const fighter = useFighter();
-  const pet = useFighterPet();
+  const { hero: fighter, pet } = useFighterLook(battle);
   const result = battle.result ?? {};
   const { xp, coins } = totals(rewards);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
-  // achievements this fight unlocked get their banner (Stage R3)
+  // achievements this fight unlocked get their banner
   useEffect(() => { sfx(won ? "win" : "lose"); announceAchievements(result.new_achievements); }, [battle.battle_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -85,7 +87,7 @@ export default function ResultPanel({ battle, rewards, retreated, bossName, onAg
         <div><dt>Accuracy</dt><dd className="pixel-font">{accuracy}%</dd></div>
         <div><dt>Correct</dt><dd className="pixel-font">{battle.correct}/{battle.answered}</dd></div>
         <div><dt>Best combo</dt><dd className="pixel-font">x{battle.max_combo}</dd></div>
-        {typeof result.time_seconds === "number" && <div><dt>Time</dt><dd className="pixel-font">{mmss(result.time_seconds)}</dd></div>}
+        {typeof result.time_seconds === "number" && <div><dt>Time</dt><dd className="pixel-font">{fightTime(result.time_seconds)}</dd></div>}
       </dl>
 
       {(xp > 0 || coins > 0) && (
@@ -102,7 +104,7 @@ export default function ResultPanel({ battle, rewards, retreated, bossName, onAg
           {result.taunt_bonus.coins > 0 && <Badge tone="reward"><Coins size={12} aria-hidden="true" />+{result.taunt_bonus.coins} coins</Badge>}
         </p>
       )}
-      {/* the two worlds: the weekly invasion repelled (Stage 5), a season's boss beaten (Stage 7) */}
+      {/* the weekly invasion repelled, a season's boss beaten */}
       {result.invasion && (
         <p className="arena-result__rewards">
           <Badge tone="danger">Invasion repelled</Badge>
@@ -123,12 +125,7 @@ export default function ResultPanel({ battle, rewards, retreated, bossName, onAg
 
       {entries.length > 0 && (
         <ol className="arena-board w-full text-left">
-          {entries.slice(0, 5).map((e) => (
-            <li key={`${e.rank}-${e.username}`} className="arena-board__row" data-me={e.is_me ? "true" : undefined}>
-              <span>{e.rank}.</span><span className="arena-board__name">{e.username}</span>
-              <span className="arena-board__grade pixel-font">{e.grade}</span><span>{e.accuracy}%</span><span>{mmss(e.time)}</span>
-            </li>
-          ))}
+          <BoardRows entries={entries} />
         </ol>
       )}
 
@@ -144,7 +141,7 @@ export default function ResultPanel({ battle, rewards, retreated, bossName, onAg
               </li>
             ))}
           </ul>
-          <Link href={`${ROUTES.studyTab("flashcards")}&review=1`} className="ui-btn ui-btn--secondary ui-btn--sm">
+          <Link href={ROUTES.studyMissed(battle.session_id)} className="ui-btn ui-btn--secondary ui-btn--sm">
             <BookOpen size={14} aria-hidden="true" />Review them as flashcards
           </Link>
         </section>
@@ -170,14 +167,13 @@ function ChampionXpLine({ battle }: { battle: Battle }) {
   }, [champ?.leveled_up, done.length]);
   if (!champ) return null;
   const name = fighterLabel(champ.id).name;
-  const nextAt = champ.next_level_xp;
   return (
     <section className="arena-result__champion" aria-label={`${name}'s progress`}>
       <p className="arena__text">
         <Badge tone="accent"><Star size={12} aria-hidden="true" />+{champ.xp_gained} {name} XP</Badge>{" "}
         {champ.leveled_up
           ? <Badge tone="reward"><Crown size={12} aria-hidden="true" />{name} reached Lv {champ.level}!</Badge>
-          : <span className="text-muted">{name} Lv {champ.level}{nextAt ? `, ${champ.xp}/${nextAt} XP` : ", max level"}</span>}
+          : <span className="text-muted">{name} Lv {champ.level}, {levelProgress(champ).text}</span>}
       </p>
       {battle.result?.forge && battle.result.forge.items.length > 0 && (
         <p className="arena__text text-sm" data-testid="result-forge">
@@ -204,7 +200,6 @@ function ChampionXpLine({ battle }: { battle: Battle }) {
   );
 }
 
-const ROMAN = ["", "I", "II", "III", "IV"];
 const MASTERY = { none: "", bronze: "Bronze", silver: "Silver", gold: "Gold" } as const;
 
 /** A champion this win brought (a Bestiary tier finished): their ceremony, when the player is ready for it. */
@@ -247,7 +242,7 @@ function BestiaryLine({ battle }: { battle: Battle }) {
 }
 
 /**
- * The score card (Stage 4): the points from right answers (speed and the combo already in them), the finisher, the
+ * The score card: the points from right answers (speed and the combo already in them), the finisher, the
  * hearts left, the best combo, then the total and its rank. Each continue keeps 75% of the score.
  */
 function ScoreCardView({ card }: { card: NonNullable<BattleResult["score"]> }) {
@@ -258,7 +253,7 @@ function ScoreCardView({ card }: { card: NonNullable<BattleResult["score"]> }) {
     ...(card.hearts ? [["Hearts left", `+${card.hearts}`] as [string, string]] : []),
     ["Best combo", `${card.best_combo} (x${card.best_level})`],
     ...(card.specials ? [["Combo specials", String(card.specials)] as [string, string]] : []),
-    ...(card.continues ? [["Continues", `${card.continues} (-25% each)`] as [string, string]] : []),
+    ...(card.continues ? [["Continues", `${card.continues} (-${percent(1 - CONTINUE_KEEPS)} each)`] as [string, string]] : []),
   ];
   return (
     <section className="arena-score-card" aria-label="Score card">

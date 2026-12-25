@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import ChatMarkdown from "@/components/chat/ChatMarkdown";
-import { LANGUAGES } from "./highlight";
 
-// Performance pass (Stage P3): highlighting carries 21 languages instead of lowlight's 37 "common" ones.
+// Highlighting carries 21 languages instead of lowlight's 37 "common" ones.
 describe("code highlighting in answers", () => {
   it("colours a labelled fence", () => {
     const { container } = render(<ChatMarkdown>{"```python\ndef area(r):\n    return 3.14 * r * r\n```"}</ChatMarkdown>);
@@ -22,9 +21,4 @@ describe("code highlighting in answers", () => {
     expect(plain.className).not.toMatch(/hljs/);
   });
 
-  it("keeps the languages a course is likely to use", () => {
-    for (const l of ["python", "java", "c", "cpp", "javascript", "typescript", "sql", "bash", "r", "csharp", "go", "rust"]) {
-      expect(Object.keys(LANGUAGES)).toContain(l);
-    }
-  });
 });

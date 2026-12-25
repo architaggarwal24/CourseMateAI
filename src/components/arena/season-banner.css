@@ -1,0 +1,10 @@
+/* The season on the arena page (SeasonBanner.tsx), in the season's own colour. */
+.season-banner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3) var(--space-4); margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4);
+  border: 3px solid var(--season, var(--color-reward)); background: var(--color-elevated); box-shadow: 4px 4px 0 0 var(--paint-ink); }
+.season-banner__face { display: block; width: 4rem; height: 4rem; border: 2px solid var(--paint-ink); background: var(--color-surface-sunken); }
+.season-banner__sprite { width: 100%; height: 100%; image-rendering: pixelated; }
+.season-banner__kicker { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 0.55rem; color: var(--season, var(--color-reward)); }
+.season-banner__title { margin: 2px 0; font-size: 0.95rem; color: var(--color-text); }
+.season-banner__line { margin: 0; font-size: 0.85rem; color: var(--color-text-secondary); }
+.season-banner__state { margin-top: 4px; color: var(--color-text); }
+@media (max-width: 640px) { .season-banner { grid-template-columns: auto 1fr; } .season-banner > button { grid-column: 1 / -1; justify-self: start; } }

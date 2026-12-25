@@ -1,4 +1,4 @@
-/* The unlock ceremony (Stage C1): the new champion in flat rays of their own colour. */
+/* The unlock ceremony: the new champion in flat rays of their own colour. */
 .champ-ceremony__stage {
   position: relative; height: 11rem; display: grid; place-items: center; overflow: hidden;
   border-radius: var(--radius-lg, 12px); background: var(--color-surface-sunken); border: 1px solid var(--color-border);
@@ -16,7 +16,3 @@
 .champ-ceremony__reward { display: flex; justify-content: center; gap: var(--space-2); margin: var(--space-3) 0 0; }
 @keyframes champ-rays { to { transform: rotate(360deg); } }
 @keyframes champ-rise { from { transform: translateY(1.5rem) scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  .champ-ceremony__rays, .champ-ceremony__sprite { animation: none; }
-}
-html.reduce-animations .champ-ceremony__rays, html.reduce-animations .champ-ceremony__sprite { animation: none; }

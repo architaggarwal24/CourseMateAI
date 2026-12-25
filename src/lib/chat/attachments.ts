@@ -1,17 +1,16 @@
-// Files attached to one tutor question (Files stage 3), like attaching to a Claude message: pictures, documents
+// Files attached to one tutor question, like attaching to a Claude message: pictures, documents
 // and long pasted text, shown as cards above the chat box and sent with the next question only. Nothing here is saved
 // to the course; "Add to course" under the answer does that for documents, on purpose.
 //   pictures   shrunk in the browser to at most 1,600 px (JPEG) before sending: cheaper, faster, still readable
-//   documents  PDF, Word, PowerPoint, Excel, text: read in the browser (lib/study/upload.ts) and sent as their text
+//   documents  PDF, Word, PowerPoint, Excel, text: read in the browser (lib/study/read-file.ts) and sent as their text
 //   pasted     text pasted into the chat box past PASTE_CARD_CHARS becomes a "Pasted text" card
-// Limits: MAX_ATTACHMENTS a question, MAX_ATTACHMENT_BYTES a file; a document's text is cut at MAX_TEXT_CHARS.
+// Limits: MAX_ATTACHMENTS a question, MAX_ATTACHMENT_BYTES a file; a document's text is cut at MAX_ATTACHMENT_CHARS.
+import { ApiError } from "@/lib/api/errors";
 import { formatOf, unsupportedReason } from "@/lib/study/formats";
 import { shrinkImage } from "@/lib/study/images";
-export { setImageShrinkForTests } from "@/lib/study/images";
+import { MAX_ATTACHMENT_CHARS } from "@/lib/study/limits";
 
-export const MAX_ATTACHMENTS = 5;
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-const MAX_TEXT_CHARS = 40_000;
 export const PASTE_CARD_CHARS = 1500;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 /** What the chat's file picker offers. */
@@ -30,16 +29,16 @@ const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? c
 
 const isImage = (file: File) => (IMAGE_TYPES as readonly string[]).includes(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name);
 
-/** A document's pages as one text, with page markers, cut at MAX_TEXT_CHARS. */
+/** A document's pages as one text, with page markers, cut at MAX_ATTACHMENT_CHARS. */
 async function documentText(file: File): Promise<{ text: string; cut: boolean }> {
-  const { readDocument } = await import("@/lib/study/upload");
+  const { readDocument } = await import("@/lib/study/read-file");
   const read = await readDocument(file);
   if (read.ocr?.length && read.textChars < 20) {
     throw new AttachmentError(`${file.name} is a scan with no text layer. Attach a photo of the page instead, or add it to a course to have it read.`);
   }
   const word = formatOf(file.name) === "pptx" ? "Slide" : formatOf(file.name) === "pdf" ? "Page" : "Part";
   const full = read.pages.map((p) => (read.pages.length > 1 && !p.text.startsWith("Slide ") ? `[${word} ${p.page}]\n${p.text}` : p.text)).join("\n\n");
-  return full.length > MAX_TEXT_CHARS ? { text: full.slice(0, MAX_TEXT_CHARS), cut: true } : { text: full, cut: false };
+  return full.length > MAX_ATTACHMENT_CHARS ? { text: full.slice(0, MAX_ATTACHMENT_CHARS), cut: true } : { text: full, cut: false };
 }
 
 /** One picked, dropped or pasted file, ready to attach. Throws AttachmentError with a message for the student. */
@@ -48,8 +47,8 @@ async function prepareFile(file: File): Promise<Attachment> {
   if (isImage(file)) {
     try {
       return { id: newId(), kind: "image", name: file.name || "Picture", file, ...(await shrinkImage(file)) };
-    } catch (e) {
-      throw e instanceof AttachmentError ? e : new AttachmentError(`${file.name || "That picture"} couldn't be read as a picture.`);
+    } catch {
+      throw new AttachmentError(`${file.name || "That picture"} couldn't be read as a picture.`);
     }
   }
   if (!formatOf(file.name)) {
@@ -60,7 +59,7 @@ async function prepareFile(file: File): Promise<Attachment> {
   try {
     read = await documentText(file);
   } catch (e) {
-    throw new AttachmentError((e as Error)?.message || `${file.name} couldn't be read.`);
+    throw e instanceof AttachmentError || e instanceof ApiError ? e : new AttachmentError(`${file.name} couldn't be read.`);
   }
   return { id: newId(), kind: "text", name: file.name, text: read.text, cut: read.cut, file };
 }
@@ -70,15 +69,15 @@ export async function tryPrepareFile(file: File): Promise<{ ok: true; item: Atta
   try {
     return { ok: true, item: await prepareFile(file) };
   } catch (e) {
-    return { ok: false, message: e instanceof AttachmentError ? e.message : `${file.name} couldn't be attached.` };
+    return { ok: false, message: e instanceof AttachmentError || e instanceof ApiError ? e.message : `${file.name} couldn't be attached.` };
   }
 }
 
 /** Long text pasted into the chat box, as a card ("Pasted text 2"). */
 export function pastedText(text: string, n: number): TextAttachment {
   const name = n > 1 ? `Pasted text ${n}` : "Pasted text";
-  const cut = text.length > MAX_TEXT_CHARS;
-  const body = cut ? text.slice(0, MAX_TEXT_CHARS) : text;
+  const cut = text.length > MAX_ATTACHMENT_CHARS;
+  const body = cut ? text.slice(0, MAX_ATTACHMENT_CHARS) : text;
   return { id: newId(), kind: "text", name, text: body, cut, pasted: true, file: new File([body], `${name}.txt`, { type: "text/plain" }) };
 }
 

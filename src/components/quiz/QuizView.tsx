@@ -1,23 +1,21 @@
 "use client";
 import DeskObject from "@/components/study/DeskObject";
 import CountField from "@/components/study/CountField";
-import { rewardText } from "@/lib/game/reward-text";
-import { announceAchievements } from "@/lib/fx/celebrate";
-import { useState, useEffect, useCallback } from "react";
-import { Brain, Zap, Target, TrendingUp, History, Plus } from "@/components/ui/icons";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { Brain, Zap, Target, TrendingUp } from "@/components/ui/icons";
 import HistoryPanel from "../history/HistoryPanel";
 import QuizQuestionView from "./QuizQuestionView";
 import QuizReview from "./QuizReview";
 import Writing from "../study/Writing";
 import { normalizeAnswer } from "./answers";
 import { Button, Input, Select } from "@/components/ui";
-import { generateQuiz, answerQuizQuestion, finishQuiz, retryMissedQuiz } from "@/lib/api";
-import { useHUDStore } from "@/hooks/useHUD";
-import { QuizData, QuizFeedback, QuizQuestion } from "@/types";
-import { saveSessionData, loadSessionData } from "@/lib/study/sessions";
-import { forgetSession, rememberSession, useDraft } from "@/lib/study/memory";
-import { NothingMade, clearJob, jobErrorToast, startJob, useJob } from "@/lib/study/background";
-import { toast } from "@/components/ui/Toast";
+import { generateQuiz, answerQuizQuestion, finishQuiz, retryMissedQuiz } from "@/lib/study/tools";
+import type { QuizData, QuizFeedback, QuizQuestion } from "./types";
+import { useDraft } from "@/lib/study/memory";
+import { useToolSession } from "@/hooks/useToolSession";
+import { toast } from "@/lib/toast";
+import { useRewards } from "@/hooks/useRewards";
+import StudyToolbar from "@/components/study/StudyToolbar";
 
 // Ready-made quizzes: each says how long it is, and sends the server's own type names.
 const QUIZ_SUGGESTIONS = [
@@ -27,16 +25,14 @@ const QUIZ_SUGGESTIONS = [
   { label: "Deep dive",     icon: <TrendingUp size={16} />, topic: "advanced concepts", type: "Mixed",      num: 15 },
 ];
 
-const TYPE_MAP: Record<string, string> = {
-  "MCQ": "MCQ", "True/False": "True/False", "Mixed": "Mixed",
-};
-
 interface SavedQuiz {
   quiz: QuizData;
   topic: string;
   answers: Record<number, string>;
   currentQ: number;
   score?: number;
+  /** Finished on the server (its rewards paid, the missed questions in Review). */
+  finished?: boolean;
   quizId?: string;                          // absent on quizzes saved before answers moved to the server
   feedback?: Record<number, QuizFeedback>;
 }
@@ -47,14 +43,12 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
   /** A topic to start from (the concept map's "Quick quiz" / "Flashcards" on one concept). */
   initialTopic?: string;
 }) {
-  const [historyId, setHistoryId] = useState(() => restoreSessionId || crypto.randomUUID());
-  const sessionId = documentId ?? historyId;
-  const refreshIfStale = useHUDStore((s) => s.refreshIfStale);
+  const celebrate = useRewards();
   const [topic, setTopic] = useDraft("quiz", documentId, initialTopic);
   const [qType, setQType] = useState("MCQ");
   const [numQ, setNumQ] = useState(5);
   const [difficulty, setDifficulty] = useState("mixed");
-  // after finishing: what was missed went to Review, and the weak spots (round 7)
+  // after finishing: what was missed went to Review, and the weak spots
   const [summary, setSummary] = useState<{ missed: number[]; added_to_review: number; weak_concepts: string[] } | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [quiz, setQuiz] = useState<QuizData | null>(null);
@@ -64,14 +58,29 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
   const [feedback, setFeedback] = useState<Record<number, QuizFeedback>>({});
   const [checking, setChecking] = useState(false);
   const [showExplanation, setShowExplanation] = useState(false);
-  const [rewarded, setRewarded] = useState(false);
+  const [finished, setFinished] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  /** The quiz whose end the server was asked about. */
+  const asked = useRef<string | null>(null);
 
-  // Restore from history navigation
-  useEffect(() => {
-    if (restoreSessionId) loadHistorySession(restoreSessionId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const { id: historyId, open: openQuiz, save, startNew, job, generating: loading, generate } = useToolSession<SavedQuiz>("quiz", documentId, restoreSessionId, (saved) => {
+    if (!saved.quiz?.questions?.length) return false;
+    setQuiz(saved.quiz);
+    setTopic(saved.topic || "");
+    setAnswers(saved.answers || {});
+    setQuizId(saved.quizId ?? null);
+    setFeedback(saved.feedback || {});
+    const at = saved.currentQ ?? 0, question = saved.quiz.questions[at];
+    setCurrentQ(at);
+    // left on a question already answered: back to its verdict (the answer can't be given again)
+    setShowExplanation(!!question && !!(saved.quizId ? saved.feedback : saved.answers)?.[question.id]);
+    setSummary(null);
+    asked.current = null;
+    setFinished(!!saved.finished);
+    setShowHistory(false);
+    return true;
+  });
+  const sessionId = documentId ?? historyId;
 
   const isComplete = quiz !== null && currentQ >= quiz.questions.length;
 
@@ -97,92 +106,44 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
     return { score, total: quiz.questions.length };
   }, [quiz, feedbackFor]);
 
-  // Auto-save progress whenever answers change
+  // Kept as it goes: it reopens here, on this question.
   useEffect(() => {
     if (!quiz || !topic) return;
-    const { score } = computeScore();
-    saveSessionData(historyId, "quiz", `${topic}, ${Object.keys(answers).length}/${quiz.questions.length} answered`, {
-      quiz, topic, answers, currentQ, score, quizId: quizId ?? undefined, feedback,
-    } as SavedQuiz, topic);
-    rememberSession("quiz", documentId, historyId);       // reopens here, on this question, next time
-  }, [answers, currentQ, quiz, topic, historyId, computeScore, quizId, feedback, documentId]);
+    const { score, total } = computeScore();
+    save({
+      topic,
+      preview: isComplete ? `${topic}, ${score}/${total} (${Math.round((100 * score) / Math.max(total, 1))}%)` : `${topic}, ${Object.keys(answers).length}/${total} answered`,
+      data: { quiz, topic, answers, currentQ, score, finished, quizId: quizId ?? undefined, feedback },
+    });
+  }, [answers, currentQ, quiz, topic, save, computeScore, quizId, feedback, finished, isComplete]);
 
-  // Award on completion
+  // The end: the server grades the finished quiz itself and pays out once per quiz. If it can't be reached, the quiz
+  // stays unfinished and asks again the next time it is opened. (A quiz saved before answers moved to the server has
+  // no id there, so it earns nothing.) A finished quiz opened again asks what was missed, so it can still be retried.
   useEffect(() => {
-    if (!isComplete || rewarded || !quiz) return;
-    const doAward = async () => {
-      setRewarded(true);
-      const { score, total } = computeScore();
-      const acc = score / Math.max(total, 1);
-      // FIX BUG 45: Wrap in try/catch. Without it, a network error leaves
-      // loading state stuck and the reward toast never appears.
-      try {
-        // The server grades the finished quiz itself and pays out once per quiz; a quiz saved before that
-        // change has no id on the server, so it earns nothing.
-        const done = quizId ? await finishQuiz(quizId) : null;
-        if (done && Array.isArray(done.missed)) setSummary({ missed: done.missed, added_to_review: done.added_to_review ?? 0, weak_concepts: done.weak_concepts ?? [] });
-        const res = done?.rewards;
-        if (res?.ok) {
-          toast.success(rewardText(res.xp_gained, res.coins_gained));
-          announceAchievements(res.new_achievements);
-          refreshIfStale(5_000);
-        }
-      } catch (e) {
-        console.error("Award rewards failed:", e);
-      }
-      // Save completed state
-      saveSessionData(historyId, "quiz", `${topic}, ${score}/${total} (${Math.round(acc * 100)}%)`, {
-        quiz, topic, answers, currentQ, score, quizId: quizId ?? undefined, feedback,
-      } as SavedQuiz, topic);
-    };
-    doAward();
-  }, [isComplete, rewarded, quiz, computeScore, refreshIfStale, topic, historyId, answers, currentQ, quizId, feedback]);
+    if (!isComplete || !quizId || asked.current === quizId) return;
+    asked.current = quizId;
+    finishQuiz(quizId).then((done) => {
+      setFinished(true);
+      if (Array.isArray(done?.missed)) setSummary({ missed: done.missed, added_to_review: done.added_to_review ?? 0, weak_concepts: done.weak_concepts ?? [] });
+      celebrate(done?.rewards);
+    }).catch(() => { /* see above */ });
+  }, [isComplete, quizId, celebrate]);
 
-  const loadHistorySession = (id: string) => {
-    const data = loadSessionData<SavedQuiz>(id);
-    if (!data?.quiz?.questions?.length) return;
-    setHistoryId(id);
-    rememberSession("quiz", documentId, id);
-    setQuiz(data.quiz);
-    setTopic(data.topic || "");
-    setAnswers(data.answers || {});
-    setQuizId(data.quizId ?? null);
-    setFeedback(data.feedback || {});
-    setCurrentQ(data.currentQ ?? 0);
-    setShowExplanation(false);
-    setRewarded(!!data.score);
-    setShowHistory(false);
-  };
-
-  // Writing a quiz carries on when you leave this screen (lib/study/background.ts): the job saves it as a new quiz in
-  // History and remembers it as this tool's open quiz; this view opens it when it finishes (now, or when you return).
-  const job = useJob("quiz", documentId);
-  const loading = job?.status === "running";
-  const handleGenerate = async (customTopic?: string, customType?: string, customNum?: number) => {
-    const finalTopic = customTopic || topic;
-    const finalType = TYPE_MAP[customType || qType] || "MCQ";
-    const finalNum = customNum || numQ;
-    if (!finalTopic.trim()) { toast.error("Please enter a topic"); return; }
-    const scope = documentId, level = difficulty;
-    startJob("quiz", scope, finalTopic, async () => {
-      // Use existing sessionId so the PDF uploaded to this session is found on the backend
-      const data = await generateQuiz(finalTopic, finalNum, finalType, sessionId, level);
-      if (!data?.content?.questions?.length) throw new NothingMade("Quiz generation failed. Make sure a PDF is uploaded.");
-      const id = crypto.randomUUID();
-      saveSessionData(id, "quiz", `${finalTopic}, 0/${data.content.questions.length} answered`, {
-        quiz: data.content, topic: finalTopic, answers: {}, currentQ: 0, score: 0, quizId: data.quiz_id ?? undefined, feedback: {},
-      } as SavedQuiz, finalTopic);
-      rememberSession("quiz", scope, id);
-      return id;
+  const handleGenerate = (customTopic?: string, customType?: string, customNum?: number) => {
+    const wanted = customTopic || topic, type = customType || qType, count = customNum || numQ, level = difficulty;
+    if (!wanted.trim()) { toast.error("Please enter a topic"); return; }
+    generate(wanted, async () => {
+      const made = await generateQuiz(wanted, count, type, sessionId, level);
+      if (!made?.content?.questions?.length) return null;
+      return { preview: `${wanted}, 0/${made.content.questions.length} answered`, topic: wanted,
+        data: { quiz: made.content, topic: wanted, answers: {}, currentQ: 0, score: 0, quizId: made.quiz_id ?? undefined, feedback: {} } };
     }, {
-      onError: (e) => jobErrorToast(e, toast, () => handleGenerate(finalTopic, customType, customNum)),
-      ready: (label) => toast.success(`Your quiz on “${label}” is ready. Open Quiz to start it.`),
+      nothing: "Quiz generation failed. Make sure a PDF is uploaded.",
+      ready: `Your quiz on “${wanted}” is ready. Open Quiz to start it.`,
+      retry: () => handleGenerate(wanted, customType, customNum),
     });
   };
-  useEffect(() => {
-    if (job?.status === "done" && job.sessionId) { setSummary(null); loadHistorySession(job.sessionId); clearJob("quiz", documentId); }
-    else if (job?.status === "failed") clearJob("quiz", documentId);
-  }, [job?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleAnswer = useCallback(async (option: string) => {
     if (!quiz || checking) return;
@@ -210,11 +171,10 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
   const handleNext = () => { setShowExplanation(false); setCurrentQ((c) => c + 1); };
 
   const handleRestart = () => {
-    forgetSession("quiz", documentId);
-    setHistoryId(crypto.randomUUID());                    // the next quiz is a new entry in History, not this one overwritten
+    startNew();
     setQuiz(null); setTopic(""); setCurrentQ(0);
     setQuizId(null); setFeedback({}); setSummary(null);
-    setAnswers({}); setShowExplanation(false); setRewarded(false);
+    setAnswers({}); setShowExplanation(false); setFinished(false);
   };
 
   /** A new quiz of just the questions missed (no AI call): the same questions, options in a new order. */
@@ -223,11 +183,11 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
     setRetrying(true);
     try {
       const data = await retryMissedQuiz(quizId);
-      setHistoryId(crypto.randomUUID());
+      startNew();
       setQuiz(data.content as QuizData);
       setQuizId(data.quiz_id);
       setTopic(data.topic);
-      setFeedback({}); setAnswers({}); setCurrentQ(0); setShowExplanation(false); setRewarded(false); setSummary(null);
+      setFeedback({}); setAnswers({}); setCurrentQ(0); setShowExplanation(false); setFinished(false); setSummary(null);
     } catch (e) {
       toast.apiError(e);
     } finally { setRetrying(false); }
@@ -236,26 +196,14 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
 
 
   const toolbar = (title: string, subtitle: string, newQuiz?: boolean) => (
-    <div className="ws-toolbar">
-      <div className="min-w-0">
-        <h2>{title}</h2>
-        <p>{subtitle}</p>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button size="sm" icon pressed={showHistory} onClick={() => setShowHistory((v) => !v)} aria-label="Quiz history" title="Quiz history">
-          <History size={16} />
-        </Button>
-        {newQuiz && (
-          <Button size="sm" icon onClick={handleRestart} aria-label="New quiz" title="New quiz"><Plus size={16} /></Button>
-        )}
-      </div>
-    </div>
+    <StudyToolbar title={title} subtitle={subtitle} historyLabel="Quiz history" historyOpen={showHistory}
+      onToggleHistory={() => setShowHistory((v) => !v)} onNew={newQuiz ? handleRestart : undefined} newLabel="New quiz" />
   );
 
   const shell = (children: React.ReactNode) => (
     <div className="flex h-full overflow-hidden">
       {showHistory && (
-        <HistoryPanel activeMode="quiz" onSelect={(id) => loadHistorySession(id)}
+        <HistoryPanel tool="quiz" documentId={documentId} onSelect={openQuiz}
           onNew={() => { handleRestart(); setShowHistory(false); }} onClose={() => setShowHistory(false)} />
       )}
       <div className="ws-pane flex flex-col flex-1 min-w-0 overflow-hidden">{children}</div>
@@ -281,7 +229,7 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
               <Writing what="a quiz" topic={job.label} startedAt={job.startedAt}
                 steps={["Finding the passages about it in your PDFs…", "Writing the questions…", "Checking every answer against your PDFs…", "Shuffling the options…", "Almost done…"]} />
             )}
-            <form hidden={loading} className="study-card space-y-5 mb-8" onSubmit={(e) => { e.preventDefault(); void handleGenerate(); }}>
+            <form hidden={loading} className="study-card space-y-5 mb-8" onSubmit={(e) => { e.preventDefault(); handleGenerate(); }}>
               <Input label="What topic would you like to be quizzed on?" value={topic} onChange={(e) => setTopic(e.target.value)}
                      placeholder="e.g. Machine learning basics, Chapter 5, Neural networks" />
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -308,7 +256,7 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
               <p className="study-suggest-label">Or start with a ready-made quiz:</p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {QUIZ_SUGGESTIONS.map((s) => (
-                  <button type="button" key={s.label} disabled={loading} onClick={() => void handleGenerate(s.topic, s.type, s.num)} className="study-prompt">
+                  <button type="button" key={s.label} disabled={loading} onClick={() => handleGenerate(s.topic, s.type, s.num)} className="study-prompt">
                     <span className="text-ink-blue" aria-hidden="true">{s.icon}</span>
                     <span className="min-w-0 flex-1">{s.label}</span><span className="study-prompt__count">{s.num} questions</span>
                   </button>
@@ -332,7 +280,6 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
     );
   }
 
-  // ── ONE QUESTION ─────────────────────────────────────────────────────────
   const q = quiz.questions[currentQ];
   return shell(
     <>

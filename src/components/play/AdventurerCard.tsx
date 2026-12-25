@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Award, Crown, Download, Flame, Gauge, HeartPulse, Skull } from "@/components/ui/icons";
 import { Button } from "@/components/ui";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
+import PixelSprite from "@/components/pixel/PixelSprite";
 import { useChampionLook } from "@/components/champion/useChampionLook";
 import { fetchAdventurer } from "@/lib/arena/api";
 import type { AdventurerCardData } from "@/lib/arena/types";
 import { toCanvas } from "@/lib/pixel/canvas";
 import { heroFrame } from "@/lib/pixel/sprites";
+import "./adventurer-card.css";
 
 const CARD_W = 640, CARD_H = 360;
 
@@ -22,7 +23,7 @@ export function cardLines(d: AdventurerCardData): [string, string][] {
 }
 
 /**
- * The Adventurer card (the two worlds, Stage 7): who you are in the Hero world, on one card - your champion, level,
+ * The Adventurer card: who you are in the Hero world, on one card - your champion, level,
  * power level, best Survival, Boss Rush clears, Bestiary progress, achievements and streak. Download it as an image
  * (drawn here, pixel for pixel), or share it where the device can.
  */

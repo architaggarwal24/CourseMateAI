@@ -2,8 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 import { LITE_EVENT, liteMode } from "@/lib/lite";
+import { onWindow } from "@/lib/appearance";
 
-const subscribe = (on: () => void) => { window.addEventListener(LITE_EVENT, on); return () => window.removeEventListener(LITE_EVENT, on); };
+const subscribe = onWindow(LITE_EVENT);
 
 /** Is lite mode on (src/lib/lite.ts)? Off on the server and during hydration; the class on <html> already styles the page. */
 export function useLiteMode(): boolean {

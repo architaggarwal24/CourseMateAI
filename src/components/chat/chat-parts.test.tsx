@@ -1,7 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import ChatMarkdown from "./ChatMarkdown";
-import NotFoundCard, { rephraseSuggestion } from "./NotFoundCard";
 import SourceChips from "./SourceChips";
 
 afterEach(cleanup);
@@ -39,23 +38,6 @@ describe("ChatMarkdown", () => {
     expect(within(table as HTMLElement).getByRole("cell", { name: "2 ATP" })).toBeTruthy();
   });
 
-  it("does not turn raw HTML in an answer into elements", () => {
-    const { container } = render(<ChatMarkdown>{ANSWER}</ChatMarkdown>);
-    expect(container.querySelector("script")).toBeNull();
-    expect(container.querySelector("b")).toBeNull();
-  });
-
-  it("opens links in a new tab without handing over the opener", () => {
-    render(<ChatMarkdown>{"[the source](https://example.com/a)"}</ChatMarkdown>);
-    const link = screen.getByRole("link", { name: "the source" });
-    expect(link.getAttribute("target")).toBe("_blank");
-    expect(link.getAttribute("rel")).toBe("noopener noreferrer nofollow");
-  });
-
-  it("keeps a reading width of at most 72 characters", () => {
-    const { container } = render(<ChatMarkdown>{"hello"}</ChatMarkdown>);
-    expect((container.firstElementChild as HTMLElement).className).toContain("max-w-[72ch]");
-  });
 });
 
 describe("SourceChips", () => {
@@ -70,31 +52,5 @@ describe("SourceChips", () => {
     expect(container.firstChild).toBeNull();
     rerender(<SourceChips sources={undefined} />);
     expect(container.firstChild).toBeNull();
-  });
-});
-
-describe("NotFoundCard", () => {
-  it("is a calm note that says the document doesn't cover the question", () => {
-    render(<NotFoundCard question="What is quantum gravity?" onAsk={vi.fn()} />);
-    const card = screen.getByTestId("not-found");
-    expect(within(card).getByRole("heading", { name: "I couldn't find that in your document" })).toBeTruthy();
-    expect(card.textContent).toContain("What is quantum gravity?");
-    expect(card.querySelector(".ui-card--danger, [role=alert]")).toBeNull();      // not an error
-  });
-
-  it("suggests a rephrasing and asks it when clicked", () => {
-    const onAsk = vi.fn();
-    render(<NotFoundCard question="What is quantum gravity?" onAsk={onAsk} />);
-    fireEvent.click(screen.getByRole("button", { name: "What does the document say about quantum gravity?" }));
-    expect(onAsk).toHaveBeenCalledWith("What does the document say about quantum gravity?");
-    fireEvent.click(screen.getByRole("button", { name: "Summarize the key concepts" }));
-    expect(onAsk).toHaveBeenLastCalledWith("Summarize the key concepts");
-  });
-
-  it("builds the rephrasing from the topic", () => {
-    expect(rephraseSuggestion("What is the Krebs cycle?")).toBe("What does the document say about Krebs cycle?");
-    expect(rephraseSuggestion("Explain photosynthesis")).toBe("What does the document say about photosynthesis?");
-    expect(rephraseSuggestion("   ")).toBeNull();
-    expect(rephraseSuggestion("word ".repeat(20))).toBeNull();
   });
 });

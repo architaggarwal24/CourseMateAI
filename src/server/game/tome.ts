@@ -1,7 +1,7 @@
-// The Bestiary as progression (Stage B1): creature tiers that open from wins, the stand-in when a topic's creature is
+// The Bestiary as progression: creature tiers that open from wins, the stand-in when a topic's creature is
 // still locked, each creature's bane (a move combo: a clue first, written in after the first win), and the rewards
 // for first defeats, banes found alone, mastery and new tiers. Records live in bestiary_records, one row per
-// player and creature. The book itself (Stage B2) reads GET /bestiary.
+// player and creature. The book itself reads GET /bestiary.
 import { and, eq, sql } from "drizzle-orm";
 import type { RequestContext } from "../context";
 import { bestiaryRecords } from "../db/schema";
@@ -9,21 +9,12 @@ import { HttpError } from "../http";
 import { CREATURES, NEMESIS_SPECIES } from "./bestiary";
 import type { Boss } from "./boss";
 import { recordRewardEvent } from "./store";
+import { SILVER_WINS, TIER_NAMES, TIER_OF, TIER_OPENS, TIERS } from "@/lib/bestiary/tiers";
 
 export type Move = "strike" | "jab" | "heavy" | "guard";
 export type Mastery = "none" | "bronze" | "silver" | "gold";
 export type RecordRow = typeof bestiaryRecords.$inferSelect;
 
-/** Tiers: I is open from the start; beating any TIER_OPENS creatures of a tier opens the next. */
-export const TIER_OF: Record<string, 1 | 2 | 3 | 4> = {
-  minotaur: 1, cyclops: 1, oni: 1, kitsune: 1,
-  naga: 2, rakshasa: 2, sphinx: 2, fenrir: 2,
-  hydra: 3, kraken: 3, ammit: 3,
-  simurgh: 4, jormungandr: 4,
-};
-export const TIERS = [1, 2, 3, 4] as const;
-const TIER_NAMES: Record<number, string> = { 1: "Beasts of the Wilds", 2: "Tricksters and Hunters", 3: "Ancient Horrors", 4: "World-Enders" };
-const TIER_OPENS = 2;
 /** Higher tiers hit harder: more HP, a little less time, a heavier blow from tier III. */
 export const TIER_HP = { 1: 1, 2: 1.15, 3: 1.3, 4: 1.5 } as const;
 export const TIER_TIME = { 1: 1, 2: 0.93, 3: 0.86, 4: 0.8 } as const;
@@ -53,7 +44,6 @@ export const BANE_MULT = 1.5;
 export const FIRST_WIN = { 1: { xp: 60, coins: 25 }, 2: { xp: 120, coins: 50 }, 3: { xp: 200, coins: 80 }, 4: { xp: 320, coins: 130 } } as const;
 const BANE_FOUND = { xp: 80, coins: 40 };
 const MASTERY_REWARD = { silver: { xp: 0, coins: 60 }, gold: { xp: 150, coins: 120 } } as const;
-const SILVER_WINS = 5;
 const RANK: Record<Mastery, number> = { none: 0, bronze: 1, silver: 2, gold: 3 };
 
 export function masteryOf(r: Pick<RecordRow, "wins" | "flawlessWins" | "nightmareWins"> | undefined): Mastery {
@@ -81,9 +71,14 @@ export function openTiers(recs: Map<string, RecordRow>): Set<number> {
 }
 
 /** Every creature of a tier a topic can summon is beaten (the Nemesis does not count: no topic calls it). */
-export function tierFinished(recs: Map<string, RecordRow>, tier: number): boolean {
+/** A tier's creatures to beat: how many there are, how many are beaten. */
+export function tierProgress(recs: Map<string, RecordRow>, tier: number): { have: number; need: number } {
   const members = Object.keys(TIER_OF).filter((s) => TIER_OF[s] === tier && s !== NEMESIS_SPECIES);
-  return members.length > 0 && members.every((s) => (recs.get(s)?.wins ?? 0) > 0);
+  return { have: members.filter((s) => (recs.get(s)?.wins ?? 0) > 0).length, need: members.length };
+}
+function tierFinished(recs: Map<string, RecordRow>, tier: number): boolean {
+  const { have, need } = tierProgress(recs, tier);
+  return need > 0 && have === need;
 }
 export const finishedTiers = (recs: Map<string, RecordRow>) => TIERS.filter((t) => tierFinished(recs, t));
 
@@ -214,10 +209,9 @@ export async function recordFight(ctx: RequestContext, userId: number, o: {
 }
 
 /** Counts for achievements: banes found alone, creatures beaten. */
-export async function bestiaryStats(ctx: RequestContext, userId: number) {
-  const recs = await records(ctx, userId);
+export function bestiaryStats(recs: Iterable<RecordRow>) {
   let banes = 0, beaten = 0;
-  for (const r of recs.values()) { if (r.baneFound) banes++; if (r.wins > 0) beaten++; }
+  for (const r of recs) { if (r.baneFound) banes++; if (r.wins > 0) beaten++; }
   return { bestiary_banes_found: banes, bestiary_creatures_defeated: beaten };
 }
 
@@ -241,7 +235,7 @@ function entry(species: string, r: RecordRow | undefined, tiers: Set<number>) {
     bane: open ? { clue: bane.clue, moves: known ? bane.moves : null, found_alone: !!r?.baneFound, uses: r?.baneUses ?? 0 } : null,
     // a Hunt's reward (scrolls.ts): the extra page of lore
     lost_page: open && !!r?.lostPage,
-    // the stat block of an open page (round 7): its blows, its special, how much tougher its tier is
+    // the stat block of an open page: its blows, its special, how much tougher its tier is
     stats: open ? { attacks: [...c.attacks], special: c.special, hp_scale: TIER_HP[tier], time_scale: TIER_TIME[tier] } : null,
   };
 }

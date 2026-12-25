@@ -1,42 +1,26 @@
 /** @vitest-environment node */
-// Scanned pages and photos read by the AI (Files stage 4): a daily cap per plan taken one page at a time, a model
+// Scanned pages and photos read by the AI: a daily cap per plan taken one page at a time, a model
 // that can see (never the free text-only one), the money budgets, and the text indexed like a PDF page.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import * as upload from "@/app/api/v1/upload/route";
 import * as ocr from "@/app/api/v1/documents/[id]/ocr/route";
 import * as usage from "@/app/api/v1/account/usage/route";
-import { setMailerForTests } from "../context";
-import { setEnvForTests } from "../env";
-import { setSearchForTests } from "../search";
 import { setLlmFactoryForTests } from "../ai/run";
 import { getDb } from "../db";
 import { DEFAULT_BUDGETS, saveBudgets } from "../ai/budget";
-import { fakeMailer, json, SETTINGS } from "../test/auth-helpers";
-import { localPlatform, type LocalPlatform } from "../test/platform";
-import { fakeEmbedder, fakeVectors } from "../test/search-fakes";
-import { AI_ENV, fakeLlms } from "../test/ai-fakes";
+import { fakeMailer, json } from "../test/auth-helpers";
+import { type LocalPlatform } from "../test/platform";
+import { fakeLlms } from "../test/ai-fakes";
 import { person } from "../test/flows";
-import { OCR_PAGES_DAY } from "./ocr-limits";
+import { OCR_PAGES_DAY } from "@/lib/account/plan-tiers";
+import { serverTest } from "../test/server";
 
 let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
 let llm: ReturnType<typeof fakeLlms>;
 
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  mail = fakeMailer(true);
-  setMailerForTests(mail);
-  setSearchForTests({ embedder: fakeEmbedder(), vectors: fakeVectors() });
-  for (const [k, v] of Object.entries({ ...SETTINGS, ...AI_ENV })) vi.stubEnv(k, v as string);
-  llm = fakeLlms({ "*": "Chapter 2: Cells\\nThe cell membrane controls what enters and leaves the cell." });
-  setLlmFactoryForTests(llm.factory);
-}, 60_000);
-afterEach(async () => {
-  setEnvForTests(null); setMailerForTests(null); setSearchForTests(null); setLlmFactoryForTests(null);
-  vi.unstubAllEnvs();
-  await p?.dispose();
-});
+const world = serverTest({ script: () => "Chapter 2: Cells\\nThe cell membrane controls what enters and leaves the cell." });
+beforeEach(() => { ({ p, mail, llm } = world); });
 
 const params = <T,>(v: T) => ({ params: Promise.resolve(v) });
 const PAGE = { mime: "image/jpeg", data: "aGVsbG8=" };

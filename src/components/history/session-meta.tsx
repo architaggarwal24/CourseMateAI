@@ -1,16 +1,18 @@
 import { HelpCircle, Layers, MessageSquare, FileText } from "@/components/ui/icons";
 import type { ReactNode } from "react";
+import { STUDY_TOOLS, type StudyTool } from "@/lib/study/sessions";
 
-/** The four kinds of saved study session: one icon and one label each (the same everywhere history is listed). */
-export const MODE_META: Record<string, { icon: (size: number) => ReactNode; label: string }> = {
-  chat:       { icon: (s) => <MessageSquare size={s} aria-hidden="true" />, label: "Chat" },
-  quiz:       { icon: (s) => <HelpCircle size={s} aria-hidden="true" />,    label: "Quiz" },
-  notes:      { icon: (s) => <FileText size={s} aria-hidden="true" />,      label: "Notes" },
-  flashcards: { icon: (s) => <Layers size={s} aria-hidden="true" />,        label: "Flashcards" },
+/** A saved session's icon, by its tool. */
+export const TOOL_ICON: Record<StudyTool, (size: number) => ReactNode> = {
+  chat: (s) => <MessageSquare size={s} aria-hidden="true" />,
+  quiz: (s) => <HelpCircle size={s} aria-hidden="true" />,
+  notes: (s) => <FileText size={s} aria-hidden="true" />,
+  flashcards: (s) => <Layers size={s} aria-hidden="true" />,
 };
 
-/** Own keys only, so a stored type such as "constructor" falls back to Chat instead of breaking the list. */
-export const modeMeta = (type: string) => (Object.hasOwn(MODE_META, type) ? MODE_META[type] : MODE_META.chat);
+/** History's filter: everything, or one tool. */
+export type HistoryFilter = "all" | StudyTool;
+export const HISTORY_FILTERS = [["all", "All"], ...Object.entries(STUDY_TOOLS)] as [HistoryFilter, string][];
 
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();

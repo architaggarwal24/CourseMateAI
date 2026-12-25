@@ -1,4 +1,4 @@
-// Sending the account emails (Phase 4.1): verification codes, password-reset codes, two-step codes, email changes.
+// Sending the account emails: verification codes, password-reset codes, two-step codes, email changes.
 // Which way they go, first that is set up:
 //   1. Cloudflare Email Service: a `send_email` binding named EMAIL in wrangler.jsonc (needs Workers Paid and an
 //      onboarded sending domain) and EMAIL_FROM.

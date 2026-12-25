@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import Logo, { LogoMark, MARK } from "./Logo";
+import Logo, { MARK } from "./Logo";
 
 afterEach(cleanup);
 const ROOT = join(__dirname, "../../..");
@@ -16,12 +16,6 @@ describe("the CourseMateAI logo (Companion C)", () => {
     expect(container.textContent).toBe("CourseMateAI");
   });
 
-  it("the mark alone is decorative unless it is given a title", () => {
-    const { container, rerender } = render(<LogoMark />);
-    expect(container.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
-    rerender(<LogoMark title="CourseMateAI home" />);
-    expect(screen.getByRole("img", { name: "CourseMateAI home" })).toBeTruthy();
-  });
 
   it("the favicon, app icons and link preview are drawn from the same mark", () => {
     const svg = readFileSync(join(ROOT, "src/app/icon.svg"), "utf8");

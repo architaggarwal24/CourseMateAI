@@ -1,5 +1,3 @@
-import { cn } from "@/lib/utils";
-
 /**
  * The CourseMateAI mark, "Companion C": a C (the course) with a dot in its opening (you, the mate). Drawn on a
  * 32-unit grid with gaps that stay open at 16px. scripts/brand-assets.mjs draws the favicon, app icons and the link
@@ -12,10 +10,9 @@ export const MARK = {
   dot: { cx: 25.5, cy: 16, r: 3.3 },
 } as const;
 
-export function LogoMark({ size = 28, title, className }: { size?: number; title?: string; className?: string }) {
+function LogoMark({ size }: { size: number }) {
   return (
-    <svg viewBox={MARK.viewBox} width={size} height={size} className={cn("brand-mark", className)}
-      {...(title ? { role: "img", "aria-label": title } : { "aria-hidden": true, focusable: false })}>
+    <svg viewBox={MARK.viewBox} width={size} height={size} className="brand-mark" aria-hidden={true} focusable={false}>
       <path d={MARK.c} fill="none" stroke="currentColor" strokeWidth={MARK.stroke} strokeLinecap="round" />
       <circle cx={MARK.dot.cx} cy={MARK.dot.cy} r={MARK.dot.r} className="brand-mark__dot" />
     </svg>
@@ -23,11 +20,11 @@ export function LogoMark({ size = 28, title, className }: { size?: number; title
 }
 
 /** The mark and the wordmark: "CourseMate" in ink, "AI" in the accent (the dot's colour). */
-export default function Logo({ size = 28, wordmark = true, className }: { size?: number; wordmark?: boolean; className?: string }) {
+export default function Logo({ size = 28 }: { size?: number }) {
   return (
-    <span role="img" aria-label="CourseMateAI" className={cn("brand", className)} style={{ ["--brand-size" as string]: `${size}px` }}>
+    <span role="img" aria-label="CourseMateAI" className="brand" style={{ ["--brand-size" as string]: `${size}px` }}>
       <LogoMark size={size} />
-      {wordmark && <span className="brand__word" aria-hidden="true">CourseMate<span className="brand__ai">AI</span></span>}
+      <span className="brand__word" aria-hidden="true">CourseMate<span className="brand__ai">AI</span></span>
     </span>
   );
 }

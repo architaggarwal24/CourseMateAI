@@ -7,7 +7,7 @@ import { capCeilingUsd, costReport, setCapUsd } from "@/server/ai/usage";
 import { budgetToday, checkBudgets, loadLimits, saveBudgets } from "@/server/ai/budget";
 import { requireAdmin } from "@/server/context";
 import { HttpError, rateLimit, readJson } from "@/server/http";
-import { TIERS } from "@/server/account/plans";
+import { TIERS } from "@/lib/account/plan-tiers";
 import { api } from "@/server/route";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,9 @@ async function routes(db: Db) {
 
 async function report(db: Db, days: number, canEdit: boolean) {
   const [cost, limits, today, r] = await Promise.all([costReport(db, days), loadLimits(db), budgetToday(db), routes(db)]);
-  return { ...cost, budgets: limits.budgets, budget_today: today, routes: r, can_edit: canEdit };
+  // the cap is the global budget: what it has spent and what calls under way hold
+  const all = today.global;
+  return { ...cost, capped: !!all && all.spent_usd + all.reserved_usd >= cost.cap_usd, budgets: limits.budgets, budget_today: today, routes: r, can_edit: canEdit };
 }
 
 export const GET = api(async (req, ctx) => {

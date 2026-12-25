@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { toast } from "@/components/ui/Toast";
+import { useEffect } from "react";
+import { toast } from "@/lib/toast";
 import { useFocusMode } from "@/hooks/useFocusMode";
 import { useHUDStore } from "@/hooks/useHUD";
 import { FOCUS_MS, postFocusSession } from "@/lib/game/focus";
+import { useNow } from "./useClock";
+import { FOCUS_INSIGHT } from "@/lib/arena/rules";
 
 /**
  * Runs the focus clock (one component at a time: the focus bar, or Lamplight's dial) and returns the milliseconds left.
@@ -14,13 +16,7 @@ import { FOCUS_MS, postFocusSession } from "@/lib/game/focus";
  */
 export function useFocusClock({ onPhase, keepSound = false }: { onPhase?: (next: "focus" | "break") => void; keepSound?: boolean } = {}): number {
   const { on, endsAt, pausedLeft, focusMs, exit } = useFocusMode();
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!on) return;
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(t);
-  }, [on, endsAt]);
+  const now = useNow(500, on && endsAt);
 
   // the phase ran out: a focus session is counted (Insight), then the rest; after the rest, focus again
   useEffect(() => {
@@ -33,13 +29,12 @@ export function useFocusClock({ onPhase, keepSound = false }: { onPhase?: (next:
       postFocusSession()
         .then((r) => {
           void useHUDStore.getState().refresh();
-          toast.success(r.counted ? `Focus session done: +20 Insight for your next fight. Rest for 5 minutes.` : done);
+          toast.success(r.counted ? `Focus session done: +${FOCUS_INSIGHT} Insight for your next fight. Rest for 5 minutes.` : done);
         })
         .catch(() => toast.success(done));
     } else toast.info(`Back to it: ${Math.round(focusMs / 60_000)} minutes of focus.`);
   }, [on, now, endsAt, pausedLeft, focusMs, onPhase]);
 
-  // Esc leaves focus mode
   useEffect(() => {
     if (!on) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector('[aria-modal="true"]')) exit({ keepSound }); };

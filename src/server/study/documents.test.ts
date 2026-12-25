@@ -1,9 +1,7 @@
 /** @vitest-environment node */
-// Documents, search and courses on the Worker (Stage 4.2), end to end on a local D1 + R2, with Workers AI and
+// Documents, search and courses on the Worker, end to end on a local D1 + R2, with Workers AI and
 // Vectorize stood in by src/server/test/search-fakes.ts.
-import { TERMS_VERSION } from "@/lib/legal";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as authRoute from "@/app/api/auth/[...all]/route";
 import * as me from "@/app/api/v1/auth/me/route";
 import * as deleteAccount from "@/app/api/v1/auth/delete-account/route";
 import * as upload from "@/app/api/v1/upload/route";
@@ -11,7 +9,6 @@ import * as docs from "@/app/api/v1/documents/route";
 import * as doc from "@/app/api/v1/documents/[id]/route";
 import * as file from "@/app/api/v1/documents/[id]/file/route";
 import * as pages from "@/app/api/v1/documents/[id]/pages/route";
-import * as search from "@/app/api/v1/documents/[id]/search/route";
 import * as courses from "@/app/api/v1/courses/route";
 import * as course from "@/app/api/v1/courses/[id]/route";
 import * as progress from "@/app/api/v1/courses/[id]/progress/route";
@@ -20,50 +17,25 @@ import * as chatStream from "@/app/api/v1/chat/stream/route";
 import * as trashList from "@/app/api/v1/trash/route";
 import * as trashItem from "@/app/api/v1/trash/[id]/route";
 import * as restore from "@/app/api/v1/trash/[id]/restore/route";
-import { setMailerForTests } from "../context";
-import { setEnvForTests } from "../env";
-import { setSearchForTests } from "../search";
-import { Browser, fakeMailer, json, ORIGIN, SETTINGS } from "../test/auth-helpers";
-import { localPlatform, type LocalPlatform } from "../test/platform";
-import { fakeEmbedder, fakeVectors } from "../test/search-fakes";
+import { searchDeps, searchPassages, setSearchForTests } from "../search";
+import { getDb } from "../db";
+import { Browser, fakeMailer, json, ORIGIN } from "../test/auth-helpers";
+import { params, person as signUp, sha256 } from "../test/flows";
+import { type LocalPlatform } from "../test/platform";
+import { fakeVectors } from "../test/search-fakes";
+import { serverTest } from "../test/server";
+import { settleBackground } from "../env";
 
 let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
 let vectors: ReturnType<typeof fakeVectors>;
-let ip = 10;
 
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  mail = fakeMailer(true);
-  setMailerForTests(mail);
-  vectors = fakeVectors();
-  setSearchForTests({ embedder: fakeEmbedder(), vectors });
-  for (const [k, v] of Object.entries(SETTINGS)) vi.stubEnv(k, v as string);
-}, 60_000);
-afterEach(async () => {
-  setEnvForTests(null);
-  setMailerForTests(null);
-  setSearchForTests(null);
-  vi.unstubAllEnvs();
-  vi.useRealTimers();
-  await p?.dispose();
-});
+const world = serverTest();
+beforeEach(() => { ({ p, mail, vectors } = world); });
+afterEach(() => { vi.useRealTimers(); });
 
-const params = <T,>(v: T) => ({ params: Promise.resolve(v) });
 
-async function person(email: string, username: string): Promise<Browser> {
-  const b = new Browser(`198.51.100.${ip++}`);
-  await authRoute.POST(b.request("/api/auth/sign-up/email", { body: { email, password: "correct-horse-1", name: username, username, termsVersion: TERMS_VERSION } }));
-  // verifying proves the mailbox only (security audit run 1): then sign in with the password
-  await authRoute.POST(b.request("/api/auth/email-otp/verify-email", { body: { email, otp: mail.lastCode(email), password: "correct-horse-1" } }));
-  b.keep(await authRoute.POST(b.request("/api/auth/sign-in/email", { body: { email, password: "correct-horse-1" } })));
-  return b;
-}
-
-async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
-  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((x) => x.toString(16).padStart(2, "0")).join("");
-}
+const person = (email: string, username: string) => signUp(mail, email, username);
 
 const pdfBytes = (seed: string, size = 2048): Uint8Array<ArrayBuffer> => {
   const b = new Uint8Array(size);
@@ -99,6 +71,9 @@ async function uploadPdf(b: Browser, name: string, pageTexts = BIOLOGY, opts: { 
   return { start, started, id, done: await json(last!) };
 }
 
+/** What a question finds in these documents (the chat's own search). */
+const passages = (docs: { id: string; name: string }[], question: string, k: number) => searchPassages(getDb(p.env.DB), searchDeps(p.env)!, docs, question, k);
+
 describe("uploading", () => {
   it("start -> file -> pages: the document is ready, listed, searchable by page", async () => {
     const b = await person("owner@example.com", "boss");
@@ -109,9 +84,9 @@ describe("uploading", () => {
 
     const list = await json(await docs.GET(b.request("/api/v1/documents")));
     expect(list.documents.map((d: { id: string }) => d.id)).toEqual([id]);
-    const hits = await json(await search.GET(b.request(`/api/v1/documents/${id}/search?q=${encodeURIComponent("how do mitochondria make ATP")}&k=2`), params({ id })));
-    expect(hits.passages[0]).toMatchObject({ page: 2, document: "Cell Biology.pdf" });
-    expect(hits.passages[0].text).toMatch(/Mitochondria/);
+    const hits = await passages([{ id, name: "Cell Biology.pdf" }], "how do mitochondria make ATP", 2);
+    expect(hits[0]).toMatchObject({ page: 2, documentName: "Cell Biology.pdf" });
+    expect(hits[0].text).toMatch(/Mitochondria/);
   });
 
   it("Word, PowerPoint, Excel and text files: no file step, straight to their pages; only a PDF's file is stored", async () => {
@@ -136,7 +111,7 @@ describe("uploading", () => {
     expect((await json(refused)).error).toMatchObject({ code: "invalid_file", message: "That kind of file can't be added: use PDF, Word, PowerPoint, Excel, text or photos." });
   });
 
-  it("a document's indexed text is bounded: no page twice, no more pages than it declared, and a per-account ceiling (security audit run 1)", async () => {
+  it("a document's indexed text is bounded: no page twice, no more pages than it declared, and a per-account ceiling", async () => {
     const b = await person("free@example.com", "freeuser");
     const start = await json(await upload.POST(b.request("/api/v1/upload", { body: { filename: "one.txt", size: 10, pages: 2, file_hash: "c".repeat(64) } })));
     const id = start.session_id as string;
@@ -222,7 +197,7 @@ describe("uploading", () => {
     expect((await json(big)).error.details).toMatchObject({ limit: "pdf_mb", allowed: 10 });
   });
 
-  it("parallel uploads can't pass the plan's document count (security fix #11)", async () => {
+  it("parallel uploads can't pass the plan's document count", async () => {
     const b = await person("racer@example.com", "racer");
     for (const n of ["a", "b"]) await uploadPdf(b, `${n}.pdf`);
     const starts = await Promise.all(["1", "2", "3", "4", "5"].map((n) =>
@@ -233,7 +208,7 @@ describe("uploading", () => {
     expect(u.used.documents).toBeLessThanOrEqual(3);
   });
 
-  it("a new document id from the browser must be a UUID (it goes into the storage key; security fix #15)", async () => {
+  it("a new document id from the browser must be a UUID (it goes into the storage key)", async () => {
     const b = await person("ids@example.com", "ids");
     for (const bad of ["../7/secret", "a/b", "x".repeat(300)]) {
       const r = await upload.POST(b.request("/api/v1/upload", { body: { filename: "a.pdf", size: 100, pages: 1, file_hash: "d".repeat(64), session_id: bad } }));
@@ -259,6 +234,7 @@ describe("the PDF viewer's file", () => {
     const owner = await person("owner@example.com", "boss");
     const bytes = pdfBytes("viewer", 4096);
     const { id } = await uploadPdf(owner, "View.pdf", BIOLOGY, { bytes });
+    await p.env.DB.prepare("UPDATE documents SET filename = ? WHERE id = ?").bind("इकाई 3 – कोशिका.pdf", id).run();      // any name a file can have
     const whole = await file.GET(owner.request(`/api/v1/documents/${id}/file`), params({ id }));
     expect(whole.status).toBe(200);
     expect(whole.headers.get("content-type")).toBe("application/pdf");
@@ -289,14 +265,27 @@ describe("deleting", () => {
 
     expect((await restore.POST(b.request(`/api/v1/trash/${id}/restore`, { method: "POST" }), params({ id }))).status).toBe(200);
     expect((await json(await docs.GET(b.request("/api/v1/documents")))).documents.map((d: { id: string }) => d.id)).toEqual([id]);
-    const hits = await json(await search.GET(b.request(`/api/v1/documents/${id}/search?q=${encodeURIComponent("mitochondria ATP")}&k=1`), params({ id })));
-    expect(hits.passages[0].text).toMatch(/Mitochondria/);                                // searchable again at once
+    const hits = await passages([{ id, name: "Gone.pdf" }], "mitochondria ATP", 1);
+    expect(hits[0].text).toMatch(/Mitochondria/);                                // searchable again at once
     expect((await json(await trashList.GET(b.request("/api/v1/trash")))).items).toEqual([]);
     const log = await p.env.DB.prepare("SELECT action, kind, item_name FROM deletion_log ORDER BY id").all();
     expect(log.results).toEqual([
       { action: "trashed", kind: "document", item_name: "Gone.pdf" },
       { action: "restored", kind: "document", item_name: "Gone.pdf" },
     ]);
+  });
+
+  it("a PDF left in the Trash past its 30 days goes even if its owner never comes back", async () => {
+    const gone = await person("gone@example.com", "gone");
+    const { id } = await uploadPdf(gone, "Left.pdf");
+    await doc.DELETE(gone.request(`/api/v1/documents/${id}`, { method: "DELETE" }), params({ id }));
+    await p.env.DB.prepare("UPDATE trash SET expires_at = '2000-01-01T00:00:00.000Z'").run();
+    const other = await person("other@example.com", "other");
+    await trashList.GET(other.request("/api/v1/trash"));
+    await settleBackground();
+    expect(await p.env.DB.prepare("SELECT COUNT(*) AS n FROM trash").first("n")).toBe(0);
+    expect(vectors.store.size).toBe(0);
+    expect((await p.env.FILES.list()).objects).toHaveLength(0);
   });
 
   it("deleted for good (by hand, or after 30 days), a PDF takes its file, chunks and vectors with it", async () => {
@@ -308,6 +297,7 @@ describe("deleting", () => {
     expect((await p.env.FILES.list()).objects).toHaveLength(1);
     await p.env.DB.prepare("UPDATE trash SET expires_at = '2000-01-01T00:00:00.000Z'").run();         // its 30 days are up
     expect((await json(await trashList.GET(b.request("/api/v1/trash")))).items).toEqual([]);
+    await settleBackground();
     expect(vectors.store.size).toBe(0);
     expect((await p.env.FILES.list()).objects).toHaveLength(0);
     expect(await p.env.DB.prepare("SELECT COUNT(*) AS n FROM trash_chunks").first("n")).toBe(0);
@@ -316,7 +306,7 @@ describe("deleting", () => {
     expect((await restore.POST(b.request(`/api/v1/trash/${one}/restore`, { method: "POST" }), params({ id: one }))).status).toBe(404);
   });
 
-  it("deleted for good, a PDF takes what was made from it too, unless another copy of the file is still kept (audit run 2)", async () => {
+  it("deleted for good, a PDF takes what was made from it too, unless another copy of the file is still kept", async () => {
     const b = await person("owner@example.com", "boss");
     const one = (await uploadPdf(b, "One.pdf")).id;
     const db = p.env.DB;
@@ -339,7 +329,7 @@ describe("deleting", () => {
     expect(await left()).toBe(0);
   });
 
-  it("an id waiting in the Trash can't be used for a new upload (audit run 2)", async () => {
+  it("an id waiting in the Trash can't be used for a new upload", async () => {
     const b = await person("owner@example.com", "boss");
     const id = (await uploadPdf(b, "One.pdf")).id;
     await doc.DELETE(b.request(`/api/v1/documents/${id}`, { method: "DELETE" }), params({ id }));
@@ -348,7 +338,7 @@ describe("deleting", () => {
     expect((await restore.POST(b.request(`/api/v1/trash/${id}/restore`, { method: "POST" }), params({ id }))).status).toBe(200);
   });
 
-  it("parallel restores can't pass the plan's document count either (security audit run 1)", async () => {
+  it("parallel restores can't pass the plan's document count either", async () => {
     const b = await person("free@example.com", "freeuser");
     const ids: string[] = [];
     for (let round = 0; round < 2; round++) {
@@ -399,7 +389,7 @@ describe("courses", () => {
     { page: 2, text: "Benzene rings are aromatic and very stable carbon structures." },
   ];
 
-  it("are on every plan: Free holds one course (round 7: Study works inside a course)", async () => {
+  it("are on every plan: Free holds one course (Study works inside a course)", async () => {
     const b = await person("free@example.com", "free");
     expect((await json(await courses.GET(b.request("/api/v1/courses")))).courses).toEqual([]);
     const first = await courses.POST(b.request("/api/v1/courses", { body: { name: "Biology" } }));
@@ -479,8 +469,6 @@ describe("courses", () => {
     setSearchForTests({ embedder: { model: "m", async embed(texts) { return texts.map((t) => {
       const v = new Array(512).fill(0); for (let i = 0; i < 8; i++) v[(t.length * 31 + i * 97) % 512] = 1; return v;
     }); } }, vectors });
-    const { searchPassages, searchDeps } = await import("../search");
-    const { getDb } = await import("../db");
     const found = await searchPassages(getDb(p.env.DB), searchDeps(p.env)!, [{ id, name: "unit 1.pdf" }], "dbscan", 3);
     expect(found[0]).toMatchObject({ page: 3 });
     expect(found[0].score).toBeGreaterThanOrEqual(0.45);                  // over the "covered" line: the tutor cites it
@@ -511,8 +499,8 @@ describe("courses", () => {
     const asDoc = await json(await doc.GET(b.request(`/api/v1/documents/${made.id}`), params({ id: made.id })));
     expect(asDoc).toMatchObject({ kind: "course", status: "ready", file_hash: `course:${made.id}`, chunks: 5, documents: [bio.id, chem.id] });
 
-    const hits = await json(await search.GET(b.request(`/api/v1/documents/${made.id}/search?q=${encodeURIComponent("glucose and carbon compounds")}&k=3`), params({ id: made.id })));
-    expect(new Set(hits.passages.map((x: { document: string }) => x.document))).toEqual(new Set(["Biology.pdf", "Chemistry.pdf"]));
+    const hits = await passages([bio, chem].map((d) => ({ id: d.id, name: d.started.document.filename })), "glucose and carbon compounds", 3);
+    expect(new Set(hits.map((x) => x.documentName))).toEqual(new Set(["Biology.pdf", "Chemistry.pdf"]));
 
     const listed = await json(await docs.GET(b.request("/api/v1/documents")));
     expect(listed.documents.every((d: { pinned: boolean }) => d.pinned)).toBe(true);

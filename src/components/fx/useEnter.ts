@@ -1,7 +1,7 @@
 "use client";
 
 import { useReducedMotionConfig } from "motion/react";
-import { stagger } from "./motion";
+import { stagger } from "../../lib/motion";
 
 type Preset = {
   initial: Record<string, number>;

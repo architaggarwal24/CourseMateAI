@@ -1,8 +1,7 @@
 /** @vitest-environment node */
-// The Bestiary as progression (Stage B1): tiers that open from wins, stand-ins for locked creatures, banes, mastery,
+// The Bestiary as progression: tiers that open from wins, stand-ins for locked creatures, banes, mastery,
 // and the rewards for each, through the real arena routes.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as battles from "@/app/api/v1/arena/battles/route";
+import { beforeEach, describe, expect, it } from "vitest";
 import * as battleOne from "@/app/api/v1/arena/battles/[id]/route";
 import * as question from "@/app/api/v1/arena/battles/[id]/question/route";
 import * as answerRoute from "@/app/api/v1/arena/battles/[id]/answer/route";
@@ -10,20 +9,15 @@ import * as forfeit from "@/app/api/v1/arena/battles/[id]/forfeit/route";
 import * as bestiary from "@/app/api/v1/bestiary/route";
 import * as bestiaryOne from "@/app/api/v1/bestiary/[species]/route";
 import * as achievementsRoute from "@/app/api/v1/achievements/route";
-import { requestContext, setMailerForTests } from "../context";
-import { setEnvForTests, settleBackground, trackBackgroundForTests } from "../env";
-import { setSearchForTests } from "../search";
-import { setLlmFactoryForTests, type ChatMessage } from "../ai/run";
-import { type Browser, fakeMailer, json, SETTINGS } from "../test/auth-helpers";
-import { localPlatform, type LocalPlatform } from "../test/platform";
-import { fakeEmbedder, fakeVectors } from "../test/search-fakes";
-import { AI_ENV, fakeLlms } from "../test/ai-fakes";
+import { requestContext } from "../context";
+import { type Browser, fakeMailer, json } from "../test/auth-helpers";
+import { type LocalPlatform } from "../test/platform";
 import { params, person, uploadPdf } from "../test/flows";
 import { summon } from "./bestiary";
 import { intentBaseDamage } from "./boss";
-import {
-  BANES, FIRST_WIN, baneHud, masteryOf, openSpecies, openTiers, recordFight, TIER_OF, trackBane,
-} from "./tome";
+import { BANES, FIRST_WIN, baneHud, masteryOf, openSpecies, openTiers, recordFight, trackBane } from "./tome";
+import { TIER_OF } from "@/lib/bestiary/tiers";
+import { gameScript, serverTest, startFight } from "../test/server";
 
 // ── rules ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const rec = (wins: number, extra: Record<string, unknown> = {}) => ({ wins, flawlessWins: 0, nightmareWins: 0, baneFound: false, ...extra });
@@ -102,44 +96,18 @@ describe("mastery", () => {
 // ── through the routes ────────────────────────────────────────────────────────────────────────────────────────
 let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
-let n = 0;
 const BIO = [
   { page: 1, text: "Cell biology basics. The cell membrane controls what enters and leaves the cell." },
   { page: 2, text: "Mitochondria make ATP through cellular respiration from glucose and oxygen." },
 ];
-function script(m: ChatMessage[]) {
-  const all = m.map((x) => x.content).join("\n");
-  if (all.includes("battle game")) {
-    return JSON.stringify({ questions: Array.from({ length: 6 }, (_, i) => {
-      n++;
-      return { question: `Battle question ${n}?`, options: ["ATP", "DNA", "RNA", "Fat"], correct_answer: "ATP", explanation: "Energy.", concept: `concept ${n % 3}`, difficulty: ["easy", "medium", "hard"][i % 3] };
-    }) });
-  }
-  return JSON.stringify({ title: "Lord of Mazes" });
-}
 
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  mail = fakeMailer(true);
-  setMailerForTests(mail);
-  setSearchForTests({ embedder: fakeEmbedder(), vectors: fakeVectors() });
-  trackBackgroundForTests(true);
-  for (const [k, v] of Object.entries({ ...SETTINGS, ...AI_ENV })) vi.stubEnv(k, v as string);
-  setLlmFactoryForTests(fakeLlms({ "*": script }).factory);
-}, 60_000);
-afterEach(async () => {
-  await settleBackground();
-  trackBackgroundForTests(false);
-  setEnvForTests(null); setMailerForTests(null); setSearchForTests(null); setLlmFactoryForTests(null);
-  vi.unstubAllEnvs();
-  await p?.dispose();
-});
+const world = serverTest({ script: gameScript() });
+beforeEach(() => { ({ p, mail } = world); });
 
 const post = (b: Browser, path: string, body: unknown = {}) => b.request(path, { body });
 const db = () => p.env.DB;
 const start = async (b: Browser, id: string, topic: string) =>
-  json(await battles.POST(post(b, "/api/v1/arena/battles", { session_id: id, topic, difficulty: "easy" })));
+  startFight(b, { session_id: id, topic, difficulty: "easy" });
 const ask = async (b: Browser, battle: string, move?: string) =>
   json(await question.GET(b.request(`/api/v1/arena/battles/${battle}/question${move ? `?move=${move}` : ""}`), params({ id: battle })));
 const reply = async (b: Browser, battle: string, qid: number, answer: string) =>
@@ -173,7 +141,7 @@ describe("the Bestiary in play", () => {
     expect(v0.tiers.map((t: { open: boolean }) => t.open)).toEqual([true, false, false, false]);
     const hydra = v0.creatures.find((c: { species: string }) => c.species === "hydra");
     expect(hydra).toMatchObject({ open: false, name: null, bane: null, tier: 3, stats: null });
-    // an open page has its stat block (round 7): its blows, its special, how much tougher its tier is
+    // an open page has its stat block: its blows, its special, how much tougher its tier is
     expect(v0.creatures.find((c: { species: string }) => c.species === "minotaur").stats).toEqual({
       attacks: ["Labyrinth Charge", "Horn Gore", "Axe Cleave"], special: "Endless Labyrinth", hp_scale: 1, time_scale: 1 });
     const s = await start(b, id, "cell biology");

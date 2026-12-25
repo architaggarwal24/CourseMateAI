@@ -27,7 +27,7 @@ import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
 
-export const LANGUAGES = {
+const LANGUAGES = {
   bash, c, cpp, csharp, css, go, java, javascript, json, kotlin, markdown, php, plaintext, python, r, rust, shell, sql,
   typescript, xml, yaml,
 };

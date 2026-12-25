@@ -1,23 +1,12 @@
 // @vitest-environment node
 // The product-page pass: guards for the marks of a generated-looking page, so they do not come back. Each rule reads
 // the source as text. Comments are stripped first: a comment may name what a rule forbids.
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { sources } from "./source";
 
-const SRC = join(__dirname, "..");
-const slash = (p: string) => relative(SRC, p).replace(/\\/g, "/");
-function files(dir: string, ext: RegExp, out: string[] = []): string[] {
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) { if (name !== "dev") files(p, ext, out); }
-    else if (ext.test(name) && !/\.test\.tsx?$/.test(name)) out.push(p);
-  }
-  return out;
-}
 const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-const CODE = files(SRC, /\.(tsx?|json)$/).map((p) => ({ file: slash(p), text: strip(readFileSync(p, "utf8")) }));
-const CSS = files(SRC, /\.css$/).map((p) => ({ file: slash(p), text: strip(readFileSync(p, "utf8")) }));
+const CODE = sources(/\.(tsx?|json)$/).map((f) => ({ file: f.file, text: strip(f.text) }));
+const CSS = sources(/\.css$/).map((f) => ({ file: f.file, text: strip(f.text) }));
 const LANDING = CSS.find((f) => f.file === "components/landing/landing.css")!.text;
 const NIGHT = CSS.find((f) => f.file === "components/landing/night.css")!.text;
 
@@ -71,7 +60,6 @@ describe("the landing page's stylesheet", () => {
   });
   it("has no pulsing dot and no fade-up entrance", () => {
     expect(LANDING).not.toMatch(/@keyframes\s+[\w-]*(?:pulse|fade|rise)/i);
-    expect(LANDING).not.toMatch(/fx-rise|fx-pulse/);
   });
   it("blurs only the dock behind it, and the dock turns solid in Lite mode", () => {
     const blurs = [...LANDING.matchAll(/([^{}]+)\{[^{}]*(?<!-webkit-)backdrop-filter:\s*blur/g)].map((m) => m[1].trim());

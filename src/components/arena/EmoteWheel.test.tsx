@@ -10,7 +10,7 @@ import EmoteWheel from "./EmoteWheel";
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); });
 
-// Stage A2: a wheel of victory emotes after a win; the announcer's calls.
+// A wheel of victory emotes after a win; the announcer's calls.
 describe("the emote wheel", () => {
   it("owned emotes play (a bubble over the champion); locked ones say how to get them", async () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);

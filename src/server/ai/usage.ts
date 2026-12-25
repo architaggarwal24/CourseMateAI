@@ -9,8 +9,11 @@
 import { and, eq, gte, like, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { aiUsage, appSettings, usageDaily } from "../db/schema";
-import { limits, nowIso, planLimit, type Tier } from "../account/plans";
+import { limits, planLimit } from "../plans";
+import { type Tier } from "@/lib/account/plan-tiers";
 import type { Job, Target } from "./models";
+import { DAY_MS, nextUtcDay, nextUtcMonth, utcDay } from "../time";
+import { saveSetting } from "./settings";
 
 const ESTIMATE: [number, number] = [1, 4];
 const DEFAULT_CAP_USD = 2;
@@ -19,7 +22,6 @@ const DEFAULT_CAP_CEILING_USD = 20;
 
 type Env = Record<string, string | undefined>;
 
-export const dayOf = (d = new Date()) => d.toISOString().slice(0, 10);
 const monthOf = (d = new Date()) => d.toISOString().slice(0, 7);
 
 function prices(env: Env): Record<string, [number, number]> {
@@ -59,7 +61,7 @@ export function costMicroUsd(provider: string, model: string, tokensIn: number, 
  * budget's settle step (ai/budget.ts meter); recordCall runs them on their own.
  */
 export function recordCallQueries(db: Db, call: { userId: number; target: Target; job: Job; tokensIn: number; tokensOut: number; fallback: boolean; reserved?: boolean }, now = new Date()) {
-  const day = dayOf(now);
+  const day = utcDay(now);
   const tokensIn = Math.max(0, Math.round(call.tokensIn));
   const tokensOut = Math.max(0, Math.round(call.tokensOut));
   const calls = call.reserved ? 0 : 1;
@@ -94,17 +96,12 @@ function modelUsageQuery(db: Db, call: { target: Target; job: Job; tokensIn: num
  * report like any other, but against no user's quota. Its money goes through the "tools" and global budgets.
  */
 export function recordAnonymousCallQuery(db: Db, call: { target: Target; job: Job; tokensIn: number; tokensOut: number; fallback: boolean }, now = new Date()) {
-  return modelUsageQuery(db, { ...call, tokensIn: Math.max(0, Math.round(call.tokensIn)), tokensOut: Math.max(0, Math.round(call.tokensOut)) }, dayOf(now));
-}
-
-export async function usedToday(db: Db, userId: number, now = new Date()) {
-  const row = await db.select().from(usageDaily).where(and(eq(usageDaily.userId, userId), eq(usageDaily.day, dayOf(now)))).get();
-  return { ai_calls: row?.aiCalls ?? 0 };
+  return modelUsageQuery(db, { ...call, tokensIn: Math.max(0, Math.round(call.tokensIn)), tokensOut: Math.max(0, Math.round(call.tokensOut)) }, utcDay(now));
 }
 
 /** Today's row for Plan & usage: AI calls and scanned pages read (study/ocr.ts), in one read. */
 export async function usageToday(db: Db, userId: number, now = new Date()) {
-  const row = await db.select().from(usageDaily).where(and(eq(usageDaily.userId, userId), eq(usageDaily.day, dayOf(now)))).get();
+  const row = await db.select().from(usageDaily).where(and(eq(usageDaily.userId, userId), eq(usageDaily.day, utcDay(now)))).get();
   return { ai_calls: row?.aiCalls ?? 0, ocr_pages: row?.ocrPages ?? 0 };
 }
 
@@ -117,13 +114,11 @@ export async function usedThisMonth(db: Db, userId: number, now = new Date()) {
 }
 
 export async function usageHistory(db: Db, userId: number, days = 30, now = new Date()) {
-  const since = dayOf(new Date(now.getTime() - (days - 1) * 86_400_000));
+  const since = utcDay(new Date(now.getTime() - (days - 1) * DAY_MS));
   const rows = await db.select().from(usageDaily).where(and(eq(usageDaily.userId, userId), gte(usageDaily.day, since))).orderBy(usageDaily.day).all();
   return rows.map((r) => ({ day: r.day, ai_calls: r.aiCalls, tokens: r.tokensIn + r.tokensOut }));
 }
 
-function nextDay(now: Date) { return nowIso(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1))); }
-function nextMonth(now: Date) { return nowIso(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))); }
 
 /**
  * Security fix #11: take one of today's AI calls before the model is asked, in one atomic upsert that only counts
@@ -138,9 +133,9 @@ export async function reserveCall(db: Db, who: { id: number; owner: boolean; tie
   const month = await usedThisMonth(db, who.id, now);
   if (month.tokens >= lim.tokens_month) {
     throw planLimit(who.tier, "tokens_month", month.tokens, lim.tokens_month,
-      "You've used this month's AI allowance. It renews on the 1st, or upgrade for more.", { status: 429, resetsAt: nextMonth(now) });
+      "You've used this month's AI allowance. It renews on the 1st, or upgrade for more.", { status: 429, resetsAt: nextUtcMonth(now) });
   }
-  const day = dayOf(now);
+  const day = utcDay(now);
   const row = lim.ai_calls_day > 0
     ? await db.insert(usageDaily).values({ userId: who.id, day, aiCalls: 1, tokensIn: 0, tokensOut: 0 })
       .onConflictDoUpdate({
@@ -152,7 +147,7 @@ export async function reserveCall(db: Db, who: { id: number; owner: boolean; tie
   if (!row) {
     throw planLimit(who.tier, "ai_calls_day", lim.ai_calls_day, lim.ai_calls_day,
       `You've used today's ${lim.ai_calls_day} AI calls. They come back at midnight (UTC), or upgrade for more.`,
-      { status: 429, resetsAt: nextDay(now) });
+      { status: 429, resetsAt: nextUtcDay(now) });
   }
   return true;
 }
@@ -160,7 +155,7 @@ export async function reserveCall(db: Db, who: { id: number; owner: boolean; tie
 /** Give back a reserved call that no model answered. */
 export async function releaseCall(db: Db, userId: number, now = new Date()): Promise<void> {
   await db.update(usageDaily).set({ aiCalls: sql`max(${usageDaily.aiCalls} - 1, 0)` })
-    .where(and(eq(usageDaily.userId, userId), eq(usageDaily.day, dayOf(now))));
+    .where(and(eq(usageDaily.userId, userId), eq(usageDaily.day, utcDay(now))));
 }
 
 /** The hard ceiling on the daily cap: AI_DAILY_CAP_MAX_USD (US dollars), default 20. */
@@ -186,23 +181,18 @@ export async function capUsd(db: Db, env: Env = process.env): Promise<number> {
 
 export async function setCapUsd(db: Db, usd: number): Promise<void> {
   const value = String(usd);
-  await db.insert(appSettings).values({ key: CAP_KEY, value, updatedAt: nowIso() })
-    .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedAt: nowIso() } });
+  await saveSetting(db, CAP_KEY, value);
 }
 
 /** Today's API spend so far (Workers AI counts 0), in US dollars. */
 export async function spendToday(db: Db, now = new Date()): Promise<number> {
-  const row = await db.select({ micro: sql<number>`coalesce(sum(${aiUsage.costMicroUsd}), 0)` }).from(aiUsage).where(eq(aiUsage.day, dayOf(now))).get();
+  const row = await db.select({ micro: sql<number>`coalesce(sum(${aiUsage.costMicroUsd}), 0)` }).from(aiUsage).where(eq(aiUsage.day, utcDay(now))).get();
   return Number(row?.micro ?? 0) / 1e6;
-}
-
-async function isCapped(db: Db, now = new Date()): Promise<boolean> {
-  return (await spendToday(db, now)) >= (await capUsd(db));
 }
 
 /** Admin -> AI: spend, the cap, per model and per day. */
 export async function costReport(db: Db, days = 30, now = new Date()) {
-  const since = dayOf(new Date(now.getTime() - (days - 1) * 86_400_000));
+  const since = utcDay(new Date(now.getTime() - (days - 1) * DAY_MS));
   const rows = await db.select().from(aiUsage).where(gte(aiUsage.day, since)).all();
   const byModel = new Map<string, { provider: string; model: string; calls: number; fallbacks: number; tokens_in: number; tokens_out: number; cost_usd: number; priced: boolean }>();
   const byDay = new Map<string, number>();
@@ -218,7 +208,6 @@ export async function costReport(db: Db, days = 30, now = new Date()) {
     today_usd: await spendToday(db, now),
     cap_usd: await capUsd(db),
     cap_max_usd: capCeilingUsd(),
-    capped: await isCapped(db, now),
     total_usd: [...byDay.values()].reduce((a, b) => a + b, 0),
     models: [...byModel.values()].sort((a, b) => b.cost_usd - a.cost_usd),
     by_day: [...byDay].sort().map(([day, usd]) => ({ day, usd })),

@@ -1,16 +1,17 @@
-// Invite codes and plan grants (the TypeScript port of backend/services/invite_service.py, Stage 4.1).
+// Invite codes and plan grants.
 // A code grants a plan for some days (or for good), to up to `max_uses` people, until it expires or is revoked.
 // Redeeming never lowers a plan in force: a code for a lower plan is refused; one for the same plan adds its days.
 import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { inviteCodes, inviteRedemptions, userPlans } from "../db/schema";
 import { HttpError } from "../http";
-import { TIER_NAMES, TIERS, forgetTier, isTier, nowIso, planRow, type Tier } from "./plans";
+import { forgetTier, isTier, planRow } from "../plans";
+import { TIER_NAMES, TIERS, type Tier } from "@/lib/account/plan-tiers";
 import { notePlanChange, planState } from "./plan-notices";
+import { DAY_MS, stamp } from "../time";
 
 const CODE_RE = /^[A-Z0-9][A-Z0-9-]{3,39}$/;
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";          // no 0/O, 1/I
-const DAY = 86_400_000;
 
 function normaliseCode(code: string): string {
   return (code || "").replace(/\s+/g, "").toUpperCase();
@@ -38,7 +39,7 @@ export async function createInvite(db: Db, opts: CreateInvite, now = new Date())
   if (existing) throw new HttpError(409, "code_taken", "That code already exists.", null, { field: "code" });
   await db.insert(inviteCodes).values({
     code, tier: opts.tier, days, maxUses, uses: 0, note: opts.note?.trim() || null, createdBy: opts.createdBy ?? null,
-    createdAt: nowIso(now), expiresAt: opts.validDays ? nowIso(new Date(now.getTime() + opts.validDays * DAY)) : null, revoked: false,
+    createdAt: stamp(now), expiresAt: opts.validDays ? stamp(new Date(now.getTime() + opts.validDays * DAY_MS)) : null, revoked: false,
   });
   return (await db.select().from(inviteCodes).where(eq(inviteCodes.code, code)).get())!;
 }
@@ -56,10 +57,10 @@ export async function revokeInvite(db: Db, code: string): Promise<boolean> {
 export async function setPlan(db: Db, userId: number, tier: Tier, opts: { days?: number | null; source?: "admin" | "invite" | "subscription"; ref?: string | null; grantedBy?: number | null; from?: Date | null } = {}, now = new Date()) {
   if (!isTier(tier)) throw new HttpError(400, "invalid_tier", "Choose a plan.");
   const start = opts.from && opts.from > now ? opts.from : now;
-  const expiresAt = opts.days ? nowIso(new Date(start.getTime() + opts.days * DAY)) : null;
+  const expiresAt = opts.days ? stamp(new Date(start.getTime() + opts.days * DAY_MS)) : null;
   const values = {
     userId, tier, source: opts.source ?? "admin", sourceRef: opts.ref ?? null, grantedBy: opts.grantedBy ?? null,
-    startedAt: nowIso(now), expiresAt, updatedAt: nowIso(now),
+    startedAt: stamp(now), expiresAt, updatedAt: stamp(now),
   } as const;
   await db.insert(userPlans).values(values).onConflictDoUpdate({ target: userPlans.userId, set: values });
   forgetTier(db, userId);
@@ -95,14 +96,14 @@ export async function redeemInvite(db: Db, userId: number, code: string, now = n
   else if (current && current.tier === row.tier && !current.expiresAt) days = null;                           // stays for good
   // One batch (one transaction): claim this user's redemption (the (code, user) key makes it once per user, even
   // under concurrency), then count the use only if that claim was new, guarded so two people racing for the last use
-  // can't both get it. Before (security audit run 1) the use was counted first and the claim failed afterwards, so one
+  // can't both get it. Before the use was counted first and the claim failed afterwards, so one
   // person's parallel requests used up every use of a shared code.
   const [claimed, took] = await db.batch([
-    db.insert(inviteRedemptions).values({ code: row.code, userId, redeemedAt: nowIso(now) }).onConflictDoNothing()
+    db.insert(inviteRedemptions).values({ code: row.code, userId, redeemedAt: stamp(now) }).onConflictDoNothing()
       .returning({ code: inviteRedemptions.code }),
     db.update(inviteCodes).set({ uses: sql`${inviteCodes.uses} + 1` })
       .where(and(eq(inviteCodes.code, row.code), lt(inviteCodes.uses, row.maxUses), eq(inviteCodes.revoked, false),
-        or(isNull(inviteCodes.expiresAt), gt(inviteCodes.expiresAt, nowIso(now))), sql`changes() = 1`))
+        or(isNull(inviteCodes.expiresAt), gt(inviteCodes.expiresAt, stamp(now))), sql`changes() = 1`))
       .returning({ uses: inviteCodes.uses }),
   ]);
   if (!claimed.length) throw invalid("You've already used this invite code.");

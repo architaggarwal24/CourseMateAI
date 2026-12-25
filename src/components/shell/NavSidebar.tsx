@@ -12,27 +12,14 @@ import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { isSidebarCollapsed, SIDEBAR_EVENT, toggleSidebar } from "@/lib/sidebar";
 import { ROUTES } from "@/lib/routes";
 import ReviewBadge from "./ReviewBadge";
-import { openCommandPalette } from "./palette-keys";
-import PortalLink from "./PortalLink";
-import InsightMeter from "./InsightMeter";
+import { openCommandPalette } from "../../lib/palette";
+import PortalLink from "../common/PortalLink";
 import { useFocusMode } from "@/hooks/useFocusMode";
 import { Hourglass as Timer } from "@/components/ui/icons";
-import { useHUDStore } from "@/hooks/useHUD";
-import { Flame } from "@/components/ui/icons";
+import { onWindow } from "@/lib/appearance";
+import { isTyping } from "@/lib/keys";
 
-/** The light bridge (two worlds, Stage 5): your level, streak and Insight, small, over the portal to the Hero world. */
-function HeroChip() {
-  const level = useHUDStore((s) => s.level);
-  const streak = useHUDStore((s) => s.streakDays);
-  return (
-    <div className="side__hero-chip" data-testid="study-hero-chip">
-      <p className="side__hero-line"><span>Lv {level}</span><span className="side__hero-streak"><Flame size={12} aria-hidden="true" />{streak}<span className="sr-only">-day streak</span></span></p>
-      <InsightMeter compact />
-    </div>
-  );
-}
-
-const subscribe = (cb: () => void) => { window.addEventListener(SIDEBAR_EVENT, cb); return () => window.removeEventListener(SIDEBAR_EVENT, cb); };
+const subscribe = onWindow(SIDEBAR_EVENT);
 /** Collapsed or not (on <html data-sidebar>, set before first paint); the server renders it expanded. */
 export function useSidebarCollapsed(): boolean {
   return useSyncExternalStore(subscribe, isSidebarCollapsed, () => false);
@@ -59,14 +46,11 @@ function Group({ id, title, children }: { id: string; title: string; children: R
   );
 }
 
-const typing = (t: EventTarget | null) =>
-  t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
-
-/** Ctrl+B (Cmd+B) collapses / expands the side panel, in either world. */
+/** Ctrl+B (Cmd+B) collapses / expands the Hero world's side panel. */
 export function useSidebarShortcut() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "b" || typing(e.target)) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "b" || isTyping(e.target)) return;
       if (document.querySelector('[aria-modal="true"]')) return;
       e.preventDefault();
       toggleSidebar();
@@ -77,7 +61,7 @@ export function useSidebarShortcut() {
 }
 
 /**
- * The Study world's rail (Stage 4; hidden below md, where phones get BottomNav): one 64px column of icons. Search
+ * The Study world's rail (hidden below md, where phones get BottomNav): one 64px column of icons. Search
  * (Ctrl K) on top, then Today, Study, Review (with its due count), Mock exam and Focus mode, the portal into the Hero
  * world, and you at the bottom. Every link keeps its name for screen readers and shows it as a tooltip on hover and
  * focus. Courses and PDFs are picked in the workspace's tool bar (the switcher on the course's name), so the rail
@@ -97,8 +81,6 @@ function Sidebar({ tab, doc }: { tab: string | null; doc: string | null }) {
   const paletteKey = useShortcutLabel(["mod", "K"]);
   const due = useReview((s) => dueBadge(s.stats));
   const { courses } = useCourses();
-
-  useSidebarShortcut();                                         // Ctrl+B still folds the Hero panel
 
   const inStudy = pathname === ROUTES.study;
   const study: Item[] = [
@@ -129,7 +111,6 @@ function Sidebar({ tab, doc }: { tab: string | null; doc: string | null }) {
         </Group>
       </nav>
 
-      <HeroChip />
       <PortalLink to="hero" className="side__portal" rail />
 
       <div className="side__foot">

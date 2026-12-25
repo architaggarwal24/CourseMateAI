@@ -1,16 +1,15 @@
 "use client";
 
-import { API_BASE_URL, throwForResponse } from "@/lib/api/client";
+import { apiResponse } from "@/lib/api/client";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useRouter } from "next/navigation";
 import {
   User, Lock, Trash2, Loader2, Save,
   Eye, EyeOff, CheckCircle2, XCircle,
   Type, Zap, Database, Download, AlertTriangle,
 } from "@/components/ui/icons";
 import { Button, Card, Checkbox, Input, useFeedback } from "@/components/ui";
-import { toast } from "@/components/ui/Toast";
+import { toast } from "@/lib/toast";
 import { parseApiError, rawApi } from "@/lib/api";
 import { loadMetadata, deleteSession } from "@/lib/study/sessions";
 import InstallApp from "@/components/pwa/InstallApp";
@@ -23,30 +22,14 @@ import AccentSwitch from "@/components/account/AccentSwitch";
 import SectionIndex from "@/components/account/SectionIndex";
 import MyModel from "@/components/account/MyModel";
 import SoundSettings from "@/components/account/SoundSettings";
-import { ROUTES } from "@/lib/routes";
+import VolumeSwitch from "@/components/account/VolumeSwitch";
+import { readReading, setReading } from "@/lib/appearance";
+import { useUsernameCheck } from "@/hooks/useUsernameCheck";
+import { PASSWORD_MIN, USERNAME_MIN, usernameProblem } from "@/lib/auth/rules";
 
 
 const NETWORK_SAVE_MESSAGE = "Couldn't reach the server, so nothing was saved. Check your connection and try again.";
 
-// ── Settings persistence ─────────────────────────────────────────────────────
-function loadAppearance() {
-  if (typeof window === "undefined") return { fontSize: "normal", reduceAnimations: false };
-  try {
-    return JSON.parse(localStorage.getItem("cmai_appearance") || "{}");
-  } catch { return {}; }
-}
-function saveAppearance(prefs: { fontSize: string; reduceAnimations: boolean }) {
-  // merged into the record: the theme, accent, look and Lite mode live there too, and saving these two must not drop them
-  localStorage.setItem("cmai_appearance", JSON.stringify({ ...loadAppearance(), ...prefs }));
-  applyAppearance(prefs);
-}
-function applyAppearance(prefs: { fontSize: string; reduceAnimations: boolean }) {
-  const html = document.documentElement;
-  html.classList.toggle("text-lg-mode", prefs.fontSize === "large");
-  html.classList.toggle("reduce-animations", !!prefs.reduceAnimations);
-}
-
-// ── Section wrapper ───────────────────────────────────────────────────────────
 const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const SECTIONS = ["Account", "AI", "Appearance", "App", "Data and privacy", "Danger zone"];
 const SECTION_LINKS = SECTIONS.map((t) => ({ id: slug(t), label: t }));
@@ -74,9 +57,9 @@ function RevealButton({ shown, onToggle, label }: { shown: boolean; onToggle: ()
 }
 
 export default function SettingsPage() {
-  const { user, logout, loading: authLoading } = useAuth();
+  const { user, logout, refresh, loading: authLoading } = useAuth();
+  const hasPassword = user?.has_password !== false;                 // (someone who only signs in with Google or GitHub has none)
   const look = useLook();
-  const router = useRouter();
   const scroller = useRef<HTMLDivElement>(null);
 
   const [form, setForm] = useState({
@@ -86,8 +69,7 @@ export default function SettingsPage() {
   const [savingProfile, setSavingProfile] = useState(false);
   const profileSaved = useFeedback();
   const appearanceSaved = useFeedback();
-  const [checkingUsername, setCheckingUsername] = useState(false);
-  const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
+  const usernameCheck = useUsernameCheck(form.username, user?.username);
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -95,19 +77,12 @@ export default function SettingsPage() {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
 
-  // ── Appearance state ──────────────────────────────────────────────────────
   const [fontSize, setFontSize] = useState<"normal" | "large">("normal");
   const [reduceAnimations, setReduceAnimations] = useState(false);
 
-  // ── Data state ────────────────────────────────────────────────────────────
   const [clearingChat, setClearingChat] = useState(false);
   const [clearingSessions, setClearingSessions] = useState(false);
   const [exporting, setExporting] = useState(false);
-
-  // ── Load initial values ───────────────────────────────────────────────────
-  useEffect(() => {
-    if (!authLoading && !user) router.push(ROUTES.login);
-  }, [user, authLoading, router]);
 
   useEffect(() => {
     if (user) {
@@ -116,39 +91,27 @@ export default function SettingsPage() {
   }, [user]);
 
   useEffect(() => {
-    const prefs = loadAppearance();
-    setFontSize(prefs.fontSize === "large" ? "large" : "normal");
-    setReduceAnimations(!!prefs.reduceAnimations);
+    const saved = readReading();
+    setFontSize(saved.fontSize);
+    setReduceAnimations(saved.reduceAnimations);
   }, []);
 
-  // ── Username availability check ───────────────────────────────────────────
-  useEffect(() => {
-    if (!form.username || form.username === user?.username) { setUsernameAvailable(null); return; }
-    const t = setTimeout(async () => {
-      setCheckingUsername(true);
-      try {
-        const { data } = await rawApi.GET("/auth/check-username", { params: { query: { username: form.username } } });
-        setUsernameAvailable(data?.available ?? null);
-      } catch { /* ignore */ }
-      setCheckingUsername(false);
-    }, 500);
-    return () => clearTimeout(t);
-  }, [form.username, user?.username]);
-
-  // ── Handlers ──────────────────────────────────────────────────────────────
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (form.username.length < 3) { toast.error("Username must be at least 3 characters"); return; }
-    if (form.username !== user?.username && usernameAvailable === false) { toast.error("Username is not available"); return; }
+    if (form.username !== user?.username) {                 // the server checks a username only when it changes, too
+      const problem = usernameProblem(form.username.trim()) ?? usernameCheck.problem;
+      if (problem) { toast.error(problem); return; }
+      if (usernameCheck.status === "taken") { toast.error("Username is not available"); return; }
+    }
     if (form.newPassword && form.newPassword !== form.confirmPassword) { toast.error("Passwords do not match"); return; }
-    if (form.newPassword && form.newPassword.length < 8) { toast.error("Password must be at least 8 characters"); return; }
+    if (form.newPassword && form.newPassword.length < PASSWORD_MIN) { toast.error(`Password must be at least ${PASSWORD_MIN} characters`); return; }
     // The email you log in with, like the password, needs your current password to change (a stolen session can't).
     if (form.email !== user?.email && !form.currentPassword) { toast.error("Enter your current password to change your email"); return; }
 
     setSavingProfile(true);
     const body: any = {};
     if (form.fullName !== user?.full_name) body.full_name = form.fullName;
-    if (form.username !== user?.username) body.username = form.username;
+    if (form.username.trim() !== user?.username) body.username = form.username.trim();
     if (form.email !== user?.email) body.email = form.email;
     if (form.newPassword) body.new_password = form.newPassword;
     if (form.newPassword || body.email) body.current_password = form.currentPassword;
@@ -159,7 +122,7 @@ export default function SettingsPage() {
         toast.success("Profile saved");
         profileSaved.flash("success");
         setForm(f => ({ ...f, currentPassword: "", newPassword: "", confirmPassword: "" }));
-        setTimeout(() => window.location.reload(), 800);
+        await refresh();
       } else {
         toast.apiError(parseApiError(response.status, err));
       }
@@ -169,14 +132,13 @@ export default function SettingsPage() {
 
   const handleDeleteAccount = async () => {
     if (deleteConfirm !== "DELETE") { toast.error('Type DELETE to confirm'); return; }
-    if (!deletePassword) { toast.error("Enter your password to delete your account"); return; }
+    if (hasPassword && !deletePassword) { toast.error("Enter your password to delete your account"); return; }
     setDeletingAccount(true);
     try {
-      const { error: err, response } = await rawApi.DELETE("/auth/delete-account", { body: { password: deletePassword, confirm: deleteConfirm } } as never);
+      const { error: err, response } = await rawApi.DELETE("/auth/delete-account", { body: { password: deletePassword, confirm: deleteConfirm } });
       if (response.ok) {
         toast.success("Account deleted");
         await logout();
-        router.push(ROUTES.login);
       } else {
         toast.apiError(parseApiError(response.status, err));
       }
@@ -185,7 +147,7 @@ export default function SettingsPage() {
   };
 
   const handleAppearanceSave = () => {
-    saveAppearance({ fontSize, reduceAnimations });
+    setReading({ fontSize, reduceAnimations });
     toast.success("Appearance saved");
     appearanceSaved.flash("success");
   };
@@ -215,8 +177,7 @@ export default function SettingsPage() {
   const handleExport = async () => {
     setExporting(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/account/export`, { credentials: "include" });
-      if (!res.ok) await throwForResponse(res);
+      const res = await apiResponse("GET", "/account/export");
       const blob = await res.blob();
       const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "coursemateai-data.json";
       const url = URL.createObjectURL(blob);
@@ -252,7 +213,6 @@ export default function SettingsPage() {
       <div ref={scroller} className="settings-scroll" tabIndex={0} role="region" aria-label="Settings">
       <div className="space-y-6 min-w-0">
 
-        {/* ── ACCOUNT ──────────────────────────────────────────────────────── */}
         <Section title="Account">
           <form onSubmit={handleSaveProfile} className="space-y-5">
 
@@ -262,12 +222,12 @@ export default function SettingsPage() {
 
             <Input label="Username" type="text" value={form.username}
               onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
-              leading={<span className="text-sm">@</span>} placeholder="username" minLength={3}
-              error={usernameAvailable === false ? "Username already taken" : undefined}
+              leading={<span className="text-sm">@</span>} placeholder="username" minLength={USERNAME_MIN}
+              error={usernameCheck.problem ?? (usernameCheck.status === "taken" ? "Username already taken" : undefined)}
               trailing={
-                checkingUsername ? <Loader2 size={14} className="ui-spinner" aria-label="Checking username" />
-                : usernameAvailable === true ? <CheckCircle2 size={14} className="text-ink-green" aria-label="Username available" />
-                : usernameAvailable === false ? <XCircle size={14} className="text-ink-red" aria-hidden="true" />
+                usernameCheck.status === "checking" ? <Loader2 size={14} className="ui-spinner" aria-label="Checking username" />
+                : usernameCheck.status === "available" ? <CheckCircle2 size={14} className="text-ink-green" aria-label="Username available" />
+                : usernameCheck.status === "taken" ? <XCircle size={14} className="text-ink-red" aria-hidden="true" />
                 : undefined
               } />
 
@@ -275,7 +235,6 @@ export default function SettingsPage() {
               onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
               placeholder="you@example.com" />
 
-            {/* Divider */}
             <div className="border-t border-line pt-4">
               <p className="text-sm font-medium text-fg-2 mb-4 flex items-center gap-2">
                 <Lock size={12} /> Password (also needed to change your email)
@@ -287,9 +246,9 @@ export default function SettingsPage() {
                   placeholder="••••••••"
                   trailing={<RevealButton shown={showCurrent} onToggle={() => setShowCurrent(v => !v)} label="current password" />} />
 
-                <Input label="New password" hint="At least 8 characters" type={showNew ? "text" : "password"} value={form.newPassword}
+                <Input label="New password" hint={`At least ${PASSWORD_MIN} characters`} type={showNew ? "text" : "password"} value={form.newPassword}
                   onChange={e => setForm(f => ({ ...f, newPassword: e.target.value }))}
-                  placeholder="••••••••" minLength={8}
+                  placeholder="••••••••" minLength={PASSWORD_MIN}
                   trailing={<RevealButton shown={showNew} onToggle={() => setShowNew(v => !v)} label="new password" />} />
 
                 <Input label="Confirm new password" type={showConfirm ? "text" : "password"} value={form.confirmPassword}
@@ -299,7 +258,7 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            <Button type="submit" variant="primary" block loading={savingProfile} feedback={profileSaved.feedback} disabled={usernameAvailable === false}>
+            <Button type="submit" variant="primary" block loading={savingProfile} feedback={profileSaved.feedback} disabled={usernameCheck.status === "taken"}>
               {savingProfile ? "Saving..." : <><Save size={16} />Save changes</>}
             </Button>
           </form>
@@ -353,6 +312,9 @@ export default function SettingsPage() {
 
           <SoundSettings />
           <DeskSounds />
+          <FieldRow label="Background sound volume" hint="The radio in Lamplight and the sounds in focus mode. Saved right away, on this device.">
+            <VolumeSwitch />
+          </FieldRow>
 
           <Button block onClick={handleAppearanceSave} feedback={appearanceSaved.feedback}>
             <Save size={15} />Apply appearance
@@ -366,7 +328,6 @@ export default function SettingsPage() {
           <InstallApp />
         </Section>
 
-        {/* ── DATA & PRIVACY ────────────────────────────────────────────────── */}
         <Section title="Data and privacy">
           <div className="space-y-3">
 
@@ -403,7 +364,6 @@ export default function SettingsPage() {
           </div>
         </Section>
 
-        {/* ── DELETE ACCOUNT ────────────────────────────────────────────────── */}
         <Section title="Danger zone">
           <Card tone="danger" surface="inset" pad="lg" className="space-y-3">
             <div className="flex items-start gap-3">
@@ -416,10 +376,10 @@ export default function SettingsPage() {
             <Input label={<>Type <span className="font-mono text-ink-red">DELETE</span> to confirm</>}
               type="text" value={deleteConfirm} mono danger onInset
               onChange={e => setDeleteConfirm(e.target.value)} placeholder="DELETE" />
-            <Input label="Your password" type="password" value={deletePassword} danger onInset autoComplete="current-password"
-              onChange={e => setDeletePassword(e.target.value)} placeholder="••••••••" />
+            {hasPassword && <Input label="Your password" type="password" value={deletePassword} danger onInset autoComplete="current-password"
+              onChange={e => setDeletePassword(e.target.value)} placeholder="••••••••" />}
             <Button variant="danger" block onClick={handleDeleteAccount}
-              loading={deletingAccount} disabled={deleteConfirm !== "DELETE" || !deletePassword}>
+              loading={deletingAccount} disabled={deleteConfirm !== "DELETE" || (hasPassword && !deletePassword)}>
               {deletingAccount ? "Deleting..." : <><Trash2 size={16} />Delete my account</>}
             </Button>
           </Card>

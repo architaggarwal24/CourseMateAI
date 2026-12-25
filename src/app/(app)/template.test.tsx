@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { render } from "@testing-library/react";
 import AppTemplate from "./template";
 
-// Performance pass (Stage P1): the page's server HTML used to arrive with style="opacity:0" and stay invisible until
+// The page's server HTML used to arrive with style="opacity:0" and stay invisible until
 // the JavaScript loaded and faded it in (about 5 s on a slow phone). The first paint now shows the page at once;
 // moving between pages inside the app keeps the short rise.
 describe("page entrance", () => {

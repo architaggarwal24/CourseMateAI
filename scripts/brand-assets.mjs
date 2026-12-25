@@ -3,7 +3,7 @@
 // Run after changing the mark:   node scripts/brand-assets.mjs     (uses Playwright's Chromium, as the e2e tests do)
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { chromium } from "playwright";
+import { chromium } from "@playwright/test";
 
 const ROOT = join(import.meta.dirname, "..");
 const logo = readFileSync(join(ROOT, "src/components/brand/Logo.tsx"), "utf8");
@@ -30,7 +30,7 @@ const tile = (size, { scale = 0.62, radius = 0.22 } = {}) => {
 
 const font = (file) => `data:font/woff2;base64,${readFileSync(join(ROOT, "src/fonts", file)).toString("base64")}`;
 const og = `<!doctype html><html><head><style>
-@font-face { font-family: B; src: url(${font("BricolageGrotesque-Variable.woff2")}); font-weight: 200 800; }
+@font-face { font-family: B; src: url(${font("BricolageGrotesque-wordmark.woff2")}); font-weight: 200 800; }
 @font-face { font-family: O; src: url(${font("Onest-Variable.woff2")}); font-weight: 100 900; }
 html, body { margin: 0; width: 1200px; height: 630px; background: ${INK}; color: ${PAPER}; }
 body { display: grid; align-content: center; gap: 36px; padding: 0 96px; box-sizing: border-box; font-family: O, sans-serif; }

@@ -3,12 +3,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/quests", useSearchParams: () => new URLSearchParams("") }));
 const toasts = vi.hoisted(() => ({ info: vi.fn() }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<typeof import("@/components/ui/Toast")>()), toast: { ...toasts, success: vi.fn(), error: vi.fn(), apiError: vi.fn(), dismiss: vi.fn() } }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<typeof import("@/lib/toast")>()), toast: { ...toasts, success: vi.fn(), error: vi.fn(), apiError: vi.fn(), dismiss: vi.fn() } }));
 
-import { InvasionCard, InvasionTeaser, ReviewScroll } from "./BridgeCards";
-import InsightMeter from "@/components/shell/InsightMeter";
+import { InvasionCard, ReviewScroll } from "./BridgeCards";
+import { InvasionTeaser } from "../today/HeroTeasers";
+import InsightMeter from "@/components/common/InsightMeter";
 import HealthyNudge, { NUDGE_AFTER_MS } from "@/components/shell/HealthyNudge";
 import { useHUDStore } from "@/hooks/useHUD";
+import { useInFight } from "@/hooks/useInFight";
 import { useReview } from "@/hooks/useReview";
 import { useCourses } from "@/hooks/useCourses";
 import { useHeroPrefs, HERO_PREFS_DEFAULT } from "@/hooks/useHeroPrefs";
@@ -22,13 +24,13 @@ function serve(body: unknown) {
 
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-  useCourses.setState({ loaded: true, locked: false, courses: [{ id: "course-1", name: "Bio", documents: [], ready: 1 } as never] });
+  useCourses.setState({ loaded: true, courses: [{ id: "course-1", name: "Bio", documents: [], ready: 1 } as never] });
   usePortal.setState({ phase: "idle", to: null, href: null });
   toasts.info.mockReset();
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
-describe("the bridges between the worlds (two worlds, Stage 5)", () => {
+describe("the bridges between the worlds", () => {
   it("Insight shows how full it is, and what full does", () => {
     useHUDStore.setState({ insight: 40 } as never);
     const { rerender } = render(<InsightMeter />);
@@ -87,13 +89,11 @@ describe("the bridges between the worlds (two worlds, Stage 5)", () => {
     vi.useFakeTimers();
     useHeroPrefs.setState({ ...HERO_PREFS_DEFAULT, loaded: true });
     useReview.setState({ stats: { due: 3 } as never });
-    const fight = document.createElement("div");
-    fight.className = "arena--battle";
-    document.body.appendChild(fight);
+    useInFight.setState({ on: true });
     render(<HealthyNudge />);
     act(() => { vi.advanceTimersByTime(NUDGE_AFTER_MS + 31_000); });
     expect(toasts.info).not.toHaveBeenCalled();                              // a fight on screen: it waits
-    fight.remove();
+    useInFight.setState({ on: false });
     act(() => { vi.advanceTimersByTime(31_000); });
     expect(toasts.info).toHaveBeenCalledTimes(1);
     expect(toasts.info.mock.calls[0][0]).toMatch(/3 cards wait in Study/);

@@ -1,51 +1,39 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
-import { shortcutBlocked } from "@/lib/keys";
 import { DIFFICULTY_LABEL, type Battle } from "@/lib/arena/types";
-import PixelSprite from "./pixel/PixelSprite";
+import PixelSprite from "../pixel/PixelSprite";
 import LoreTip from "@/components/fx/LoreTip";
-import { useFighter, useFighterPet } from "./pixel/useFighter";
+import { useFighterLook } from "@/components/champion/useChampionLook";
+import { useKeys } from "@/hooks/useKeys";
+import { useSecondsSince } from "@/hooks/useClock";
+import { ROMAN } from "@/lib/game/format";
 
 /** How long the VS screen holds once the questions are ready (Enter skips it). */
 export const VS_HOLD_MS = 2400;
 
 /**
- * The VS screen (Stage 5): your champion on the left, the boss on the right, VS between them, while the last of the
+ * The VS screen: your champion on the left, the boss on the right, VS between them, while the last of the
  * fight's questions are written. When they are ready it holds a moment (Enter skips) and the fight opens: no round
  * call, no boss card (the boss's card lives in the Bestiary).
  */
 export default function VersusScreen({ battle, ready, failed, onBegin, onRetry }: {
   battle: Battle; ready: boolean; failed: boolean; onBegin: () => void; onRetry: () => void;
 }) {
-  const fighter = useFighter();
-  const pet = useFighterPet();
+  const { hero: fighter, pet } = useFighterLook(battle);
   const [held, setHeld] = useState(false);
-  const [secs, setSecs] = useState(0);
+  const secs = useSecondsSince();
   useEffect(() => {
-    const start = Date.now();
     const hold = setTimeout(() => setHeld(true), VS_HOLD_MS);
-    const tick = setInterval(() => setSecs(Math.floor((Date.now() - start) / 1000)), 1000);
-    return () => { clearTimeout(hold); clearInterval(tick); };
+    return () => clearTimeout(hold);
   }, []);
   const began = useRef(false);
   const begin = () => { if (began.current || !ready) return; began.current = true; onBegin(); };
   useEffect(() => { if (ready && held) begin(); }, [ready, held]); // eslint-disable-line react-hooks/exhaustive-deps
-  const live = useRef(begin);
-  live.current = begin;
-  useLayoutEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (shortcutBlocked(e) || (e.key !== "Enter" && e.key !== " ")) return;
-      if ((e.target as HTMLElement | null)?.closest?.("button")) return;
-      e.preventDefault();
-      live.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useKeys({ Enter: begin });
 
-  const tag = battle.mode === "nemesis" ? "Nemesis" : `Tier ${["", "I", "II", "III", "IV"][battle.tier ?? 1] ?? battle.tier}, ${DIFFICULTY_LABEL[battle.difficulty as keyof typeof DIFFICULTY_LABEL] ?? battle.difficulty}`;
+  const tag = battle.mode === "nemesis" ? "Nemesis" : `Tier ${ROMAN[battle.tier ?? 1] ?? battle.tier}, ${DIFFICULTY_LABEL[battle.difficulty as keyof typeof DIFFICULTY_LABEL] ?? battle.difficulty}`;
   return (
     <section className="arena-vs" aria-labelledby="arena-vs-title" data-ready={ready || undefined}>
       <h2 id="arena-vs-title" className="sr-only">{`${fighter.name} versus ${battle.boss.name}`}</h2>

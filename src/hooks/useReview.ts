@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { sharedRequest } from "@/lib/api/shared";
 import { fetchEntitlements, fetchReviewStats, type Entitlements, type Feature, type ReviewStats } from "@/lib/study/review";
 
 /**
@@ -12,24 +13,18 @@ interface ReviewState {
   entitlements: Entitlements | null;
   load: () => Promise<void>;
   setStats: (stats: ReviewStats | null | undefined) => void;
-  reset: () => void;
 }
 
-let inflight: Promise<void> | null = null;
+const request = sharedRequest();
 
 export const useReview = create<ReviewState>()((set) => ({
   stats: null,
   entitlements: null,
-  load: () => {
-    if (inflight) return inflight;
-    inflight = (async () => {
-      const [stats, entitlements] = await Promise.all([fetchReviewStats(), fetchEntitlements()]);
-      set((s) => ({ stats: stats ?? s.stats, entitlements: entitlements ?? s.entitlements }));
-    })().finally(() => { inflight = null; });
-    return inflight;
-  },
+  load: () => request.ask(async () => {
+    const [stats, entitlements] = await Promise.all([fetchReviewStats(), fetchEntitlements()]);
+    set((s) => ({ stats: stats ?? s.stats, entitlements: entitlements ?? s.entitlements }));
+  }),
   setStats: (stats) => { if (stats) set({ stats }); },
-  reset: () => { inflight = null; set({ stats: null, entitlements: null }); },
 }));
 
 /** Whether the plan has `feature` (true until the entitlements are known: the server is the real gate). */

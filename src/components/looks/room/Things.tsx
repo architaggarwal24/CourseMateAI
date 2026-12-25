@@ -1,19 +1,21 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { portalClick, usePortalHref } from "@/components/shell/PortalLink";
+import { portalClick, usePortalHref } from "@/components/common/PortalLink";
+import VolumeKnob from "@/components/common/VolumeKnob";
 import { useFocusClock } from "@/hooks/useFocusClock";
 import { useFocusMode } from "@/hooks/useFocusMode";
 import { clock, FOCUS_MS } from "@/lib/game/focus";
-import { STATIONS } from "@/lib/sound/ambient";
 import { deskSound } from "@/lib/sound/desk";
 import { cn } from "@/lib/utils";
 import { readRoom, type Thing as ThingId } from "@/lib/looks/room";
 import { Cat, Dial, Mug, Plant, Radio } from "./art";
 import { useStudio } from "./studio-store";
 import { useRoom } from "./useRoom";
+import { useBriefly } from "@/hooks/useBriefly";
+import { useRadio } from "./useRadio";
 
 const ChampionFigure = dynamic(() => import("./ChampionFigure"), { ssr: false });
 
@@ -53,8 +55,7 @@ const Two = ({ wide, short }: { wide: string; short: string }) => <><span classN
 /** Your streak, alive: water it, and it blooms on the day every quest is done. */
 export function PlantThing({ streak, freezes, bloom }: { streak: number; freezes: number; bloom: boolean }) {
   const ref = useRef<HTMLButtonElement>(null);
-  const [said, setSaid] = useState<string | null>(null);
-  useEffect(() => { if (!said) return; const t = setTimeout(() => setSaid(null), 3600); return () => clearTimeout(t); }, [said]);
+  const [said, setSaid] = useBriefly<string>(3600);
   const water = () => {
     deskSound("drop");
     const el = ref.current;
@@ -70,12 +71,10 @@ export function PlantThing({ streak, freezes, bloom }: { streak: number; freezes
 
 /** Rain, fire or waves to study to. Only ever started by hand. */
 export function RadioThing() {
-  const sound = useFocusMode((s) => s.sound), setSound = useFocusMode((s) => s.setSound);
-  const i = Math.max(0, STATIONS.findIndex((s) => s.id === sound));
-  const turn = () => { deskSound("tick"); setSound(STATIONS[(i + 1) % STATIONS.length].id); };
+  const radio = useRadio();
   return (
-    <Thing id="radio" label={i ? STATIONS[i].label : "Radio off"}>
-      <button type="button" onClick={turn} aria-label={`Radio, ${STATIONS[i].label.toLowerCase()}. Change station`}><Radio station={i} /></button>
+    <Thing id="radio" label={radio.on ? <>{radio.label}<VolumeKnob /></> : "Radio off"}>
+      <button type="button" onClick={radio.turn} aria-label={radio.name}><Radio station={radio.station} /></button>
     </Thing>
   );
 }
@@ -171,8 +170,7 @@ export function MugThing() {
 
 /** The cat. Asleep, on the sill when there is a window; stroke it and it opens its eyes for a moment. */
 export function CatThing({ sill }: { sill?: boolean }) {
-  const [awake, setAwake] = useState(false);
-  useEffect(() => { if (!awake) return; const t = setTimeout(() => setAwake(false), 1600); return () => clearTimeout(t); }, [awake]);
-  const cat = <button type="button" onClick={() => { deskSound("purr"); setAwake(true); }} aria-label="The cat. Stroke it" className={sill ? "room-sill" : undefined}><Cat awake={awake} /></button>;
+  const [stroked, stroke] = useBriefly<true>(1600), awake = !!stroked;
+  const cat = <button type="button" onClick={() => { deskSound("purr"); stroke(true); }} aria-label="The cat. Stroke it" className={sill ? "room-sill" : undefined}><Cat awake={awake} /></button>;
   return sill ? cat : <Thing id="cat" label={awake ? "Awake" : "Asleep"}>{cat}</Thing>;
 }

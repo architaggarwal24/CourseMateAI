@@ -2,17 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Trash2, Upload } from "@/components/ui/icons";
-import { Button, Checkbox, Input, Modal, Textarea, toast } from "@/components/ui";
+import { Button, Checkbox, Input, Modal, Textarea } from "@/components/ui";
+import { toast } from "@/lib/toast";
 import { useCourses } from "@/hooks/useCourses";
 import { useDocumentUpload } from "@/hooks/useDocumentUpload";
 import { useFileDrop } from "@/hooks/useFileDrop";
-import DropOverlay from "@/components/shell/DropOverlay";
+import { featureEnabled, useReview } from "@/hooks/useReview";
+import DropOverlay from "@/components/ui/DropOverlay";
 import { DOCUMENT_ACCEPT, DOCUMENT_KINDS } from "@/lib/study/formats";
-import type { DocumentInfo } from "@/lib/api";
-import type { Course } from "@/lib/study/courses";
+import type { DocumentInfo } from "@/lib/study/documents";
+import { localDay, type Course } from "@/lib/study/courses";
+import { COURSE_DESCRIPTION_CHARS, COURSE_NAME_CHARS } from "@/lib/study/limits";
 
 /**
- * Create or edit a course: its name, a line about it, and which documents it holds, in order (the order the
+ * Create or edit a course: its name, a line about it, its exam date, and which documents it holds, in order (the order the
  * overview lists them). Deleting a course keeps its documents. New files (PDF, Word, PowerPoint, Excel, text) can be added right here: Add files, a drop
  * anywhere while the dialog is open, or a paste (Ctrl+V outside the text boxes). They are ticked in at once.
  */
@@ -23,8 +26,10 @@ export default function CourseEditor({ open, onClose, course, documents, onSaved
   const create = useCourses((s) => s.create);
   const update = useCourses((s) => s.update);
   const remove = useCourses((s) => s.remove);
+  const hasReview = useReview((s) => featureEnabled(s.entitlements, "review_queue"));
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [examDate, setExamDate] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -44,6 +49,7 @@ export default function CourseEditor({ open, onClose, course, documents, onSaved
     if (!open) return;
     setName(course?.name ?? "");
     setDescription(course?.description ?? "");
+    setExamDate(course?.exam_date ?? "");
     setPicked(course?.documents.map((d) => d.id) ?? []);
     setError(null);
     setConfirmDelete(false);
@@ -64,8 +70,8 @@ export default function CourseEditor({ open, onClose, course, documents, onSaved
     setSaving(true);
     try {
       const c = course
-        ? await update(course.id, { name, description, document_ids: picked })
-        : await create(name, picked, description);
+        ? await update(course.id, { name, description, document_ids: picked, exam_date: examDate || null })
+        : await create(name, picked, description, examDate || null);
       toast.success(course ? "Course saved" : `Course "${c.name}" created`);
       onSaved?.(c);
       onClose();
@@ -114,10 +120,14 @@ export default function CourseEditor({ open, onClose, course, documents, onSaved
         <p className="m-0 text-fg-2">Move <b>{course?.name}</b> to the Trash? Its PDFs stay in your library, and you can restore the course for 30 days.</p>
       ) : (
         <div className="course-editor">
-          <Input label="Name" value={name} maxLength={80} onChange={(e) => { setName(e.target.value); setError(null); }}
+          <Input label="Name" value={name} maxLength={COURSE_NAME_CHARS} onChange={(e) => { setName(e.target.value); setError(null); }}
                  placeholder="e.g. Biology 101" error={error} autoFocus />
-          <Textarea label="About (optional)" value={description} maxLength={500} rows={2}
-                    onChange={(e) => setDescription(e.target.value)} placeholder="What the course covers, the exam date…" />
+          <Textarea label="About (optional)" value={description} maxLength={COURSE_DESCRIPTION_CHARS} rows={2}
+                    onChange={(e) => setDescription(e.target.value)} placeholder="What the course covers" />
+          {/* today to one day inside the server's two years: it counts in UTC days, this field in the student's own */}
+          <Input type="date" label="Exam date (optional)" value={examDate} min={localDay()} max={localDay(729)} onChange={(e) => setExamDate(e.target.value)}
+                 hint={`The days left show on the course and on Today.${hasReview ? " In the last two weeks, Review also brings up the cards that would come back after the exam." : ""}`}
+                 wrapperClassName="course-editor__exam" />
           <div className="course-editor__add">
             <Button onClick={upload.pick} loading={upload.uploading} disabled={!upload.signedIn}><Upload size={15} aria-hidden="true" />Add files</Button>
             <span className="course-editor__hint">{DOCUMENT_KINDS}: or drop them anywhere, or paste one with Ctrl+V</span>

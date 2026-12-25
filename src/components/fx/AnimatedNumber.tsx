@@ -2,19 +2,15 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { animate } from "motion/react";
-import { reducedMotion } from "./motion";
-import { cn } from "@/lib/utils";
+import { reducedMotion } from "../../lib/motion";
+
+const format = (n: number) => Math.round(n).toLocaleString("en-US");
 
 /**
  * A number that counts to its new value (coins, XP, scores). The text node is updated directly, so a fast-ticking
  * count never re-renders React. Screen readers get the final value only (aria-live is the caller's choice).
  */
-export default function AnimatedNumber({ value, duration = 0.9, format = (n: number) => Math.round(n).toLocaleString("en-US"), className }: {
-  value: number;
-  duration?: number;
-  format?: (n: number) => string;
-  className?: string;
-}) {
+export default function AnimatedNumber({ value }: { value: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const from = useRef(value);
   const [inView, setInView] = useState(false);
@@ -32,11 +28,11 @@ export default function AnimatedNumber({ value, duration = 0.9, format = (n: num
     if (!node) return;
     if (!inView || reducedMotion()) { node.textContent = format(value); from.current = value; return; }
     const controls = animate(from.current, value, {
-      duration, ease: [0.16, 1, 0.3, 1],
+      duration: 0.9, ease: [0.16, 1, 0.3, 1],
       onUpdate: (v) => { node.textContent = format(v); },
     });
     from.current = value;
     return () => controls.stop();
-  }, [value, inView]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <span ref={ref} className={cn("tabular-nums", className)}>{format(value)}</span>;
+  }, [value, inView]);
+  return <span ref={ref} className="tabular-nums">{format(value)}</span>;
 }

@@ -1,23 +1,20 @@
 // /features: what CourseMateAI does, one card per feature page (public, indexed: src/lib/site.ts PUBLIC_PAGES).
 import Link from "next/link";
 import ButtonLink from "@/components/ui/ButtonLink";
-import { SITE_LINKS, SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
+import { SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import { FEATURE_PAGES, FEATURES_HUB, featurePath } from "@/lib/landing/features";
-import { absoluteUrl, jsonLdScript, pageMetadata } from "@/lib/site";
+import { breadcrumbJsonLd, jsonLdScript, pageMetadata } from "@/lib/site";
 import { ROUTES } from "@/lib/routes";
 import "@/components/landing/landing.css";
 
 export const metadata = pageMetadata(FEATURES_HUB.path);
 
 export default function FeaturesPage() {
-  const crumbs = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
-    { "@type": "ListItem", position: 1, name: "CourseMateAI", item: absoluteUrl("/") },
-    { "@type": "ListItem", position: 2, name: "Features", item: absoluteUrl(FEATURES_HUB.path) },
-  ] };
+  const crumbs = breadcrumbJsonLd(["Features", FEATURES_HUB.path]);
   return (
     <div className="landing night">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(crumbs) }} />
-      <SiteHeader links={SITE_LINKS} />
+      <SiteHeader />
       <main id="main-content" tabIndex={-1} className="outline-none sheet">
         <section className="landing-section feature-hero" aria-labelledby="features-h1">
           <nav aria-label="Breadcrumb" className="feature-crumbs"><ol><li><Link href="/">Home</Link></li><li aria-current="page">Features</li></ol></nav>

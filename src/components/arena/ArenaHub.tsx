@@ -2,23 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { ARRIVE } from "@/components/fx/motion";
+import { ARRIVE } from "@/lib/motion";
 import { useEnter } from "@/components/fx/useEnter";
 import { Crown, Gauge, HeartPulse, Lock, Map as MapIcon, Swords, Target } from "@/components/ui/icons";
 import { Badge } from "@/components/ui";
 import { fetchActiveRun, fetchLeaderboard, fetchPower, fetchWeakConcepts } from "@/lib/arena/api";
 import { DIFFICULTY_LABEL, type LeaderboardEntry, type PowerOverview, type Run, type WeakConceptsResponse } from "@/lib/arena/types";
-import { Roster } from "./pixel/Roster";
-import SeasonBanner from "@/components/play/SeasonBanner";
+import { Roster } from "../champion/Roster";
+import SeasonBanner from "@/components/arena/SeasonBanner";
+import { NEMESIS_MIN_CONCEPTS } from "@/lib/arena/rules";
+import BoardRows from "./BoardRows";
 
 export type ArenaMode = "quick" | "nemesis" | "run" | "rush" | "survival";
 
-const mmss = (seconds: number) => `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`;
 
 /**
  * The arena's front door: the modes as cards (Quick Battle, Nemesis, Expedition, Boss Rush, Survival) with what each
  * needs or holds (an expedition in progress, the weak spots that feed the Nemesis, the hunts that open Boss Rush, your
- * bests), your power level (Stage 6: the bosses of Boss Rush and Survival are matched to it), and this week's board.
+ * bests), your power level (the bosses of Boss Rush and Survival are matched to it), and this week's board.
  */
 export default function ArenaHub({ sessionId, onPick, onSeason, starting }: { sessionId: string; onPick: (m: ArenaMode) => void; onSeason?: () => void; starting?: boolean }) {
   const enter = useEnter();
@@ -42,7 +43,7 @@ export default function ArenaHub({ sessionId, onPick, onSeason, starting }: { se
     { id: "quick" as const, title: "Quick Battle", Icon: Swords, tone: "accent", blurb: "One boss on any topic from your document. Pick your moves, read its intent, win the duel.",
       chip: "Tactical turns" },
     { id: "nemesis" as const, title: "Nemesis", Icon: Target, tone: "epic", blurb: "A boss made of the concepts you keep missing. Beat it and they stop being weak spots.",
-      chip: weak ? (weak.nemesis_ready ? `${weak.concepts.length} weak spots` : `${weak.missed_total}/3 missed`) : "Mistake-driven",
+      chip: weak ? (weak.nemesis_ready ? `${weak.concepts.length} weak spots` : `${weak.missed_total}/${NEMESIS_MIN_CONCEPTS} missed`) : "Mistake-driven",
       locked: weak ? !weak.nemesis_ready : false },
     { id: "run" as const, title: "Expedition", Icon: MapIcon, tone: "reward", blurb: "A roguelite run through your document: three acts, branching paths, relics, one life.",
       chip: run ? `In progress, Act ${run.act}` : "Roguelite" },
@@ -88,12 +89,7 @@ export default function ArenaHub({ sessionId, onPick, onSeason, starting }: { se
         <section className="arena-hub__board panel" aria-label="This week's leaderboard">
           <h3 className="arena-board__title">This week, {DIFFICULTY_LABEL.medium}, every topic</h3>
           <ol className="arena-board !border-0 !bg-transparent">
-            {board.slice(0, 5).map((e) => (
-              <li key={`${e.rank}-${e.username}`} className="arena-board__row" data-me={e.is_me ? "true" : undefined}>
-                <span>{e.rank}.</span><span className="arena-board__name">{e.username}{e.topic ? <span className="text-fg-muted">, {e.topic}</span> : null}</span>
-                <span className="arena-board__grade pixel-font">{e.grade}</span><span>{e.accuracy}%</span><span>{mmss(e.time)}</span>
-              </li>
-            ))}
+            <BoardRows entries={board} topics />
           </ol>
         </section>
       )}

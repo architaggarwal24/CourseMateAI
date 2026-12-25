@@ -4,7 +4,7 @@ const api = vi.hoisted(() => ({ GET: vi.fn(), PUT: vi.fn(), POST: vi.fn() }));
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn(), dismiss: vi.fn() }));
 
 vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), rawApi: { GET: api.GET, PUT: api.PUT, POST: api.POST } }));
-vi.mock("@/components/ui/Toast", () => ({ toast: toasts }));
+vi.mock("@/lib/toast", () => ({ toast: toasts }));
 
 import { CHAMPION_CACHE_KEY, LEGACY_HERO_KEY, ceremonyDue, isUnlocked, useChampion } from "./useChampion";
 
@@ -18,7 +18,7 @@ beforeEach(() => {
   localStorage.clear();
   api.GET.mockReset(); api.PUT.mockReset(); api.POST.mockReset();
   Object.values(toasts).forEach((f) => f.mockReset());
-  useChampion.getState().reset();
+  useChampion.setState(useChampion.getInitialState(), true);
 });
 
 describe("useChampion", () => {
@@ -115,12 +115,12 @@ describe("useChampion", () => {
     api.PUT.mockResolvedValue(res(server({ champion_id: "mira", chosen: true })));
     await useChampion.getState().choose("mira");
     expect(useChampion.getState().progress.kaien.level).toBe(2);
-    useChampion.getState().reset();
+    useChampion.setState(useChampion.getInitialState(), true);
     expect(useChampion.getState().progress).toEqual({});
   });
 });
 
-// Stage C1: locked champions and the unlock ceremony
+// Locked champions and the unlock ceremony
 const lock = (unlocked: boolean, celebrated = true) => ({ unlock: { unlocked, celebrated, source: unlocked ? "tier1" : null, how: "Beat every creature in Bestiary tier I", have: 2, need: 4, reward: { xp: 150, coins: 100 } } });
 describe("useChampion locks", () => {
   it("a locked champion can't be picked: it says what is left and asks the server nothing", async () => {

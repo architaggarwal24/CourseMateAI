@@ -2,7 +2,6 @@
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
 
-@custom-variant dark (&:is(.dark *));
 
 /* Tailwind's colours are the design tokens (src/styles/tokens.css), so every utility resolves per theme (Study at
  * :root, Play inside data-theme="play"). `inline` makes each utility use var(--token) directly; opacity modifiers
@@ -18,25 +17,16 @@
  */
 @theme inline {
   --color-canvas: var(--color-surface);
-  --color-sunken: var(--color-surface-sunken);
   --color-panel: var(--color-elevated);
-  --color-panel-hover: var(--color-elevated-hover);
-  --color-float: var(--color-raised);
-  --color-float-hover: var(--color-raised-hover);
 
   --color-line-subtle: var(--color-border-subtle);
   --color-line: var(--color-border);
-  --color-line-strong: var(--color-border-strong);
 
   --color-fg: var(--color-text);
   --color-fg-2: var(--color-text-secondary);
   --color-fg-muted: var(--color-muted);
 
-  --color-accent-gold: var(--color-highlight);
-  --color-accent-green: var(--color-success);
-  --color-accent-red: var(--color-danger);
   --color-accent-blue: var(--color-accent);
-  --color-accent-purple: var(--color-accent-alt);
 
   --color-ink-gold: var(--color-highlight-text);
   --color-ink-green: var(--color-success-text);
@@ -118,17 +108,11 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Panels: `.panel` is a flat card; `.panel-float` is for things that float (menus, dialogs). (Before Stage 10 they
-     were .glass and .glass-strong.) */
+  /* a flat card */
   .panel {
     background: var(--color-elevated);
     border: 1px solid var(--color-border);
     box-shadow: var(--shadow-panel);
-  }
-  .panel-float {
-    background: var(--color-raised);
-    border: 1px solid var(--color-border-strong);
-    box-shadow: var(--edge-light), var(--shadow-lg);
   }
 
   /* The CourseMateAI logo (components/brand/Logo.tsx): the mark in ink, its dot and "AI" in the accent. */
@@ -180,25 +164,6 @@
   text-decoration: none;
 }
 .skip-link:focus { top: var(--space-3, 0.75rem); }
-
-/* prefers-reduced-motion: no ambient or effect animation anywhere (Hero, the arena, toasts, the kit). Loading
- * indicators are the exception: they stay, calmer, because they carry information. */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    transition-delay: 0s !important;
-    scroll-behavior: auto !important;
-  }
-  .animate-spin, .ui-spinner, .loading-dot, .av-spinner {
-    animation-duration: 2s !important;
-    animation-iteration-count: infinite !important;
-  }
-  /* A skeleton still waits 300 ms before it shows (a delay, not motion: no shimmer). */
-  .ui-skeleton { animation-delay: 300ms !important; }
-}
 
 /* Full-page loads (signing in or out, a typed URL, a reload) cross-fade instead of flashing white, in under 300 ms.
  * In-app page changes are client-side and use the (app) template's own short fade. Only when motion is allowed. */
@@ -299,30 +264,24 @@ html.text-lg-mode .pixel-font {
   font-size: 1.05em;
 }
 
-/* Reduce animations: the same as the OS "reduce motion" setting, for this app only. (Motion-library animations
- * follow it too: components/shell/Providers.tsx switches MotionConfig to reducedMotion="always".) */
-html.reduce-animations *,
-html.reduce-animations *::before,
-html.reduce-animations *::after {
-  animation-duration: 0.01ms !important;
-  animation-delay: 0s !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-  transition-delay: 0s !important;
-  scroll-behavior: auto !important;
+/* Reduced motion, for the whole app: from the system's setting or from Settings, Appearance (the class). Every animation
+ * jumps to its end, so a component writes its motion once and nothing about standing still. Loading signs keep moving,
+ * slower: they say something. (The motion tokens do the same in styles/tokens.css, and Motion follows both:
+ * components/shell/Providers.tsx.) A selector list can't hold a media query, hence the two copies: change both. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+  }
+  .animate-spin, .ui-spinner, .loading-dot { animation-duration: 2s !important; animation-iteration-count: infinite !important; }
+  .ui-skeleton { animation-delay: 300ms !important; }      /* it still waits before it shows: a delay, not motion */
 }
-/* Functional loading indicators are exempt — users still need to know something is loading */
-html.reduce-animations .animate-spin,
-html.reduce-animations .ui-spinner {
-  animation-duration: 2s !important;
-  animation-iteration-count: infinite !important;
+html.reduce-animations *, html.reduce-animations *::before, html.reduce-animations *::after {
+  animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important;
 }
+html.reduce-animations :is(.animate-spin, .ui-spinner, .loading-dot) { animation-duration: 2s !important; animation-iteration-count: infinite !important; }
 html.reduce-animations .ui-skeleton { animation-delay: 300ms !important; }
-html.reduce-animations .loading-dot {
-  animation-duration: 0.8s !important;
-  animation-iteration-count: infinite !important;
-  opacity: 0.4;
-}
 
 /* Loading dots keyframes */
 @keyframes loading-bounce {
@@ -338,7 +297,7 @@ html.reduce-animations .loading-dot {
 .loading-dot:nth-child(3) { animation-delay: 0.4s; }
 
 
-/* The one light layer (redesign Stage 1): a soft wash of the accent from the top edge, laid over the surface's own
+/* The one light layer: a soft wash of the accent from the top edge, laid over the surface's own
    fill. For a few places only: the page's lead panel, the tool in use, a focused card. None in Hero, none with
    reduced transparency, none in print (styles/tokens.css). src/styles/flat.test.ts lists who may use it.
    Outside the layers on purpose, so it sits on top of a component's fill; surfaces that take it set
@@ -352,7 +311,7 @@ html.reduce-animations .loading-dot {
  * ambient decoration is listed here: anything that says something (a spinner, a loading pulse, a timer running out,
  * a boss's intent, a chest that's ready) keeps moving. The components themselves also skip sprite fidgets, coin rain,
  * confetti and the portal's block wipe. */
-html.lite :is(.ui-empty__icon, .run-start__icon, .drop-overlay__icon, .login__preview, .arena-actor__body, .buy-done__rays,
+html.lite :is(.ui-empty__icon, .run-start__icon, .drop-overlay__icon, .buy-done__rays,
   .champ-ceremony__rays, .portal__ring, .hside__pet, .hside__zzz, .hscene__stars, .hscene__clouds, .hscene__rain, .desk-candle__flame,
   .hero-header__streak svg),
 html.lite .hscene__torch::before { animation: none !important; }

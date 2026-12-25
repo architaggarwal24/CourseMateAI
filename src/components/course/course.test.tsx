@@ -1,18 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { bodyOf, json, urlOf } from "@/test/sse";
+import { json } from "@/test/sse";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn(), dismiss: vi.fn() }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<typeof import("@/components/ui/Toast")>()), toast: toasts }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<typeof import("@/lib/toast")>()), toast: toasts }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { user_id: 1 } }) }));
 
 import CourseEditor from "./CourseEditor";
 import CourseOverview from "./CourseOverview";
 import LibraryMenu from "./LibraryMenu";
 import { useCourses } from "@/hooks/useCourses";
-import { useSessionStore } from "@/hooks/useSessions";
+import { useReview } from "@/hooks/useReview";
+import { useDocumentStore } from "@/hooks/useDocuments";
 import { resetFileDropForTests } from "@/hooks/useFileDrop";
-import type { DocumentInfo } from "@/lib/api";
+import type { DocumentInfo } from "@/lib/study/documents";
 import type { Course } from "@/lib/study/courses";
 
 const doc = (id: string, filename: string, extra: Partial<DocumentInfo> = {}): DocumentInfo => ({
@@ -26,17 +27,20 @@ const course = (over: Partial<Course> = {}): Course => ({
   ...over,
 } as Course);
 
+/** A calendar day `n` days from today, where the test runs: YYYY-MM-DD. */
+const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
 function server() {
   const log = { posts: [] as any[], puts: [] as any[], deletes: 0 };
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const path = new URL(urlOf(input)).pathname.replace("/api/v1", "");
-    const method = (typeof input === "object" && "method" in input ? input.method : init?.method) ?? "GET";
+  vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+    const path = new URL(req.url).pathname.replace("/api/v1", "");
+    const method = req.method;
     if (path === "/courses" && method === "POST") {
-      const b = await bodyOf(input, init);
+      const b = await req.json();
       log.posts.push(b);
       return json(200, course({ id: "new", name: b.name, documents: b.document_ids.map((id: string) => ({ id, filename: id, status: "ready" })) }));
     }
-    if (path === "/courses/c1" && method === "PUT") { const b = await bodyOf(input, init); log.puts.push(b); return json(200, course({ name: b.name })); }
+    if (path === "/courses/c1" && method === "PUT") { const b = await req.json(); log.puts.push(b); return json(200, course({ name: b.name })); }
     if (path === "/courses/c1" && method === "DELETE") { log.deletes += 1; return json(200, { ok: true }); }
     if (path === "/courses/c1/progress") {
       return json(200, { course_id: "c1", mastery: 0.5, concepts: { seen: 4, strong: 2, weak: 1, weakest: ["ATP"] },
@@ -50,7 +54,19 @@ function server() {
   return log;
 }
 
-beforeEach(() => { useCourses.getState().reset(); Object.values(toasts).forEach((f) => f.mockClear()); });
+describe("useCourses", () => {
+  it("a list that couldn't be loaded is not an empty one", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
+    await useCourses.getState().load();
+    expect(useCourses.getState()).toMatchObject({ loaded: false, error: expect.any(Error) });
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, { courses: [course()] })));
+    await useCourses.getState().load();
+    expect(useCourses.getState()).toMatchObject({ loaded: true, error: null });
+    expect(useCourses.getState().courses).toHaveLength(1);
+  });
+});
+
+beforeEach(() => { useCourses.setState(useCourses.getInitialState(), true); useReview.setState(useReview.getInitialState(), true); Object.values(toasts).forEach((f) => f.mockClear()); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); resetFileDropForTests(); });
 
 describe("course editor", () => {
@@ -77,7 +93,7 @@ describe("course editor", () => {
   it("adds PDFs right in the dialog: dropped anywhere or pasted, uploaded and ticked at once", async () => {
     const log = server();
     const uploads: { name: string; course?: string }[] = [];
-    useSessionStore.setState({ uploadDocument: vi.fn(async (_id: string | undefined, file: File, courseId?: string) => {
+    useDocumentStore.setState({ uploadDocument: vi.fn(async (_id: string | undefined, file: File, courseId?: string) => {
       uploads.push({ name: file.name, course: courseId });
       return doc(`u${uploads.length}`, file.name, { status: "queued", chunks: null });
     }) } as never);
@@ -112,7 +128,7 @@ describe("course editor", () => {
     fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Biology" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(log.puts).toHaveLength(1));
-    expect(log.puts[0]).toEqual({ name: "Biology", description: "", document_ids: ["d1"] });
+    expect(log.puts[0]).toEqual({ name: "Biology", description: "", document_ids: ["d1"], exam_date: null });
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     expect(dialog.textContent).toContain("Its PDFs stay in your library, and you can restore the course for 30 days");
@@ -121,6 +137,75 @@ describe("course editor", () => {
     await waitFor(() => expect(deleted).toHaveBeenCalled());
     expect(log.deletes).toBe(1);
     expect(useCourses.getState().courses).toEqual([]);
+  });
+});
+
+describe("a course's exam date", () => {
+  it("is set, changed and cleared in the editor", async () => {
+    const log = server();
+    useCourses.setState({ courses: [course({ exam_date: inDays(20) })], loaded: true });
+    const { unmount } = render(<CourseEditor open onClose={() => {}} course={course({ exam_date: inDays(20) })} documents={DOCS} />);
+    const field = within(screen.getByRole("dialog", { name: "Edit course" })).getByLabelText("Exam date (optional)") as HTMLInputElement;
+    expect(field.type).toBe("date");
+    expect(field.value).toBe(inDays(20));
+    expect(field.min).toBe(inDays(0));                                                      // not a day that has gone
+    fireEvent.change(field, { target: { value: inDays(9) } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(log.puts).toHaveLength(1));
+    expect(log.puts[0].exam_date).toBe(inDays(9));
+    unmount();
+
+    render(<CourseEditor open onClose={() => {}} course={course({ exam_date: inDays(9) })} documents={DOCS} />);
+    fireEvent.change(screen.getByLabelText("Exam date (optional)"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(log.puts).toHaveLength(2));
+    expect(log.puts[1].exam_date).toBeNull();
+  });
+
+  it("a new course can have one from the start", async () => {
+    const log = server();
+    render(<CourseEditor open onClose={() => {}} documents={DOCS} />);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Physics" } });
+    fireEvent.change(screen.getByLabelText("Exam date (optional)"), { target: { value: inDays(40) } });
+    fireEvent.click(screen.getByRole("button", { name: "Create course" }));
+    await waitFor(() => expect(log.posts).toHaveLength(1));
+    expect(log.posts[0]).toMatchObject({ name: "Physics", exam_date: inDays(40) });
+  });
+
+  it("the course page counts the days, says when Review starts planning for it, and offers to set one", async () => {
+    server();
+    const edit = vi.fn();
+    const { rerender } = render(<CourseOverview course={course()} onEdit={edit} />);
+    await screen.findByText("Concepts mastered", { exact: false });
+    fireEvent.click(screen.getByRole("button", { name: "Set an exam date" }));
+    expect(edit).toHaveBeenCalledTimes(1);
+
+    rerender(<CourseOverview course={course({ exam_date: inDays(30) })} onEdit={edit} />);
+    const far = screen.getByText("Exam in 30 days").closest("p")!;
+    expect(far.textContent).not.toMatch(/Review/);                                          // more than two weeks out
+    expect(within(far).getByRole("button", { name: "Change the exam date" })).toBeTruthy();
+
+    rerender(<CourseOverview course={course({ exam_date: inDays(12) })} onEdit={edit} />);
+    expect(screen.getByText("Exam in 12 days").closest("p")!.textContent).toContain("Review also brings up the cards that would come back after it");
+    rerender(<CourseOverview course={course({ exam_date: inDays(0) })} onEdit={edit} />);
+    const today = screen.getByText("Exam today").closest("p")!.textContent!;
+    expect(today).toContain("Review brings up the cards that would come back after it");
+    expect(today).not.toContain("Until then");                                               // there is no "until" on the day
+
+    rerender(<CourseOverview course={course({ exam_date: inDays(-3) })} onEdit={edit} />);
+    expect(screen.getByText(/^The exam was on /)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set the next one" })).toBeTruthy();
+  });
+
+  it("a plan without Review gets the countdown, and no promise about Review", async () => {
+    server();
+    useReview.setState({ entitlements: { features: { review_queue: { enabled: false } } } as never });
+    render(<CourseOverview course={course({ exam_date: inDays(12) })} onEdit={() => {}} />);
+    await screen.findByText("Concepts mastered", { exact: false });
+    expect(screen.getByText("Exam in 12 days").closest("p")!.textContent).not.toMatch(/Review/);
+    render(<CourseEditor open onClose={() => {}} course={course({ exam_date: inDays(12) })} documents={DOCS} />);
+    const dialog = screen.getByRole("dialog", { name: "Edit course" });
+    expect(within(dialog).getByText(/^The days left show on the course and on Today\./).textContent).not.toMatch(/Review/);
   });
 });
 
@@ -189,7 +274,7 @@ describe("course overview", () => {
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();                      // the header's "Edit course" does that
   });
 
-  it("Stage 5: a weak concept opens a quiz on it, the cards due open the review, each tool says what it does", async () => {
+  it("a weak concept opens a quiz on it, the cards due open the review, each tool says what it does", async () => {
     server();
     render(<CourseOverview course={course()} onEdit={vi.fn()} />);
     await screen.findByText("Concepts mastered", { exact: false });
@@ -213,20 +298,20 @@ describe("course overview", () => {
   });
 });
 
-describe("deleting a PDF (UX details #5: no confirm, Undo in the toast)", () => {
+describe("deleting a PDF (no confirm, Undo in the toast)", () => {
   it("a PDF that is also in another course only leaves this one; otherwise it moves to the Trash at once", async () => {
     const calls: string[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = new URL(urlOf(input)).pathname.replace("/api/v1", "");
-      const method = (typeof input === "object" && "method" in input ? input.method : init?.method) ?? "GET";
-      calls.push(`${method} ${path}${method === "PUT" ? ` ${JSON.stringify((await bodyOf(input, init)).document_ids)}` : ""}`);
+    vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+      const path = new URL(req.url).pathname.replace("/api/v1", "");
+      const method = req.method;
+      calls.push(`${method} ${path}${method === "PUT" ? ` ${JSON.stringify((await req.json()).document_ids)}` : ""}`);
       if (method === "PUT") return json(200, course({ documents: [{ id: "d1", filename: "biology.pdf", status: "ready", chunks: 12 }] as Course["documents"] }));
       return json(200, { ok: true });
     }));
     const other = course({ id: "c2", name: "Physics", documents: [{ id: "d2", filename: "chemistry.pdf", status: "ready", chunks: 3 }] as Course["documents"] });
     useCourses.setState({ courses: [course(), other], loaded: true });
     const done = vi.fn();
-    const { useDeleteDocument, UNDO_MS } = await import("./DeleteDocument");
+    const { useDeleteDocument } = await import("./useDeleteDocument");
     let del!: ReturnType<typeof useDeleteDocument>;
     function Harness() { del = useDeleteDocument(done); return null; }
     render(<Harness />);
@@ -235,15 +320,13 @@ describe("deleting a PDF (UX details #5: no confirm, Undo in the toast)", () => 
     expect(done).toHaveBeenCalledWith("d2", false);
     expect(calls).toEqual(['PUT /courses/c1 ["d1"]']);
     expect(toasts.success).toHaveBeenLastCalledWith(expect.stringMatching(/Removed chemistry.pdf from Life sciences. It stays in Physics/),
-      expect.objectContaining({ duration: UNDO_MS, action: expect.anything() }));
+      expect.objectContaining({ onUndo: expect.any(Function) }));
     expect(screen.queryByRole("alertdialog")).toBeNull();                       // nothing to confirm
 
     useCourses.setState({ courses: [course()], loaded: true });
     await del({ id: "d2", filename: "chemistry.pdf" }, course());
     expect(done).toHaveBeenLastCalledWith("d2", true);
-    expect(calls.at(-1)).toBe("DELETE /documents/d2");
-    expect(toasts.success).toHaveBeenLastCalledWith("chemistry.pdf moved to the Trash", expect.objectContaining({ duration: UNDO_MS }));
-    expect(UNDO_MS).toBeGreaterThanOrEqual(5000);
-    expect(UNDO_MS).toBeLessThanOrEqual(10000);
+    expect(calls).toContain("DELETE /documents/d2");
+    expect(toasts.success).toHaveBeenLastCalledWith("chemistry.pdf moved to the Trash", expect.objectContaining({ onUndo: expect.any(Function) }));
   });
 });

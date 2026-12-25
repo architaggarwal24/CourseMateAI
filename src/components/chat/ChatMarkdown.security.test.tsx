@@ -4,7 +4,7 @@ import ChatMarkdown from "./ChatMarkdown";
 
 afterEach(cleanup);
 
-// The AI security pass (BreakingBreach checklist, core tests 09 and 10): an answer is shown as text. A PDF can tell
+// An answer is shown as text. A PDF can tell
 // the model to write markup; none of it may run, and nothing may load from a host the answer names.
 describe("an answer can't run code or reach out", () => {
   it("raw HTML and javascript: links stay inert (core test 09)", () => {

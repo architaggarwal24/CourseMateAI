@@ -16,7 +16,6 @@ export default function UpgradeCard({ feature, plan, description, children }: {
         <Badge tone="accent">{plan} plan</Badge>
         <h3 id="upgrade-card-title" className="upgrade-card__title">{feature} comes with {plan}</h3>
         <p className="upgrade-card__desc">{description}</p>
-        <p className="upgrade-card__note">Payments open soon; until then plans come with invite codes (Account, Plan &amp; usage).</p>
         <div className="upgrade-card__actions">
           {children}
           <ButtonLink href={ROUTES.accountUsage} size="sm" variant="ghost">See plans</ButtonLink>

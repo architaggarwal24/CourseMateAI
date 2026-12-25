@@ -1,31 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { bodyOf, json, urlOf } from "@/test/sse";
+import { json } from "@/test/sse";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn(), dismiss: vi.fn() }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<typeof import("@/components/ui/Toast")>()), toast: toasts }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<typeof import("@/lib/toast")>()), toast: toasts }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { user_id: 1 } }) }));
 
 import PlanUsage from "./PlanUsage";
+import { plansCatalog } from "@/server/plans";
+import type { Tier } from "@/lib/account/plan-tiers";
 import { flushUndoables } from "@/lib/undo";
 import { resetPlansCache } from "@/lib/account/plans";
-import { useSessionStore } from "@/hooks/useSessions";
+import { useDocumentStore } from "@/hooks/useDocuments";
 
-const limits = (documents: number, pdf_mb: number, ai_calls_day: number, tokens_month: number, courses: number) =>
-  ({ documents, pdf_mb, ai_calls_day, tokens_month, courses });
-const PLANS = {
-  invite_only: false, managed_ai: true, payments_enabled: false, currency: "INR",
-  plans: [
-    { tier: "apprentice", name: "Apprentice", tagline: "Try it.", price_month: 0, price_year: 0, currency: "INR", limits: limits(3, 10, 25, 300000, 0), features: [], highlights: ["Chat"] },
-    { tier: "scholar", name: "Scholar", tagline: "A semester.", price_month: 149, price_year: 1490, currency: "INR", limits: limits(15, 25, 150, 3000000, 0), features: ["review_queue"], highlights: ["Review"] },
-    { tier: "sage", name: "Sage", tagline: "Courses.", price_month: 299, price_year: 2990, currency: "INR", limits: limits(50, 50, 400, 10000000, 10), features: [], highlights: ["Courses"] },
-    { tier: "archmage", name: "Archmage", tagline: "Everything.", price_month: 599, price_year: 5990, currency: "INR", limits: limits(150, 50, 1200, 30000000, 30), features: [], highlights: ["All"] },
-  ],
-};
+const PLANS = { payments_enabled: false, currency: "INR", plans: plansCatalog({}) };
+const limits = (tier: Tier) => PLANS.plans.find((p) => p.tier === tier)!.limits;
 const usage = (over = {}) => ({
-  tier: "apprentice", tier_name: "Apprentice", source: "default", expires_at: null, limits: limits(3, 10, 25, 300000, 0),
+  tier: "apprentice", tier_name: "Apprentice", source: "default", expires_at: null, limits: limits("apprentice"),
   used: { ai_calls_day: 21, tokens_month: 45000, documents: 2, courses: 0 },
-  own_key: { active: false, exempt: true, calls_today: 0, tokens_month: 0 },
   resets: { ai_calls_day: "2026-11-05T00:00:00+00:00", tokens_month: "2026-12-01T00:00:00+00:00" }, history: [], ...over,
 });
 const doc = (id: string, filename: string) => ({ id, filename, file_hash: id, status: "ready", error: null, chunks: 3,
@@ -34,17 +26,17 @@ const doc = (id: string, filename: string) => ({ id, filename, file_hash: id, st
 function server(opts: { redeem?: "ok" | "bad" } = {}) {
   const log = { redeemed: [] as string[], deleted: [] as string[] };
   let docs = [doc("d1", "biology.pdf"), doc("d2", "chemistry.pdf")];
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const path = new URL(urlOf(input)).pathname.replace("/api/v1", "");
-    const method = (typeof input === "object" && "method" in input ? input.method : init?.method) ?? "GET";
+  vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+    const path = new URL(req.url).pathname.replace("/api/v1", "");
+    const method = req.method;
     if (path === "/plans") return json(200, PLANS);
     if (path === "/account/usage") return json(200, usage({ used: { ai_calls_day: 21, tokens_month: 45000, documents: docs.length, courses: 0 } }));
     if (path === "/documents") return json(200, { documents: docs });
     if (path === "/account/redeem") {
-      log.redeemed.push((await bodyOf(input, init)).code);
+      log.redeemed.push((await req.json()).code);
       return opts.redeem === "bad"
         ? json(400, { error: { code: "invite_invalid", message: "That invite code has been used up.", action: null, details: { field: "invite_code" } } })
-        : json(200, usage({ tier: "sage", tier_name: "Sage", source: "invite", expires_at: "2026-12-04T10:00:00+00:00", limits: limits(50, 50, 400, 10000000, 10) }));
+        : json(200, usage({ tier: "sage", tier_name: "Sage", source: "invite", expires_at: "2026-12-04T10:00:00+00:00", limits: limits("sage") }));
     }
     const del = path.match(/^\/documents\/(.+)$/);
     if (del && method === "DELETE") { log.deleted.push(del[1]); docs = docs.filter((d) => d.id !== del[1]); return json(200, { success: true }); }
@@ -54,7 +46,7 @@ function server(opts: { redeem?: "ok" | "bad" } = {}) {
   return log;
 }
 
-beforeEach(() => { resetPlansCache(); useSessionStore.getState().clearDocuments(); Object.values(toasts).forEach((f) => f.mockClear()); });
+beforeEach(() => { resetPlansCache(); useDocumentStore.getState().clearDocuments(); Object.values(toasts).forEach((f) => f.mockClear()); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Plan & usage", () => {
@@ -67,7 +59,6 @@ describe("Plan & usage", () => {
     expect(calls.getAttribute("aria-valuetext")).toBe("21 of 25");
     expect(calls.closest("li")!.getAttribute("data-state")).toBe("near");                   // 84%: nearly used up
     expect(screen.getByRole("progressbar", { name: "AI tokens this month" }).closest("li")!.textContent).toContain("45K");
-    expect(screen.queryByText("Courses come with Sage")).toBeNull();          // every plan has courses now
     const cards = within(screen.getByRole("region", { name: "Plans" })).getAllByRole("listitem").filter((li) => li.classList.contains("pu-card"));
     expect(cards.map((c) => c.querySelector("h3")!.textContent)).toEqual(["Apprentice", "Scholar", "Sage", "Archmage"]);
     expect(cards[1].textContent).toContain("₹149/month");
@@ -109,8 +100,7 @@ describe("Plan & usage", () => {
     expect(message).toBe("biology.pdf deleted");
 
     // Undo: back in the list, and the delete is never sent
-    const undo = render(<>{options.action}</>);
-    fireEvent.click(undo.getByRole("button", { name: "Undo" }));
+    act(() => options.onUndo());
     expect(await within(box).findByText("biology.pdf")).toBeTruthy();
     await act(async () => { flushUndoables(); });
     expect(log.deleted).toEqual([]);
@@ -127,22 +117,22 @@ describe("upgrading", () => {
   function billingServer(provider: "stub" | "razorpay", sub: Record<string, unknown> | null = null) {
     const log = { checkouts: [] as any[], stub: [] as string[], verified: [] as any[], cancelled: 0 };
     let tier = "apprentice";
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = new URL(urlOf(input)).pathname.replace("/api/v1", "");
+    vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+      const path = new URL(req.url).pathname.replace("/api/v1", "");
       if (path === "/plans") return json(200, { ...PLANS, payments_enabled: true });
       if (path === "/account/usage") return json(200, usage({ tier, tier_name: tier[0].toUpperCase() + tier.slice(1) }));
       if (path === "/documents") return json(200, { documents: [] });
       if (path === "/billing") return json(200, { enabled: true, provider, key_id: provider === "stub" ? "stub" : "rzp_test", subscription: sub });
       if (path === "/billing/checkout") {
-        const b = await bodyOf(input, init);
+        const b = await req.json();
         log.checkouts.push(b);
         return json(200, { provider, subscription_id: "sub_1", key_id: "rzp_test", tier: b.tier, tier_name: "Sage", period: b.period,
                            currency: "INR", amount: b.period === "year" ? 2990 : 299, prefill: { name: "Ada", email: "a@x.io" } });
       }
       const active = { id: "sub_1", provider, tier: "sage", tier_name: "Sage", period: "month", status: "active",
                        current_end: "2026-12-04T00:00:00+00:00", cancel_at_period_end: false };
-      if (path === "/billing/stub/complete") { log.stub.push((await bodyOf(input, init)).subscription_id); tier = "sage"; return json(200, active); }
-      if (path === "/billing/verify") { log.verified.push(await bodyOf(input, init)); tier = "sage"; return json(200, active); }
+      if (path === "/billing/stub/complete") { log.stub.push((await req.json()).subscription_id); tier = "sage"; return json(200, active); }
+      if (path === "/billing/verify") { log.verified.push(await req.json()); tier = "sage"; return json(200, active); }
       if (path === "/billing/cancel") { log.cancelled += 1; return json(200, { ...active, cancel_at_period_end: true }); }
       throw new Error(`unexpected ${path}`);
     }));
@@ -155,7 +145,7 @@ describe("upgrading", () => {
     render(<PlanUsage />);
     await screen.findByRole("heading", { name: "Apprentice", level: 2 });
     fireEvent.click(screen.getByRole("button", { name: /Yearly/ }));
-    // auto-renewal is said before paying (legal and trust pass)
+    // auto-renewal is said before paying
     expect(sageCard().textContent).toMatch(/Renews every year at ₹[\d,]+ until you cancel\. Cancel any time in Plan & usage: you keep the plan until the paid period ends\./);
     fireEvent.click(within(sageCard()).getByRole("button", { name: "Upgrade to Sage" }));
     const dialog = await screen.findByRole("dialog", { name: "Test payment" });
@@ -208,8 +198,8 @@ describe("upgrading", () => {
     ] };
     let balance = 3.5;
     const sent: { path: string; body: unknown; key: string | null }[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = new URL(urlOf(input)).pathname.replace("/api/v1", "");
+    vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+      const path = new URL(req.url).pathname.replace("/api/v1", "");
       if (path === "/plans") return json(200, { ...PLANS, payments_enabled: true });
       if (path === "/billing") return json(200, { enabled: true, provider: "stub", key_id: "stub", subscription: null });
       if (path === "/account/usage") {
@@ -218,7 +208,7 @@ describe("upgrading", () => {
       }
       if (path === "/documents") return json(200, { documents: [] });
       if (path.startsWith("/billing/mana/")) {
-        sent.push({ path, body: await bodyOf(input, init), key: new Headers(init?.headers).get("Idempotency-Key") });
+        sent.push({ path, body: await req.json(), key: req.headers.get("Idempotency-Key") });
         if (path === "/billing/mana/checkout") return json(200, { provider: "stub", order_id: "order_stub_1", key_id: "stub", pack: "medium", name: "Flask of Mana", mana: 104, amount: 99, currency: "INR", prefill: {} });
         balance = 107.5;
         return json(200, { status: "paid", mana: 107.5, pack: "medium" });
@@ -245,8 +235,8 @@ describe("upgrading", () => {
   });
 
   it("the free plan sees Mana is for paid plans, with no packs to buy", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-      const path = new URL(urlOf(input)).pathname.replace("/api/v1", "");
+    vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+      const path = new URL(req.url).pathname.replace("/api/v1", "");
       if (path === "/plans") return json(200, PLANS);
       if (path === "/billing") return json(200, { enabled: false, provider: null, key_id: null, subscription: null });
       if (path === "/account/usage") return json(200, usage({ mana: { balance: 0, can_buy: false, payments_enabled: true, packs: [{ id: "small", name: "Pouch of Mana", inr: 49, mana: 49 }] } }));

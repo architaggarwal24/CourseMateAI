@@ -6,7 +6,7 @@ import { Trophy } from "@/components/ui/icons";
 import { useCelebrate } from "@/lib/fx/celebrate";
 
 /**
- * Achievement unlocked (Stage R3): a banner drops from the top, one achievement at a time, and leaves after a few
+ * Achievement unlocked: a banner drops from the top, one achievement at a time, and leaves after a few
  * seconds (or when tapped). Mounted once in the app shell; announced with announceAchievements().
  */
 export default function AchievementBanner() {

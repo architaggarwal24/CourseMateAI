@@ -1,10 +1,13 @@
 import { rewardText } from "@/lib/game/reward-text";
 import { create } from "zustand";
 import { announceAchievements, coinRain } from "@/lib/fx/celebrate";
-import { toast } from "@/components/ui/Toast";
-import { claimQuest, parseApiError, rawApi } from "@/lib/api";
+import { toast } from "@/lib/toast";
+import { claimQuest } from "@/lib/game/api";
+import { parseApiError, rawApi } from "@/lib/api";
 import { useHUDStore } from "@/hooks/useHUD";
 import { idempotencyKey } from "@/lib/api/idempotency";
+import { sharedRequest } from "@/lib/api/shared";
+import { WEAR_SLOTS } from "@/lib/game/gear";
 
 /**
  * The Hero area's one source of truth for what the hero owns, wears and can afford.
@@ -23,7 +26,6 @@ export type ShopItem = Record<string, any> & { id: string; category: string };
 export interface ShopState {
   shop_unlocked: boolean;
   level: number;
-  coins: number;
   owned: string[];
   equipped: Record<string, string>;
   items: ShopItem[];
@@ -34,7 +36,8 @@ export interface ShopState {
 interface HeroState {
   shop: ShopState | null;
   /** True only until the first answer (later re-reads are silent: no spinner flash). */
-  loading: boolean;
+  /** The shop didn't load: the screen offers to try again. */
+  failed: boolean;
   /** The item being tried on (shop / Champion tab): shown on every champion preview in the area. */
   previewId: string | null;
   /** Ids of quests / items with a request in flight (to disable their buttons). */
@@ -45,7 +48,6 @@ interface HeroState {
   /** Re-read /shop and /hud together; calls overlapping an unfinished one are merged into a single extra pass. */
   reconcile: () => Promise<void>;
   setPreview: (id: string | null) => void;
-  togglePreview: (id: string) => void;
 
   /** Buy one. `quiet`: no toast (the purchase screen celebrates it instead). */
   purchase: (item: ShopItem, opts?: { quiet?: boolean }) => Promise<boolean>;
@@ -56,22 +58,14 @@ interface HeroState {
   toggleEquipTo: (item: ShopItem, wearing: boolean) => Promise<boolean>;
   useItem: (item: ShopItem) => Promise<boolean>;
   claim: (questType: string) => Promise<boolean>;
-  reset: () => void;
 }
 
 const RESULT_FALLBACK = "Not allowed right now";
 
 const hud = () => useHUDStore.getState();
 
-/** Make `coins` (and the `level` the server reports with it) the same number everywhere. */
-function setCoins(coins: number) {
-  useHUDStore.setState({ coins });
-}
-
 // ── Pure helpers (exported for the screens and the tests) ──────────────────────────────────────────────────────
 
-/** The slots an item can be worn in: gear, pets and titles. Emotes play on the victory wheel; potions are used. */
-export const WEAR_SLOTS = ["headgear", "armor", "weapon", "pet", "title"] as const;
 export const isWearable = (item: { category: string }) => (WEAR_SLOTS as readonly string[]).includes(item.category);
 
 /** What the champion wears while `previewId` is tried on: the equipped set with that item in its slot. */
@@ -99,9 +93,8 @@ function mapItems(shop: ShopState, fn: (item: ShopItem) => ShopItem): ShopState 
   return { ...shop, items: shop.items.map(fn) };
 }
 
-/** The shop after buying `itemId` for `price`: coins down, the item owned (or one more of it), affordability redone. */
-export function afterPurchase(shop: ShopState, itemId: string, price: number, charged = true): ShopState {
-  const coins = charged ? Math.max(0, shop.coins - price) : shop.coins;
+/** The shop after buying `itemId` with `coins` left: the item owned (or one more of it), affordability redone. */
+export function afterPurchase(shop: ShopState, itemId: string, coins: number, charged = true): ShopState {
   const owned = shop.owned.includes(itemId) ? shop.owned : [...shop.owned, itemId];
   return {
     ...mapItems(shop, (i) => {
@@ -112,7 +105,6 @@ export function afterPurchase(shop: ShopState, itemId: string, price: number, ch
         ? { ...next, owned: true, quantity: (i.quantity ?? 0) + (charged ? 1 : 0) }
         : { ...next, owned: true, can_afford: false };
     }),
-    coins,
     owned,
   };
 }
@@ -128,12 +120,6 @@ export function afterEquipToggle(shop: ShopState, item: ShopItem, wearing: boole
   };
 }
 
-export function afterUnequip(shop: ShopState, slot: string): ShopState {
-  const equipped = { ...shop.equipped };
-  delete equipped[slot];
-  return { ...mapItems(shop, (i) => (i.category === slot ? { ...i, equipped: false } : i)), equipped };
-}
-
 /** The shop after using a consumable: one fewer. */
 export function afterUse(shop: ShopState, itemId: string): ShopState {
   return mapItems(shop, (i) => (i.id === itemId ? { ...i, quantity: Math.max(0, (i.quantity ?? 0) - 1) } : i));
@@ -143,28 +129,20 @@ export function afterUse(shop: ShopState, itemId: string): ShopState {
 
 let reconciling: Promise<void> | null = null;
 let reconcileAgain = false;
-let shopLoad: Promise<void> | null = null;
+const shopLoad = sharedRequest();
 
 export const useHeroStore = create<HeroState>((set, get) => {
   /** A change was made locally: older answers still on their way are out of date. */
-  const changed = () => {
-    set((s) => ({ _shopEpoch: s._shopEpoch + 1 }));
-    hud().markChanged();
-  };
-
-  const applyShop = (data: ShopState) => {
-    set({ shop: data, loading: false });
-    setCoins(data.coins);
+  const change = (shop: ShopState | null, fields: Parameters<ReturnType<typeof hud>["patch"]>[0] = {}) => {
+    set((s) => ({ shop, _shopEpoch: s._shopEpoch + 1 }));
+    hud().patch(fields);
   };
 
   const readShop = async () => {
     const epoch = get()._shopEpoch;
-    try {
-      const { data, response } = await rawApi.GET("/shop");
-      if (!response.ok || !data) return;
-      if (get()._shopEpoch !== epoch) return;        // something changed while we waited: this answer is old
-      applyShop(data as unknown as ShopState);
-    } catch (e) { console.error("Shop load error:", e); }
+    const { data } = await rawApi.GET<ShopState>("/shop").catch(() => ({ data: undefined }));
+    if (get()._shopEpoch !== epoch) return;          // something changed while we waited: this answer is old
+    if (data) set({ shop: data, failed: false }); else set({ failed: true });
   };
 
   const withPending = async <T,>(key: string, run: () => Promise<T>): Promise<T> => {
@@ -184,18 +162,14 @@ export const useHeroStore = create<HeroState>((set, get) => {
 
   return {
     shop: null,
-    loading: true,
+    failed: false,
     previewId: null,
     pending: {},
     _shopEpoch: 0,
 
     // Shares a load already in flight (the user menu and the Hero area both load it when the app opens). A change
     // made meanwhile moves _shopEpoch on, and readShop drops the old answer, so sharing never shows stale coins.
-    loadShop: () => {
-      if (shopLoad) return shopLoad;
-      shopLoad = readShop().then(() => set({ loading: false })).finally(() => { shopLoad = null; });
-      return shopLoad;
-    },
+    loadShop: () => shopLoad.ask(readShop),
 
     reconcile: async () => {
       if (reconciling) { reconcileAgain = true; return reconciling; }
@@ -209,7 +183,6 @@ export const useHeroStore = create<HeroState>((set, get) => {
     },
 
     setPreview: (id) => set({ previewId: id }),
-    togglePreview: (id) => set((s) => ({ previewId: s.previewId === id ? null : id })),
 
     purchase: async (item, opts) => {
       const { guestMode, coins } = hud();
@@ -224,9 +197,9 @@ export const useHeroStore = create<HeroState>((set, get) => {
             if (!opts?.quiet) toast.success(`${item.name} bought`);
             const shop = get().shop;
             if (shop) {
-              changed();
-              const charged = result.message !== "Already owned";     // the server refused to charge twice
-              applyShop(afterPurchase(shop, item.id, Number(item.price), charged));
+              const charged = !result.already;                         // the server refused to charge twice
+              const coins = charged ? Math.max(0, hud().coins - Number(item.price)) : hud().coins;
+              change(afterPurchase(shop, item.id, coins, charged), { coins });
             }
             void get().reconcile();
           });
@@ -247,7 +220,7 @@ export const useHeroStore = create<HeroState>((set, get) => {
       if (hud().guestMode) { toast.error("Please login to equip items"); return false; }
       if (!isWearable(item)) return false;
       const before = get().shop;
-      if (before) { changed(); set({ shop: afterEquipToggle(before, item, wearing) }); }
+      if (before) change(afterEquipToggle(before, item, wearing));
       try {
         const { data, error, response } = wearing
           ? await rawApi.POST("/shop/equip", { body: { item_id: item.id } })
@@ -255,11 +228,11 @@ export const useHeroStore = create<HeroState>((set, get) => {
         const ok = settle(response, data, error, () => {
           toast.success(wearing ? `${item.name} on` : `${item.name} off`);
         });
-        if (!ok && before) { changed(); set({ shop: before }); }
+        if (!ok && before) change(before);
         void get().reconcile();
         return ok;
       } catch (e) {
-        if (before) { changed(); set({ shop: before }); }
+        if (before) change(before);
         toast.apiError(e, { onRetry: () => { void get().toggleEquipTo(item, wearing); } });
         void get().reconcile();
         return false;
@@ -274,7 +247,7 @@ export const useHeroStore = create<HeroState>((set, get) => {
           return settle(response, data, error, (result) => {
             toast.success(`${item.name} used! ${result.message || "Effect applied."}`);
             const shop = get().shop;
-            if (shop) { changed(); set({ shop: afterUse(shop, item.id) }); }
+            if (shop) change(afterUse(shop, item.id));
             void get().reconcile();
           });
         } catch (e) { toast.apiError(e, { onRetry: () => { void get().useItem(item); } }); return false; }
@@ -289,14 +262,11 @@ export const useHeroStore = create<HeroState>((set, get) => {
         catch (e) { toast.apiError(e, { onRetry: () => { void get().claim(questType); } }); return false; }
 
         const markClaimed = (gained?: { xp: number; coins: number }) => {
-          changed();
           const h = hud();
-          useHUDStore.setState({
+          change(get().shop, {
             quests: h.quests.map((q: any) => (q.quest_type === questType ? { ...q, claimed: 1 } : q)),
             ...(gained ? { coins: h.coins + gained.coins, xp: h.xp + gained.xp, xpInto: h.xpInto + gained.xp } : {}),
           });
-          const shop = get().shop;
-          if (shop && gained) set({ shop: { ...shop, coins: shop.coins + gained.coins } });
         };
 
         if (result?.ok) {
@@ -307,7 +277,7 @@ export const useHeroStore = create<HeroState>((set, get) => {
           await get().reconcile();
           return true;
         }
-        if (result?.reason === "Already claimed") {            // the server already had it: same end state
+        if (result?.already) {                                 // the server already had it: same end state
           markClaimed();
           await get().reconcile();
           return true;
@@ -315,11 +285,6 @@ export const useHeroStore = create<HeroState>((set, get) => {
         toast.error(result?.reason || RESULT_FALLBACK);
         return false;
       });
-    },
-
-    reset: () => {
-      reconciling = null; reconcileAgain = false; shopLoad = null;
-      set({ shop: null, loading: true, previewId: null, pending: {} });
     },
   };
 });

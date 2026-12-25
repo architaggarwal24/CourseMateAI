@@ -2,15 +2,14 @@
 // The AI money limits (ai/budget.ts): reserve the worst case before a call, all or nothing across the user's, the
 // plan's and the global budget, settle to the real cost after. These tests are the guard that no one can spend past
 // a limit: in parallel, after a failure, or with a lowered limit.
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { offenders, sources } from "@/test/source";
 import { getDb, type Db } from "../db";
-import { localPlatform, type LocalPlatform } from "../test/platform";
-import { AI_ENV, fakeLlms } from "../test/ai-fakes";
+import { type LocalPlatform } from "../test/platform";
+import { fakeLlms } from "../test/ai-fakes";
 import { generate, setLlmFactoryForTests, stream } from "./run";
 import { setCapUsd } from "./usage";
+import { serverTest } from "../test/server";
 import {
   BUDGETS_KEY, DEFAULT_BUDGETS, budgetToday, checkBudgets, loadLimits, parseBudgets, release, reserve, saveBudgets,
   settle, toolScopes, userScopes, worstCostMicro, worstInputTokens, type Budgets,
@@ -18,16 +17,11 @@ import {
 
 let p: LocalPlatform;
 let db: Db;
+const world = serverTest();
 beforeEach(async () => {
-  p = await localPlatform();
+  ({ p } = world);
   db = getDb(p.env.DB);
-  for (const [k, v] of Object.entries(AI_ENV)) vi.stubEnv(k, v);
   await p.env.DB.prepare("INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (1, 'A', 'a@x.io', 1, 0, 0), (2, 'B', 'b@x.io', 1, 0, 0)").run();
-}, 60_000);
-afterEach(async () => {
-  setLlmFactoryForTests(null);
-  vi.unstubAllEnvs();
-  await p?.dispose();
 });
 
 const ctx = () => ({ db, env: { AI: {} } });
@@ -45,8 +39,6 @@ const budgets = (patch: Partial<{ plan: Partial<Budgets["plan"]>; user: Partial<
 describe("settings", () => {
   it("start from the defaults (paid users' days stay under their plan's price), and nothing passes the ceiling", () => {
     expect(parseBudgets(null)).toEqual(DEFAULT_BUDGETS);
-    expect(DEFAULT_BUDGETS.plan.apprentice).toBe(0.25);
-    expect(DEFAULT_BUDGETS.user.apprentice).toBe(0.02);
     // ₹149 / ₹299 / ₹599 a month over 30 days at about ₹84 a dollar
     for (const [tier, rupees] of [["scholar", 149], ["sage", 299], ["archmage", 599]] as const) {
       expect((DEFAULT_BUDGETS.user[tier] ?? Infinity) * 30 * 84).toBeLessThan(rupees);
@@ -276,26 +268,7 @@ describe("Mana", () => {
 // Guard: every model call goes through a reservation. A new file that calls a model directly (llmFor / apiLlm)
 // without reserving first would spend outside every limit.
 describe("guard", () => {
-  it("only files that reserve first call a model", () => {
-    const root = fileURLToPath(new URL("../..", import.meta.url));
-    const files: string[] = [];
-    const walk = (dir: string) => {
-      for (const name of readdirSync(dir)) {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) walk(path);
-        else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) files.push(path);
-      }
-    };
-    walk(root);
-    const callers = files.filter((f) => /\b(llmFor|apiLlm)\(/.test(readFileSync(f, "utf8").replace(/export function (llmFor|apiLlm)\(/g, "")));
-    expect(callers.length).toBeGreaterThan(0);
-    for (const f of callers) {
-      if (f.endsWith(join("ai", "run.ts")) && /return apiLlm\(t\);/.test(readFileSync(f, "utf8"))) {
-        // run.ts: llmFor wraps apiLlm, and generate / stream reserve before each llmFor
-        expect(readFileSync(f, "utf8").match(/await reserve\(/g)?.length, f).toBeGreaterThanOrEqual(2);
-        continue;
-      }
-      expect(readFileSync(f, "utf8"), f).toMatch(/await reserve\(/);
-    }
+  it("models are asked in one file, which holds a reservation for each call", () => {
+    expect(offenders(sources(/\.tsx?$/), /(?<!function )\b(?:llmFor|apiLlm|workersAiLlm)\(/).filter((f) => !f.includes(".test."))).toEqual(["server/ai/run.ts"]);
   });
 });

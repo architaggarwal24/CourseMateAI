@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { reducedMotion } from "@/components/fx/motion";
+import { reducedMotion } from "@/lib/motion";
 import { useReview } from "@/hooks/useReview";
 import { useReviewSession } from "@/hooks/useReviewSession";
-import { shortcutBlocked } from "@/lib/keys";
 import { ROUTES } from "@/lib/routes";
 import { deskSound } from "@/lib/sound/desk";
-import { nextDueText, RATINGS, spellInterval, type Rating } from "@/lib/study/review";
-import { Stamp } from "./art";
+import { nextDueText, RATINGS, type Rating } from "@/lib/study/review";
+import { Stamps } from "./kit";
 import { Paper } from "./Room";
 import { INK, move, stampCard, unstamp } from "./stamping";
+import { useKeys } from "@/hooks/useKeys";
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
@@ -138,26 +138,7 @@ function Dealt() {
     void move(card(), [{ transform: "translateX(40px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
   };
 
-  // 1 to 4 stamp the card once its answer shows, wherever the focus is on the page (never while typing)
-  const live = useRef(choose);
-  live.current = choose;
-  useEffect(() => {
-    if (!revealed) return;
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      const r = RATINGS.find((x) => x.key === e.key);
-      if (r && !shortcutBlocked(e)) { e.preventDefault(); void live.current(r.rating); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [revealed]);
-  // the stamps are a row: the arrow keys walk along it
-  const walk = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    const all = [...e.currentTarget.querySelectorAll("button")], i = all.indexOf(document.activeElement as HTMLButtonElement);
-    if (!step || i < 0) return;
-    e.preventDefault();
-    all[(i + step + all.length) % all.length].focus();
-  };
+  useKeys(revealed ? Object.fromEntries(RATINGS.map((r) => [r.key, () => choose(r.rating)])) : {});
 
   if (phase === "error") {
     return (
@@ -191,16 +172,7 @@ function Dealt() {
               <p className="room-a">{item.back}</p>
               {item.explanation && <p className="room-p">{item.explanation}</p>}
             </div>
-            <div className="room-stamps room-card__foot" role="group" aria-label="How well did you know it?" onKeyDown={walk}>
-              {RATINGS.map((r) => (
-                <button key={r.rating} type="button" className="room-stamp" data-rating={r.rating} data-used={stamped === r.rating || undefined} aria-keyshortcuts={r.key}
-                  aria-disabled={busy || undefined} title={r.hint} onClick={() => void choose(r.rating)}>
-                  <Stamp color={INK[r.rating]} />
-                  <span className="room-stamp__name">{r.label}</span>
-                  <span className="room-stamp__when">{item.intervals ? spellInterval(item.intervals[String(r.rating)] ?? 0) : r.hint}</span>
-                </button>
-              ))}
-            </div>
+            <Stamps item={item} busy={busy} used={stamped} onStamp={(r) => void choose(r)} className="room-card__foot" />
           </>
         ) : (
           <div className="room-row room-card__foot">

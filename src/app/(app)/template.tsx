@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useState } from "react";
 import { motion, useReducedMotionConfig } from "motion/react";
-import { ARRIVE, MOTION } from "@/components/fx/motion";
+import { ARRIVE, MOTION } from "@/lib/motion";
 
 // Client only: true once the first page has hydrated. The server never sets it, so every server render is visible.
 let hydrated = false;

@@ -1,11 +1,10 @@
-// The spaced-repetition review queue (backend routers/review.py, FSRS) and the plan entitlements.
-import { API_BASE_URL, api, rawApi } from "@/lib/api/client";
-import { parseApiError } from "@/lib/api/errors";
-import type { components } from "@/lib/api/generated/schema";
+// The spaced-repetition review queue (server/study/review.ts, FSRS) and the plan entitlements.
+import { api, at, rawApi } from "@/lib/api/client";
+import type * as Api from "@/lib/api/types";
 
-export type ReviewItem = components["schemas"]["ReviewItem"];
-export type ReviewStats = components["schemas"]["ReviewStats"];
-export type Entitlements = components["schemas"]["EntitlementsResponse"];
+export type ReviewItem = Api.ReviewItem;
+export type ReviewStats = Api.ReviewStats;
+export type Entitlements = Api.EntitlementsResponse;
 export type Rating = 1 | 2 | 3 | 4;
 
 /**
@@ -30,34 +29,30 @@ export const SOURCE_LABEL: Record<string, string> = {
   flashcard: "Flashcard", arena: "Study scroll", quiz: "Quiz mistake", exam: "Exam mistake",
 };
 
-export async function fetchReviewQueue(opts: { sessionId?: string; limit?: number } = {}) {
-  const { data } = await api.GET("/review/queue", {
-    params: { query: { limit: opts.limit ?? 20, ...(opts.sessionId ? { session_id: opts.sessionId } : {}) } },
+export async function fetchReviewQueue(opts: { sessionId?: string; } = {}) {
+  return api.GET<Api.ReviewQueueResponse>("/review/queue", {
+    query: { limit: 20, ...(opts.sessionId ? { session_id: opts.sessionId } : {}) },
   });
-  return data as components["schemas"]["ReviewQueueResponse"];
 }
 
 /** Grade a card. `reps` is the card as it was shown: a second grade of the same view is refused (409 review_stale). */
 export async function gradeReview(item: Pick<ReviewItem, "id" | "reps">, rating: Rating, durationMs?: number) {
-  const { data } = await api.POST("/review/grade", {
+  return api.POST<Api.ReviewGradeResponse>("/review/grade", {
     body: { item_id: item.id, rating, reps: item.reps, ...(durationMs !== undefined ? { duration_ms: Math.round(durationMs) } : {}) },
   });
-  return data as components["schemas"]["ReviewGradeResponse"];
 }
 
 export async function addToReview(sessionId: string, cards: { front: string; back: string; explanation?: string | null; concept?: string | null }[]) {
-  const { data } = await api.POST("/review/cards", { body: { session_id: sessionId, cards } });
-  return data as components["schemas"]["ReviewAddResponse"];
+  return api.POST<Api.ReviewAddResponse>("/review/cards", { body: { session_id: sessionId, cards } });
 }
 
 export async function removeFromReview(id: number) {
-  await api.DELETE("/review/cards/{item_id}", { params: { path: { item_id: id } } });
+  await api.DELETE(at`/review/cards/${id}`);
 }
 
-/** Undo a remove (the route's POST; not in the generated schema). */
+/** Undo a remove. */
 export async function restoreToReview(id: number) {
-  const res = await fetch(`${API_BASE_URL}/review/cards/${encodeURIComponent(id)}`, { method: "POST", credentials: "same-origin" });
-  if (!res.ok) throw parseApiError(res.status, await res.json().catch(() => null), "Couldn't put the card back");
+  await api.POST(at`/review/cards/${id}`);
 }
 
 /** The due count for the nav badge. Never throws (null when signed out or offline). */

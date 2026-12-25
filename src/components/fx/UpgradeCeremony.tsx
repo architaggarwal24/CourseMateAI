@@ -4,15 +4,14 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Check, Crown, Award } from "@/components/ui/icons";
 import PixelConfetti from "@/components/fx/PixelConfetti";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
-import { lookFor, useMyHeroLook } from "@/components/champion/useChampionLook";
+import PixelSprite from "@/components/pixel/PixelSprite";
+import { useLooks } from "@/components/champion/useChampionLook";
 import ThemeScope from "@/components/ui/ThemeScope";
 import { Badge, Button, ButtonLink, Modal } from "@/components/ui";
 import { useChampion } from "@/hooks/useChampion";
 import { useHUDStore } from "@/hooks/useHUD";
-import { useHeroStore } from "@/hooks/useHero";
 import { useRevalidate } from "@/hooks/useRevalidate";
-import { markPlanNoticeSeen } from "@/lib/api";
+import { markPlanNoticeSeen } from "@/lib/account/plans";
 import { PLAN_CHANGED_EVENT, TIER_RARITY, noticeTexts, type PlanNotice } from "@/lib/account/plan-notice";
 import { areaOf } from "@/lib/routes";
 import { sfx } from "@/lib/sound/chip";
@@ -41,7 +40,7 @@ export default function UpgradeCeremony() {
     if (!notice || shown || levelUp || opened.has(notice.id)) return;
     opened.add(notice.id);
     setShown(notice);
-    useHUDStore.setState({ planNotice: null });
+    useHUDStore.getState().patch({ planNotice: null });
     void markPlanNoticeSeen(notice.id);                                   // once, everywhere: marked as it opens
     window.dispatchEvent(new CustomEvent(PLAN_CHANGED_EVENT, { detail: { tier: notice.tier } }));
     if (play) sfx("levelup");
@@ -106,10 +105,9 @@ function PlayWindow({ notice, t, rarity, actions, note, list, tag, onClose }: {
   notice: PlanNotice; t: ReturnType<typeof noticeTexts>; rarity: (typeof TIER_RARITY)[PlanNotice["tier"]]; actions: React.ReactNode;
   note: React.ReactNode; list: React.ReactNode; tag: React.ReactNode; onClose: () => void;
 }) {
-  const shop = useHeroStore((s) => s.shop);
   const championId = useChampion((s) => s.championId);
-  const mine = useMyHeroLook();
-  const hero = lookFor(championId, shop, null, mine).hero;
+  const lookOf = useLooks();
+  const hero = lookOf(championId).hero;
   return (
     <ThemeScope theme="play">
       <Modal open onClose={onClose} title={<span className="pixel-font">{t.shout}</span>} actions={actions} className="fx-up fx-up--play">

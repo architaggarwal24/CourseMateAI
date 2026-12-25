@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-// The AI security pass (BreakingBreach checklist, controls 03-05 and core test 03): what reaches the model, and in
+// What reaches the model, and in
 // which role. The server builds the prompt; nothing the browser sends can become a system message.
 import { describe, expect, it } from "vitest";
 import { buildChatMessages } from "./prompts";

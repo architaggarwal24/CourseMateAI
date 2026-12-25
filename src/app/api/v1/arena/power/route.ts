@@ -1,4 +1,4 @@
-// The arena hub's Stage 6 view: power level, Boss Rush (open after 3 creatures hunted), bests, a run in progress.
+// The arena hub's view: power level, Boss Rush (open after 3 creatures hunted), bests, a run in progress.
 import { requireUser } from "@/server/context";
 import { api } from "@/server/route";
 import * as A from "@/server/game/arena-api";

@@ -2,11 +2,11 @@
 // the slugs in that list exist (dynamicParams = false): anything else is a 404.
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SITE_LINKS, SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
+import { SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import FreeTool from "@/components/tools/FreeTool";
 import RevisionPlanner from "@/components/tools/RevisionPlanner";
 import { TOOLS_HUB, TOOL_PAGES, toolBySlug, toolPath } from "@/lib/landing/tools";
-import { absoluteUrl, jsonLdScript, pageMetadata } from "@/lib/site";
+import { breadcrumbJsonLd, jsonLdScript, pageMetadata } from "@/lib/site";
 import "@/components/landing/landing.css";
 import "@/components/tools/tools.css";
 
@@ -23,15 +23,11 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
   const t = toolBySlug(slug);
   if (!t) notFound();
   const others = TOOL_PAGES.filter((o) => o.slug !== t.slug);
-  const crumbs = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
-    { "@type": "ListItem", position: 1, name: "CourseMateAI", item: absoluteUrl("/") },
-    { "@type": "ListItem", position: 2, name: "Free tools", item: absoluteUrl(TOOLS_HUB.path) },
-    { "@type": "ListItem", position: 3, name: t.name, item: absoluteUrl(toolPath(t.slug)) },
-  ] };
+  const crumbs = breadcrumbJsonLd(["Free tools", TOOLS_HUB.path], [t.name, toolPath(t.slug)]);
   return (
     <div className="landing night">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(crumbs) }} />
-      <SiteHeader links={SITE_LINKS} />
+      <SiteHeader />
       <main id="main-content" tabIndex={-1} className="outline-none sheet">
         <section className="landing-section landing-section--narrow tool-top" aria-labelledby="tool-h1">
           <nav aria-label="Breadcrumb" className="feature-crumbs">

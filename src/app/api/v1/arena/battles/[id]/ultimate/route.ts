@@ -1,4 +1,3 @@
-// Battle: ultimate.
 import { requireUser } from "@/server/context";
 import { playerOf } from "@/server/game/player";
 import { rateLimit } from "@/server/http";

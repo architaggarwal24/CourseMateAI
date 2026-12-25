@@ -1,18 +1,16 @@
 "use client";
 
-import { useEffect } from "react";
 import { Settings, Swords, UserCircle, Zap } from "@/components/ui/icons";
 import GearChips from "@/components/champion/GearChips";
 import { ButtonLink } from "@/components/ui";
-import { PREF_LABELS, RelaxedClockRow, Switch } from "@/components/shell/PauseMenu";
-import { WEAR_SLOTS, useHeroStore, type ShopItem } from "@/hooks/useHero";
-import { useHeroPrefs } from "@/hooks/useHeroPrefs";
+import { useHeroStore, type ShopItem } from "@/hooks/useHero";
+import { WEAR_SLOTS } from "@/lib/game/gear";
 import { studyBonuses } from "@/lib/game/bonuses";
 import { totalGear } from "@/lib/game/gear";
 import { ROUTES } from "@/lib/routes";
-import { useSound } from "@/lib/sound/chip";
 import AdventurerCard from "./AdventurerCard";
-import PixelLoader from "./PixelLoader";
+import HeroSettings from "./HeroSettings";
+import { ShopLoader } from "./PixelLoader";
 
 /** What the worn items add to study rewards: one line per stat, from the best item; weaker ones are named, not added. */
 function StudyBonuses({ worn }: { worn: ShopItem[] }) {
@@ -38,41 +36,13 @@ function StudyBonuses({ worn }: { worn: ShopItem[] }) {
   );
 }
 
-/** The Hero world's switches, kept in this browser: sound, arena music, and the world's own (cursor, scanlines ...). */
-function HeroSettings() {
-  const sound = useSound();
-  const prefs = useHeroPrefs();
-  useEffect(() => { sound.load(); prefs.load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const rows = [
-    { key: "sound", label: "Sound", hint: "Every sound in the Hero world", on: sound.on, set: (on: boolean) => sound.setOn(on) },
-    { key: "music", label: "Arena music", hint: "Chiptune during fights", on: sound.on && sound.music, set: (on: boolean) => { if (on && !sound.on) sound.setOn(true); sound.setMusic(on); } },
-    ...PREF_LABELS.map((p) => ({ key: p.key, label: p.label, hint: p.hint, on: prefs[p.key], set: (on: boolean) => prefs.set({ [p.key]: on }) })),
-  ];
-  return (
-    <section className="profile-box profile-box--settings" aria-labelledby="pf-settings">
-      <h2 id="pf-settings" className="hero-label"><Settings size={12} aria-hidden="true" />Hero settings</h2>
-      <div className="pf-settings">
-        <RelaxedClockRow labelClass="block text-fg" />
-        {rows.map((r) => (
-          <div key={r.key} className="pause__row">
-            <span><span className="block text-fg">{r.label}</span><span className="pause__row-hint">{r.hint}</span></span>
-            <Switch checked={r.on} onChange={r.set} label={r.label} />
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 /**
  * Your hero's profile (/adventurer, from the button beside the sound switch): the Adventurer card to keep or share,
- * what your gear gives you in the arena and for study, and the Hero world's settings. These used to sit at the
- * bottom of the Champion tab.
+ * what your gear gives you in the arena and for study, and the Hero world's settings.
  */
 export default function ProfileTab() {
   const shop = useHeroStore((s) => s.shop);
-  const loading = useHeroStore((s) => s.loading);
-  if (loading || !shop) return <PixelLoader label="Opening your profile" />;
+  if (!shop) return <ShopLoader label="Opening your profile" />;
   const worn = WEAR_SLOTS.map((slot) => shop.items.find((i) => i.id === shop.equipped?.[slot])).filter((i): i is ShopItem => !!i);
   const totals = totalGear(worn as never);
   const hasGear = Object.values(totals).some(Boolean);
@@ -96,7 +66,10 @@ export default function ProfileTab() {
           </section>
           <StudyBonuses worn={worn} />
         </div>
-        <HeroSettings />
+        <section className="profile-box profile-box--settings" aria-labelledby="pf-settings">
+        <h2 id="pf-settings" className="hero-label"><Settings size={12} aria-hidden="true" />Hero settings</h2>
+        <div className="pf-settings"><HeroSettings /></div>
+      </section>
       </div>
     </div>
   );

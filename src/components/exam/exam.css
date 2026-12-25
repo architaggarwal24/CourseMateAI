@@ -82,7 +82,6 @@
   .exam-bar { width: 4rem; }
   .exam-run__bar { top: calc(-1 * var(--space-6)); }
 }
-@media (prefers-reduced-motion: reduce) { .exam-writing__orb { animation: none; } }
 
 /* The score report: printing the results (or "Save as PDF" in the print dialog) shows only them, on white. */
 @media print {

@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 const auth = vi.hoisted(() => ({ user: null as null | Record<string, unknown> }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: auth.user }) }));
 const toasts = vi.hoisted(() => ({ success: vi.fn(), apiError: vi.fn(), error: vi.fn() }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<object>()), toast: toasts }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<object>()), toast: toasts }));
 
 import AdminPanel from "./AdminPanel";
 
@@ -23,10 +23,9 @@ const sent: { method: string; path: string; body: unknown }[] = [];
 beforeEach(() => {
   sent.length = 0;
   Object.values(toasts).forEach((f) => f.mockReset());
-  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
-    const u = new URL(url, "http://localhost");
-    const method = init.method ?? "GET";
-    const body = init.body ? JSON.parse(String(init.body)) : null;
+  vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+    const u = new URL(req.url), method = req.method;
+    const body = req.body ? await req.json() : null;
     sent.push({ method, path: u.pathname + u.search, body });
     if (u.pathname === "/api/v1/admin/users") return json({ users: [STUDENT], total: 1, offset: 0, limit: 25 });
     if (u.pathname === "/api/v1/admin/users/7/plan" && method === "PUT") {
@@ -192,10 +191,10 @@ describe("AdminPanel", () => {
   it("the owner sets XP and coins exactly: it starts from theirs, shows the change, and sends only what changed", async () => {
     auth.user = { user_id: 1, email: "o@x.io", is_admin: true, is_owner: true };
     const rich = { ...STUDENT, game: { level: 26, total_xp: 100_900, coins: 101_400 } };
-    const real = (globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>);
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
-      if (new URL(url, "http://localhost").pathname === "/api/v1/admin/users") return json({ users: [rich], total: 1, offset: 0, limit: 25 });
-      return real(url, init);
+    const real = (globalThis.fetch as unknown as (req: Request) => Promise<Response>);
+    vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+      if (new URL(req.url).pathname === "/api/v1/admin/users") return json({ users: [rich], total: 1, offset: 0, limit: 25 });
+      return real(req);
     }));
     render(<AdminPanel />);
     await flush();

@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { mockApi } from "./fixtures/api";
 import { settle } from "./helpers";
 
-// Stage R3: the daily chest opens with coins raining; a level gained anywhere gets its own screen.
+// The daily chest opens with coins raining; a level gained anywhere gets its own screen.
 test("the daily chest: open it once, coins rain, the loot is shown", async ({ page }) => {
   await mockApi(page);
   await page.goto("/quests");

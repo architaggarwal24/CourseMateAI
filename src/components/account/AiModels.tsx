@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Cpu } from "@/components/ui/icons";
-import { Badge, Button, Card, Input, Skeleton, toast } from "@/components/ui";
+import { Badge, Button, Card, Input, Skeleton } from "@/components/ui";
+import { toast } from "@/lib/toast";
 import { adminApi, type AiModels, type SlotName } from "@/lib/admin/admin-api";
 import TestConnection from "./TestConnection";
 

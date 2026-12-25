@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SPECULATION_RULES, SiteHeader } from "./SiteChrome";
 
-// UX details #7: prerender other public pages on hover or press, never the app, the API, the login page or a link
+// Prerender other public pages on hover or press, never the app, the API, the login page or a link
 // that changes data.
 describe("speculation rules", () => {
   it("the site header carries them as JSON", () => {
-    const html = renderToStaticMarkup(<SiteHeader links={[]} />);
+    const html = renderToStaticMarkup(<SiteHeader />);
     const m = html.match(/<script type="speculationrules">([\s\S]*?)<\/script>/);
     expect(m).toBeTruthy();
     expect(JSON.parse(m![1])).toEqual(JSON.parse(JSON.stringify(SPECULATION_RULES)));

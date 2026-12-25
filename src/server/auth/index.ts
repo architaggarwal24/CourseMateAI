@@ -1,4 +1,4 @@
-// Accounts on the Worker (Phase 4.1): Better Auth on D1.
+// Accounts on the Worker: Better Auth on D1.
 //   * email + password (PBKDF2 through Web Crypto: src/server/auth/password.ts), a 6-digit code to verify the email
 //     and to reset a password (email-otp plugin); Google and GitHub sign-in, each when its client id and secret are set
 //   * two-step sign-in the user can turn on later (authenticator app, or an emailed code), with backup codes
@@ -6,6 +6,7 @@
 //     page uses src/server/account/admin.ts, which protects the owner)
 //   * OWNER_EMAIL: that account, once its email is verified, is always an admin and on the top plan
 // One instance per request: the D1 binding and the site's address come with the request.
+import { CAPTCHA_PATHS, PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN, USERNAME_RE } from "@/lib/auth/rules";
 import { TERMS_VERSION } from "@/lib/legal";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -17,6 +18,7 @@ import { authLogger } from "../log";
 import { codeMail, createMailer, type Mailer, type MailerEnv } from "./mailer";
 import { authGuards, checkFirstVerification, emailDailyCap, limitedMailer, pwnedCheck, type BreachCheck } from "./guards";
 import { hashPassword, iterationsFrom, verifyPassword } from "./password";
+import { isOwner } from "./owner";
 
 export interface AuthSettings extends MailerEnv {
   BETTER_AUTH_SECRET?: string;
@@ -38,19 +40,6 @@ export interface AuthSettings extends MailerEnv {
   NODE_ENV?: string;
 }
 
-export const USERNAME_RE = /^[a-zA-Z0-9_.-]+$/;
-
-/** The owner's address, lower-case ("" when OWNER_EMAIL isn't set). */
-function ownerEmail(settings: AuthSettings): string {
-  return (settings.OWNER_EMAIL || "").trim().toLowerCase();
-}
-
-/** The owner: OWNER_EMAIL, and only once that address is verified (so nobody can claim it by signing up first). */
-export function isOwner(user: { email: string; emailVerified?: boolean | null }, settings: AuthSettings): boolean {
-  const owner = ownerEmail(settings);
-  return !!owner && !!user.emailVerified && user.email.toLowerCase() === owner;
-}
-
 export function googleEnabled(settings: AuthSettings): boolean {
   return !!(settings.GOOGLE_CLIENT_ID && settings.GOOGLE_CLIENT_SECRET);
 }
@@ -64,15 +53,6 @@ export function turnstileSiteKey(settings: AuthSettings): string | null {
   return site && (settings.TURNSTILE_SECRET_KEY || "").trim() ? site : null;
 }
 
-/** The auth routes a bot check guards: where an anonymous caller makes an account, tries a password or asks for a
- *  reset code (security audit run 2: the per-account sign-in pause and the reset-code budget could otherwise be
- *  used up by a script from many addresses). */
-export const CAPTCHA_PATHS = [
-  "/sign-up/email", "/sign-in/email", "/sign-in/username",
-  "/email-otp/request-password-reset", "/request-password-reset",
-  // every other door that mails a code to an address an anonymous caller names (audit run 3)
-  "/email-otp/send-verification-otp", "/send-verification-email",
-];
 
 /**
  * The sign-in providers that are set up, and how an existing account with the same email is treated:
@@ -160,7 +140,7 @@ export function authOptions(d1: D1Database, settings: AuthSettings, { origin, ma
 
   return {
     appName: "CourseMateAI",
-    // its log lines go through the scrubber (src/server/log.ts), like the rest of the server's (audit run 16)
+    // its log lines go through the scrubber (src/server/log.ts), like the rest of the server's
     logger: authLogger,
     baseURL,
     basePath: "/api/auth",
@@ -180,22 +160,22 @@ export function authOptions(d1: D1Database, settings: AuthSettings, { origin, ma
     disabledPaths: ["/sign-in/email-otp", "/forget-password/email-otp", ...ADMIN_PLUGIN_PATHS],
     emailAndPassword: {
       enabled: true,
-      minPasswordLength: 8,
-      maxPasswordLength: 128,
+      minPasswordLength: PASSWORD_MIN,
+      maxPasswordLength: PASSWORD_MAX,
       autoSignIn: true,
       // Without an email service nobody could ever verify, so the account works straight away.
       requireEmailVerification: mail.canSend,
       revokeSessionsOnPasswordReset: true,
       // A reset by email code proves the mailbox. When it is the first proof (the address was never verified), any
       // Google or GitHub login already on the account came from whoever set the address before, so it goes too
-      // (audit run 2: otherwise someone who moved their account onto your address keeps a way back in after you take
+      // (otherwise someone who moved their account onto your address keeps a way back in after you take
       // it over). Sessions are already revoked by revokeSessionsOnPasswordReset.
       onPasswordReset: async ({ user }: { user: { id: string | number; emailVerified?: boolean | null } }) => {
         if (user.emailVerified) return;
         const id = Number(user.id);
         await db.batch([
           db.delete(schema.account).where(and(eq(schema.account.userId, id), ne(schema.account.providerId, "credential"))),
-          // and their two-step set-up (its secret and backup codes): the new holder sets up their own (audit run 3)
+          // and their two-step set-up (its secret and backup codes): the new holder sets up their own
           db.delete(schema.twoFactor).where(eq(schema.twoFactor.userId, id)),
           db.update(schema.user).set({ twoFactorEnabled: false }).where(eq(schema.user.id, id)),
         ]);
@@ -203,7 +183,7 @@ export function authOptions(d1: D1Database, settings: AuthSettings, { origin, ma
       password: { hash: (password: string) => hashPassword(password, iterations), verify: verifyPassword },
     },
     // An emailed code proves the mailbox, not the account: it signs nobody in, can't re-verify a verified address,
-    // and a first verification needs the sign-up password (security audit run 1; see ./guards.ts).
+    // and a first verification needs the sign-up password (see ./guards.ts).
     emailVerification: { autoSignInAfterVerification: false, beforeEmailVerification: checkFirstVerification(db) },
     socialProviders: socialProviders(settings),
     // Google is trusted; GitHub links only verified addresses (see socialProviders above)
@@ -272,8 +252,8 @@ export function authOptions(d1: D1Database, settings: AuthSettings, { origin, ma
     },
     plugins: [
       username({
-        minUsernameLength: 3,
-        maxUsernameLength: 32,
+        minUsernameLength: USERNAME_MIN,
+        maxUsernameLength: USERNAME_MAX,
         usernameValidator: (name: string) => USERNAME_RE.test(name),
       }),
       emailOTP({
@@ -283,7 +263,7 @@ export function authOptions(d1: D1Database, settings: AuthSettings, { origin, ma
         sendVerificationOnSignUp: true,
         overrideDefaultEmailVerification: true,
         // Email sign-in is off (/sign-in/email-otp is disabled), so a "sign-in" code is never sent, and nobody can ask
-        // for one to an address with no account (audit run 2). A repeat request re-sends the code already issued
+        // for one to an address with no account. A repeat request re-sends the code already issued
         // instead of replacing it, so asking again for someone else can't void the code in their inbox.
         disableSignUp: true,
         resendStrategy: "reuse",
@@ -304,7 +284,7 @@ export function authOptions(d1: D1Database, settings: AuthSettings, { origin, ma
       ...(turnstileSiteKey(settings) ? [captcha({
         provider: "cloudflare-turnstile",
         secretKey: settings.TURNSTILE_SECRET_KEY!.trim(),
-        endpoints: CAPTCHA_PATHS,
+        endpoints: [...CAPTCHA_PATHS],
         ...(baseURL ? { allowedHostnames: [new URL(baseURL).hostname] } : {}),
       })] : []),
     ],

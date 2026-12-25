@@ -3,7 +3,7 @@ import { PAGES } from "./pages";
 import { openPage, pickTool } from "./helpers";
 
 // prefers-reduced-motion: Hero, the arena and Study stop animating. (Loading spinners keep turning: they carry
-// information.) The in-app "Reduce animations" switch does the same, and Study's own motion (redesign Stage 3) only
+// information.) The in-app "Reduce animations" switch does the same, and Study's own motion only
 // plays when it is allowed.
 // (the Hero screens are named "play: …"; this once looked for "hero" and so checked nothing)
 const HERO = PAGES.filter((p) => p.name.startsWith("play"));
@@ -17,7 +17,7 @@ const running = (page: import("@playwright/test").Page) => page.evaluate(() =>
     .filter((a) => {
       const timing = a.effect?.getComputedTiming();
       const el = (a.effect as KeyframeEffect | null)?.target as HTMLElement | null;
-      const spinner = !!el?.closest(".animate-spin, .ui-spinner, .loading-dot, .av-spinner, .ui-skeleton");
+      const spinner = !!el?.closest(".animate-spin, .ui-spinner, .loading-dot, .ui-skeleton");
       return !spinner && (timing?.iterations === Infinity || (timing?.duration as number) > 50);
     })
     .map((a) => `${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? "animation"} on ${((a.effect as KeyframeEffect).target as HTMLElement)?.className}`));
@@ -57,7 +57,7 @@ test.describe("reduced motion", () => {
   });
 });
 
-test.describe("Study motion (redesign Stage 3)", () => {
+test.describe("Study motion", () => {
   test("a tool you switch to arrives with the reveal; the tool a visit opens on paints at once", async ({ page }) => {
     await openPage(page, byName("study: chat"));
     expect(await page.evaluate(() => document.querySelector(".ws-tools")?.hasAttribute("data-enter"))).toBe(false);

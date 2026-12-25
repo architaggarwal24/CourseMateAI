@@ -1,17 +1,16 @@
-// Scanned pages and photos read by the AI (Files stage 4). A scanned PDF (no text layer) or a photo of a textbook page
+// Scanned pages and photos read by the AI. A scanned PDF (no text layer) or a photo of a textbook page
 // becomes a course document like any other: the browser renders each page to a JPEG (lib/study/upload.ts) and sends it
 // here one page at a time; a model that can see writes out its text, and the text is indexed like a PDF page.
-//   caps    pages a day per plan (OCR_PAGES_DAY in ocr-limits.ts), taken one at a time before the model is asked (atomically, like
+//   caps    pages a day per plan (OCR_PAGES_DAY in lib/account/plan-tiers.ts), taken one at a time before the model is asked (atomically, like
 //           the AI calls), given back when no model managed it; the owner has none
 //   money   each page is an AI call through ai/run.ts, so the budgets and the spend cap hold (a picture's worst case
 //           counts IMAGE_TOKENS); OCR pages don't use the plan's AI calls
 //   model   the "small" job: the cheapest model that can see (the free Workers AI one can't, so it's skipped)
 import type { CurrentUser, RequestContext } from "../context";
 import { HttpError } from "../http";
-import { generate } from "../ai/run";
-import { tierFor } from "../account/plans";
+import { callerFor, generate } from "../ai/run";
 import { releaseOcrPage, reserveOcrPage } from "./ocr-limits";
-import { IMAGE_MIMES, MAX_IMAGE_BASE64 } from "../chat/attachments";
+import { imageDataOk, imageKindOk } from "../ai/images";
 import { addPages, ownedDocument } from "./documents";
 import type { SearchDeps } from "../search";
 
@@ -31,10 +30,10 @@ export async function ocrPage(ctx: RequestContext, deps: SearchDeps, user: Curre
   if (!Number.isInteger(page) || page < 1 || page > row.pages) throw new HttpError(400, "invalid_input", "A page number is out of range.");
   const mime = String(body.mime ?? "");
   const data = typeof body.data === "string" ? body.data : "";
-  if (!(IMAGE_MIMES as readonly string[]).includes(mime) || !data || data.length > MAX_IMAGE_BASE64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+  if (!imageKindOk(mime) || !imageDataOk(data)) {
     throw new HttpError(400, "invalid_input", "That page image is too large or unreadable.", null, { field: "data" });
   }
-  const caller = { id: user.id, owner: user.owner, admin: user.admin, tier: await tierFor(ctx.db, user) };
+  const caller = await callerFor(ctx, user);
   const reserved = await reserveOcrPage(ctx.db, caller);
   let text: string;
   try {

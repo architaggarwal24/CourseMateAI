@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, type KeyboardEvent } from "react";
-import { Button, toast } from "@/components/ui";
+import RadioRow from "@/components/common/RadioRow";
+import { Button } from "@/components/ui";
+import { toast } from "@/lib/toast";
 import { useLook } from "@/hooks/useLook";
 import { setLook, type Look } from "@/lib/look";
 import { ROUTES } from "@/lib/routes";
 import { withViewTransition } from "@/components/fx/view-transition";
 import "./look-switch.css";
-import { arrowStep } from "@/lib/keys";
 
 /** Each look drawn small: its colours are named in look-switch.css. */
 const PREVIEW: Record<Look, React.ReactNode> = {
@@ -34,20 +34,13 @@ const PREVIEW: Record<Look, React.ReactNode> = {
     </svg>
   ),
 };
-const OPTIONS: { value: Look; label: string; text: string }[] = [
-  { value: "current", label: "Current", text: "The app as it is" },
-  { value: "lamplight", label: "Lamplight", text: "A desk at night" },
-  { value: "custom", label: "Custom", text: "Build your own" },
-];
+const option = (value: Look, name: string, text: string) => ({ value, face: <>{PREVIEW[value]}<span className="look-switch__name">{name}</span><span className="look-switch__text">{text}</span></> });
+const OPTIONS = [option("current", "Current", "The app as it is"), option("lamplight", "Lamplight", "A desk at night"), option("custom", "Custom", "Build your own")];
 
-/**
- * Settings -> Appearance: which look the app wears (lib/look.ts). A radio group: one tab stop, arrow keys move the
- * choice, and the pick applies at once.
- */
+/** Settings -> Appearance: which look the app wears (lib/look.ts). */
 export default function LookSwitch() {
   const look = useLook();
   const router = useRouter();
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
   // The studio's code comes with the press (it belongs to the rooms, which Current never downloads), and it opens on
   // Today, where the whole room is on show.
   const openStudio = () => {
@@ -55,27 +48,10 @@ export default function LookSwitch() {
       .catch(() => toast.error("The studio didn't load. Check your connection, then try again."));
   };
   const choose = (value: Look) => { if (value !== look) withViewTransition(() => setLook(value)); };
-  const onKey = (e: KeyboardEvent, i: number) => {
-    const step = arrowStep(e.key);
-    if (!step) return;
-    e.preventDefault();
-    const next = (i + step + OPTIONS.length) % OPTIONS.length;
-    choose(OPTIONS[next].value);
-    refs.current[next]?.focus();
-  };
   return (
     <div className="look-switch__box">
-    <div role="radiogroup" aria-label="Look" className="look-switch">
-      {OPTIONS.map(({ value, label, text }, i) => (
-        <button key={value} ref={(el) => { refs.current[i] = el; }} type="button" role="radio" aria-checked={look === value}
-          tabIndex={look === value ? 0 : -1} onClick={() => choose(value)} onKeyDown={(e) => onKey(e, i)} className="look-switch__opt">
-          {PREVIEW[value]}
-          <span className="look-switch__name">{label}</span>
-          <span className="look-switch__text">{text}</span>
-        </button>
-      ))}
-    </div>
-    <Button size="sm" onClick={openStudio}>{look === "custom" ? "Change your room" : "Build a room"}</Button>
+      <RadioRow label="Look" value={look} options={OPTIONS} onChoose={choose} className="look-switch" optionClass="look-switch__opt" />
+      <Button size="sm" onClick={openStudio}>{look === "custom" ? "Change your room" : "Build a room"}</Button>
     </div>
   );
 }

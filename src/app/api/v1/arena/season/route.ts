@@ -1,4 +1,4 @@
-// Two worlds, Stage 7: the season on now and its limited boss on a document (?session_id=; admins: ?preview=<season>).
+// The season on now and its limited boss on a document (?session_id=; admins: ?preview=<season>).
 import { requireUser } from "@/server/context";
 import { api } from "@/server/route";
 import * as A from "@/server/game/arena-api";

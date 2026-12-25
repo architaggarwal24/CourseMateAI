@@ -1,4 +1,4 @@
-// Victory emotes and taunt lines (Stage A2). The server says which emotes a player has (GET /emotes); this says how
+// Victory emotes and taunt lines. The server says which emotes a player has (GET /emotes); this says how
 // each one is acted out: the champion's pose, the bubble over it, and how it moves.
 import type { AnimName } from "@/lib/pixel/heroes";
 

@@ -1,9 +1,8 @@
 /** @vitest-environment node */
-// Security audit run 3: a re-upload during a PDF's file PUT can't leave pdf_stored on a hash the server never checked
+// A re-upload during a PDF's file PUT can't leave pdf_stored on a hash the server never checked
 // (putFile commits only if the row still names the file it hashed), so a claimed hash never opens another PDF's board.
 // Setup as in arena-boards.test.ts: local D1/R2, scripted models, test accounts.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as battles from "@/app/api/v1/arena/battles/route";
+import { beforeEach, describe, expect, it } from "vitest";
 import * as battleOne from "@/app/api/v1/arena/battles/[id]/route";
 import * as question from "@/app/api/v1/arena/battles/[id]/question/route";
 import * as answerRoute from "@/app/api/v1/arena/battles/[id]/answer/route";
@@ -11,56 +10,18 @@ import * as board from "@/app/api/v1/arena/leaderboard/route";
 import * as upload from "@/app/api/v1/upload/route";
 import * as pagesRoute from "@/app/api/v1/documents/[id]/pages/route";
 import * as fileRoute from "@/app/api/v1/documents/[id]/file/route";
-import { setMailerForTests } from "../context";
-import { setEnvForTests, settleBackground, trackBackgroundForTests } from "../env";
-import { setSearchForTests } from "../search";
-import { setLlmFactoryForTests, type ChatMessage } from "../ai/run";
-import { type Browser, fakeMailer, json, SETTINGS } from "../test/auth-helpers";
+import { type Browser, fakeMailer, json } from "../test/auth-helpers";
 import { ORIGIN } from "../test/auth-helpers";
 import { sha256 } from "../test/flows";
-import { localPlatform, type LocalPlatform } from "../test/platform";
-import { fakeEmbedder, fakeVectors } from "../test/search-fakes";
-import { AI_ENV, fakeLlms } from "../test/ai-fakes";
+import { type LocalPlatform } from "../test/platform";
 import { params, person, uploadPdf } from "../test/flows";
+import { BIO, gameScript, serverTest, startFight } from "../test/server";
 
 let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
-let n = 0;
-const BIO = [
-  { page: 1, text: "Cell biology basics. The cell membrane controls what enters and leaves the cell. Membrane proteins move ions across the membrane." },
-  { page: 2, text: "Mitochondria make ATP through cellular respiration. Respiration uses glucose and oxygen and releases carbon dioxide and water." },
-];
-const TIERS = ["easy", "medium", "hard"];
-function script(m: ChatMessage[]) {
-  const all = m.map((x) => x.content).join("\n");
-  if (all.includes("battle game")) {
-    const asked = Number(/Questions to generate: (\d+)/.exec(all)?.[1] ?? 6);
-    return JSON.stringify({ questions: Array.from({ length: asked }, (_, i) => {
-      n++;
-      return { question: `Battle question ${n}?`, options: ["ATP", "DNA", "RNA", "Fat"], correct_answer: "ATP", explanation: "Energy.", concept: `concept ${n}`, difficulty: TIERS[i % 3] };
-    }) });
-  }
-  if (all.includes("boss dialogue")) return JSON.stringify({ title: "Lord of Respiration", attack_names: ["ATP Burst", "Krebs Cycle"], hit_taunts: ["Ow."] });
-  return "ok";
-}
 
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  mail = fakeMailer(true);
-  setMailerForTests(mail);
-  setSearchForTests({ embedder: fakeEmbedder(), vectors: fakeVectors() });
-  trackBackgroundForTests(true);
-  for (const [k, v] of Object.entries({ ...SETTINGS, ...AI_ENV })) vi.stubEnv(k, v as string);
-  setLlmFactoryForTests(fakeLlms({ "*": script }).factory);
-}, 60_000);
-afterEach(async () => {
-  await settleBackground();
-  trackBackgroundForTests(false);
-  setEnvForTests(null); setMailerForTests(null); setSearchForTests(null); setLlmFactoryForTests(null);
-  vi.unstubAllEnvs();
-  await p?.dispose();
-});
+const world = serverTest({ script: gameScript() });
+beforeEach(() => { ({ p, mail } = world); });
 
 const post = (b: Browser, path: string, body: unknown = {}) => b.request(path, { body });
 const db = () => p.env.DB;
@@ -83,12 +44,11 @@ async function win(b: Browser, battleId: string) {
 
 const BIO_HASH = async (id: string) => (await db().prepare("SELECT file_hash FROM documents WHERE id = ?").bind(id).first<{ file_hash: string }>())!.file_hash;
 
-
 describe("putFile vs a re-upload", () => {
   it("the PUT is refused, pdf_stored stays off, and the claimed hash shows no one else's board", async () => {
     const alice = await person(mail, "alice@example.com", "alice");
     const aliceDoc = await uploadPdf(alice, "Bio.pdf", BIO);
-    const s = await json(await battles.POST(post(alice, "/api/v1/arena/battles", { session_id: aliceDoc, topic: "mitochondria", difficulty: "easy" })));
+    const s = await startFight(alice, { session_id: aliceDoc, topic: "mitochondria", difficulty: "easy" });
     expect(await win(alice, s.battle_id)).toBe("won");
     const H = await BIO_HASH(aliceDoc);                                   // bob knows (or computed) this hash, not the bytes
 

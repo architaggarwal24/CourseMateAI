@@ -1,17 +1,9 @@
 import { test, expect } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
 import { mockApi } from "./fixtures/api";
-import { settle } from "./helpers";
+import { axeClean } from "./helpers";
 
-// Phase 3 Stage 3A: the daily review. The nav carries the due count; the review is keyboard first (Space shows the
+// The daily review. The nav carries the due count; the review is keyboard first (Space shows the
 // answer, 1-4 grade it) and swipeable on a phone; clearing the queue ends on "All caught up".
-
-async function axeClean(page: import("@playwright/test").Page, label: string) {
-  await settle(page);
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
-  const blocking = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-  expect(blocking.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`).join("\n"), `axe on ${label}`).toBe("");
-}
 
 test("the due count is on the Review nav item and the Review tab, and the keyboard clears the queue", async ({ page }, info) => {
   await mockApi(page);
@@ -59,7 +51,7 @@ test("on a phone the answer is tapped open and swiped right for Good", async ({ 
   await expect(card).toContainText("What does osmosis move across a membrane?");
 });
 
-// Round 7: Remove is sent at once - a reload straight after doesn't bring the card back; Undo does.
+// Remove is sent at once - a reload straight after doesn't bring the card back; Undo does.
 test("a removed card stays gone after a reload, and Undo brings it back", async ({ page }) => {
   await mockApi(page);
   await page.goto("/study?tab=review&doc=doc-1");

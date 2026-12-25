@@ -2,9 +2,7 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { PALETTE_EVENT, isPaletteKey } from "./palette-keys";
-
-export { PALETTE_EVENT, isPaletteKey, openCommandPalette } from "./palette-keys";
+import { PALETTE_EVENT, isPaletteKey } from "../../lib/palette";
 
 // The palette (cmdk and a Radix dialog) is not part of the first load of every page: it loads when the browser is
 // idle, or at once on the first ⌘K / Ctrl+K or a click on the sidebar's search button.

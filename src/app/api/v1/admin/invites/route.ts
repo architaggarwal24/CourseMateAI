@@ -2,7 +2,7 @@ import { inviteView } from "@/server/account/admin";
 import { requireAdmin } from "@/server/context";
 import { rateLimit, readJson } from "@/server/http";
 import { createInvite, listInvites } from "@/server/account/invites";
-import { isTier } from "@/server/account/plans";
+import { isTier } from "@/server/plans";
 import { HttpError } from "@/server/http";
 import { idempotent } from "@/server/idempotency";
 import { api } from "@/server/route";

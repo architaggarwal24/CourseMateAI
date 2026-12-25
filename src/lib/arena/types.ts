@@ -1,7 +1,7 @@
-// The arena's wire types. The OpenAPI schema types the battle endpoints loosely ({[key: string]: unknown}), so the
-// shapes the server really sends (backend/services/arena_service.py) are written down here, once.
+import type { Rewards } from "@/lib/game/reward-text";
+import { type BattleMode, type DIFFICULTIES, MOVE_RULES, percent } from "./rules";
+// The arena's wire types: what server/game/arena-api.ts sends.
 
-export const DIFFICULTIES = ["easy", "medium", "hard", "nightmare"] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = { easy: "Easy", medium: "Medium", hard: "Hard", nightmare: "Nightmare" };
@@ -14,29 +14,26 @@ export const DIFFICULTY_BLURB: Record<Difficulty, string> = {
 };
 
 type BattleStatus = "active" | "won" | "lost";
-type BattleMode = "quick" | "nemesis" | "expedition";
 
 // ── Arena v2: moves, Focus, spells, boss intents ──────────────────────────────────────────────
-export const MOVES = ["strike", "jab", "heavy", "guard"] as const;
+export const MOVES = ["strike", "jab", "heavy", "guard"] as const satisfies readonly (keyof typeof MOVE_RULES)[];
 export type Move = (typeof MOVES)[number];
 export const MOVE_INFO: Record<Move, { label: string; tier: string; blurb: string; key: string }> = {
   strike: { label: "Strike", tier: "Medium question", blurb: "Full damage.", key: "Q" },
-  jab: { label: "Jab", tier: "Easy question", blurb: "60% damage, 15s clock, +1 extra Focus.", key: "W" },
-  heavy: { label: "Heavy", tier: "Hard question", blurb: "180% damage. Costs Focus.", key: "E" },
+  jab: { label: "Jab", tier: "Easy question", blurb: `${percent(MOVE_RULES.jab.mult)} damage, ${MOVE_RULES.jab.seconds}s clock, +1 extra Focus.`, key: "W" },
+  heavy: { label: "Heavy", tier: "Hard question", blurb: `${percent(MOVE_RULES.heavy.mult)} damage. Costs Focus.`, key: "E" },
   guard: { label: "Guard", tier: "Medium question", blurb: "No damage. Right answer blocks the boss's attack.", key: "R" },
 };
 export type Spell = "insight" | "timewarp";
 export type IntentKind =
   | "attack" | "heavy" | "shield" | "drain" | "heal"
-  // a creature's signature turns (backend core_brains/mechanics.py)
+  // a creature's signature turns (server/game/mechanics.ts)
   | "grab" | "riddle" | "illusion" | "charge" | "aim" | "throw" | "hoard" | "stunned"
-  // Stage 3: the enraged creature's signature blow; Stage 4: on its knees, waiting for your FINAL MOVE
+  // the enraged creature's signature blow; on its knees, waiting for your FINAL MOVE
   | "fury" | "finale";
-/** Intents that hit (their value is damage). */
-export const DAMAGING_INTENTS: readonly IntentKind[] = ["attack", "heavy", "grab", "riddle", "illusion", "charge", "throw", "hoard", "fury"];
 
-/** Stage 3: what a boss's blow does to your champion besides hearts (server effects.ts). */
-export type EffectKind = "dot" | "clock" | "lock" | "silence" | "curse" | "weaken" | "blind" | "fog" | "shuffle" | "sap" | "drain";
+/** What a boss's blow does to your champion besides hearts (server effects.ts). */
+export type EffectKind = "dot" | "clock" | "lock" | "silence" | "curse" | "weaken" | "blind" | "fog" | "shuffle" | "sap";
 /** An effect a blow carries (telegraphed with it; it lands on a miss). */
 interface IntentEffect { id: string; name: string; kind: EffectKind; text: string }
 /** An effect on your champion now, and how many more questions it lasts (`boss`: the creature's own, enraged). */
@@ -61,7 +58,7 @@ interface MechanicOutcome {
   illusion_picked: boolean; hud: MechanicHud | null;
 }
 
-/** The champion's kit in a fight (backend core_brains/kits.py): passive, ultimate and its meter. */
+/** The champion's kit in a fight (server/game/kits.ts): passive, ultimate and its meter. */
 export interface KitHud {
   champion: string; meter: number; max: number; ready: boolean; active: boolean;
   passive: { name: string; text: string }; ultimate: { name: string; text: string };
@@ -70,16 +67,18 @@ export interface KitHud {
   effects: Partial<Record<"armed" | "wall" | "vanish" | "fortress", string | number>>;
   /** Fighting with the champion's own mastery weapon: its perk and the finisher that ends the fight. */
   signature?: { name: string; text: string; finisher: string } | null;
+  /** The fighting style (your hero is drawn with it). */
+  style?: { id: string; name: string } | null;
 }
 interface KitOutcome { events: MechanicEvent[]; refund: number; hud: KitHud }
 /** XP the champion earned in a finished battle (and the mastery skins a level-up unlocked). */
 interface ChampionXp {
-  id: string; xp_gained: number; xp: number; level: number; leveled_up: boolean; next_level_xp: number | null; unlocked: string[];
+  id: string; xp_gained: number; xp: number; level: number; leveled_up: boolean; level_xp: number; next_level_xp: number | null; unlocked: string[];
 }
 
 interface Relic { id: string; name: string; description: string; rarity: "common" | "rare" | "epic" | "legendary" }
 interface MissedConcept { concept: string; question: string; correct_answer: string; explanation?: string | null }
-export type ItemId = "heal" | "fifty_fifty";
+export type ItemId = "heal" | "fifty_fifty" | "hint";
 interface Stock { heal: number; fifty_fifty: number }
 
 /** What the server tells us about the boss. Never anything that would give an answer away. */
@@ -101,9 +100,7 @@ export interface BossProfile {
   intro_taunt?: string;
 }
 
-/** An award result as the reward service reports it (only the fields the result screen shows). */
-interface AwardResult { ok?: boolean; xp?: number; coins?: number; [key: string]: unknown }
-export interface BattleRewards { arena_round_complete: AwardResult | null; boss_defeat: AwardResult | null }
+export interface BattleRewards { arena_round_complete: Rewards | null; boss_defeat: Rewards | null }
 
 export interface BattleResult {
   grade: string; accuracy: number; time_seconds: number; new_personal_best: boolean;
@@ -112,7 +109,7 @@ export interface BattleResult {
   /** The champion that fought: its XP, level and any mastery skin unlocked. */
   champion?: ChampionXp;
   /** For a battle inside an expedition: what it did to the run. */
-  run?: { status?: string; pending?: string; gained_gold?: number; [key: string]: unknown };
+  run?: { status?: string; pending?: string; gold_gained?: number; [key: string]: unknown };
   /** The Bestiary: this creature's record, a first defeat, mastery gained, a tier opened. */
   bestiary?: BestiaryFight | null;
   /** Champions this win brought (a Bestiary tier finished); the unlock ceremony follows. */
@@ -123,13 +120,12 @@ export interface BattleResult {
   forge?: { item_xp: number; items: string[]; materials: { id: string; name: string; count: number; rare: boolean }[] };
   /** The taunt's extra +25% of the win's reward. */
   taunt_bonus?: { xp: number; coins: number };
-  /** Stage 4: the score card. */
   score?: ScoreCard;
-  /** Stage 6: a Boss Rush / Survival fight: where the run stands now, a chest won, its end. */
+  /** a Boss Rush / Survival fight: where the run stands now, a chest won, its end. */
   gauntlet?: GauntletStep | null;
-  /** Two worlds, Stage 5: this week's invasion repelled (its bonus, once a week). */
+  /** this week's invasion repelled (its bonus, once a week). */
   invasion?: { week: string; xp: number; coins: number } | null;
-  /** Two worlds, Stage 7: a season's boss beaten (its bonus, once a season). */
+  /** a season's boss beaten (its bonus, once a season). */
   season?: { season: string; name: string; xp: number; coins: number } | null;
   new_achievements?: { id: string; name: string; description: string }[];
 }
@@ -157,14 +153,14 @@ export interface BestiaryEntry {
   bane: { clue: string; moves: Move[] | null; found_alone: boolean; uses: number } | null;
   /** The creature's lost page was found (a Hunt's reward). */
   lost_page?: boolean;
-  /** An open page's stat block (round 7): its blows, its special, how much tougher its tier is (HP and time). */
+  /** An open page's stat block: its blows, its special, how much tougher its tier is (HP and time). */
   stats?: { attacks: string[]; special: string; hp_scale: number; time_scale: number } | null;
 }
 interface BestiaryTier { tier: number; name: string; open: boolean; beaten: number; total: number; opens_next_at: number | null }
 export interface BestiaryResponse { tiers: BestiaryTier[]; creatures: BestiaryEntry[] }
 export interface BestiaryPage extends BestiaryEntry { concepts: { concept: string; asked: number; right: number }[] }
 
-/** What the hero's gear adds to a fight (snapshot taken when the battle began; see backend/services/arena_service.py). */
+/** What the hero's gear adds to a fight (snapshot taken when the battle began; server/game/arena-rules.ts, gearFor). */
 interface Gear {
   items: Partial<Record<"weapon" | "armor" | "headgear" | "pet", string>>;
   damage_pct: number;
@@ -194,16 +190,18 @@ export interface Battle {
   gear?: Gear;
   mode?: BattleMode;
   run_id?: string | null;
-  /** Stage 6: the Boss Rush / Survival this fight belongs to. */
+  /** the Boss Rush / Survival this fight belongs to. */
   gauntlet_id?: string | null;
-  /** Two worlds, Stage 3: paused from the pause menu (an open question's clock stopped), and the pauses left. */
+  /** paused from the pause menu (an open question's clock stopped), and the pauses left. */
   paused?: boolean;
   pauses_left?: number;
-  /** Two worlds, Stage 7: a season's boss fights on its own stage. */
+  /** a season's boss fights on its own stage. */
   stage?: string | null;
   season?: string | null;
-  /** Two worlds, Stage 5: full Insight (from studying) gave this fight +1 Focus and a free 50/50 (still unused?). */
+  /** full Insight (from studying) gave this fight +1 Focus and a free 50/50 (still unused?). */
   insight?: { fifty: boolean; focus: number } | null;
+  /** Hints left (from the gear worn): each takes one wrong answer away. */
+  hints?: number;
   focus?: number;
   focus_cap?: number;
   shield?: number;
@@ -211,7 +209,8 @@ export interface Battle {
   intent?: Intent | null;
   relics?: string[];
   heavy_cost?: number;
-  free_timewarp?: boolean;
+  /** What each spell costs now (0: free this time, by a relic or a skill). */
+  spell_cost?: Record<Spell, number>;
   /** A question is out (its clock running): a resumed screen goes straight back to it. */
   question_issued?: boolean;
   /** The creature's signature mechanic (null for a boss without one). */
@@ -223,12 +222,12 @@ export interface Battle {
   bane?: BaneHud | null;
   /** The boss was taunted this fight (once a fight: it rages, the win pays +25%). */
   taunted?: boolean;
-  /** Stage 4: the combo's level (x1-x5), the score so far, the FINAL MOVE is up, knocked down (CONTINUE?). */
+  /** the combo's level (x1-x5), the score so far, the FINAL MOVE is up, knocked down (CONTINUE?). */
   combo_level?: number;
   score?: number;
   finale?: boolean;
   down?: { deadline: string; continues: number; max: number; coins: number; can_continue: boolean } | null;
-  /** Stage 3: the effects on your champion, every move locked now (creature or effect), no spells / no potions. */
+  /** the effects on your champion, every move locked now (creature or effect), no spells / no potions. */
   effects?: ActiveEffect[];
   locked_moves?: Move[];
   silenced?: boolean;
@@ -260,9 +259,9 @@ export interface Question {
   time_limit: number;
   expires_at: string;
   seconds_left: number;
-  /** Stage 4: the FINAL MOVE's question (one quick question to finish the boss). */
+  /** the FINAL MOVE's question (one quick question to finish the boss). */
   finale?: boolean;
-  /** Stage 3: what the effects do to this question's screen (seconds of hidden options / blurred text, reshuffles). */
+  /** what the effects do to this question's screen (seconds of hidden options / blurred text, reshuffles). */
   effects?: { blind: number; fog: number; shuffle: number } | null;
 }
 
@@ -309,7 +308,7 @@ export interface Outcome {
   kit?: KitOutcome | null;
   /** The bane landed (x1.5, the boss lost its turn); `found`: worked out alone, rewarded once. */
   bane?: { landed: boolean; found: boolean } | null;
-  /** Stage 4: the combo's level, a combo special, this answer's points and the score; the final move. */
+  /** the combo's level, a combo special, this answer's points and the score; the final move. */
   combo_level?: number;
   combo_special?: boolean;
   points?: number;
@@ -318,10 +317,10 @@ export interface Outcome {
   finisher?: { name: string; champion: string; style: string | null } | null;
   finale_missed?: boolean;
   knocked_down?: boolean;
-  /** Stage 3: the effect that landed, the ones that ticked (and their damage), the ones that wore off. */
+  /** the effect that landed, the ones that ticked (and their damage), the ones that wore off. */
   effects?: {
     landed: IntentEffect | null; ticked: { id: string; name: string; damage: number }[]; expired: string[];
-    damage: number; sapped: number; drained: number; active: ActiveEffect[];
+    damage: number; sapped: number; active: ActiveEffect[];
   } | null;
   new_achievements?: { id: string; name: string; description: string }[];
 }
@@ -368,14 +367,16 @@ export interface Run {
   map: RunMap; node_id: string | null; visited: string[]; reachable: string[];
   hearts: number; max_hearts: number; gold: number; relics: Relic[];
   focus_cap: number; act_focus_bonus: number; pending: Pending | null; battle_id: string | null;
+  /** Who fights this run, from its start to its end. */
+  champion?: string | null;
   depth: number; battles_won: number; score: number; flags?: Record<string, unknown>;
-  result?: Record<string, unknown>; rewards?: Record<string, AwardResult | null> | null;
+  result?: Record<string, unknown>; rewards?: Record<string, Rewards | null> | null;
 }
 export interface RunResponse { ok: boolean; resumed?: boolean; run: Run }
 export interface TravelResponse { ok: boolean; run: Run; node: RunNode; battle_id?: string; boss?: BossProfile; battle?: Battle; gained?: Record<string, unknown> }
 export interface ChooseResponse { ok: boolean; run: Run; outcome: Record<string, unknown> }
 
-// ── Stage 6: power level, Boss Rush and Survival ─────────────────────────────────────────────────────────────
+// ── power level, Boss Rush and Survival ─────────────────────────────────────────────────────────────
 export type GauntletKind = "rush" | "survival";
 export interface GauntletChest { size: "chest" | "big"; coins: number; xp: number; at?: number; items: { id: string; name: string; kind: "potion" | "skin" }[] }
 interface GauntletResult { status: "won" | "lost" | "abandoned"; stage: number; score: number; power: number; chests: number; accuracy: number }
@@ -391,6 +392,8 @@ interface RushBoss { species: string; name: string; difficulty: string; power: n
 export interface Gauntlet {
   gauntlet_id: string; kind: GauntletKind; status: "active" | "won" | "lost" | "abandoned"; topic: string; session_id: string; power: number; stage: number;
   hearts: number; max_hearts: number; battle_id: string | null; score: number; chests: GauntletChest[]; answered: number; correct: number;
+  /** Who fights this run, from its start to its end. */
+  champion?: string | null;
   bosses_total?: number; plan?: RushBoss[]; next_power?: number; next_chest_at?: number; result?: GauntletResult;
 }
 interface PowerLevel { power: number; from_score: number; from_hunts: number; best_scores: number[]; hunted: string[] }
@@ -402,13 +405,13 @@ export interface PowerOverview {
 }
 export interface GauntletFightResponse { ok: boolean; gauntlet: Gauntlet; battle_id: string; boss: BossProfile; battle: Battle }
 
-// ── two worlds, Stage 5: the weekly invasion ────────────────────────────────────────────────────────────────
+// ── the weekly invasion ────────────────────────────────────────────────────────────────
 export interface InvasionInfo {
   ok: boolean; week: string; ready: boolean; concepts: string[]; needed: number; species: string; name: string; repelled: boolean;
   reward: { xp: number; coins: number };
 }
 
-// ── two worlds, Stage 7: seasons and the Adventurer card ──────────────────────────────────────────────────────
+// ── seasons and the Adventurer card ──────────────────────────────────────────────────────
 export interface SeasonInfo {
   ok: boolean;
   season: { id: string; name: string; tagline: string; boss: string; boss_name: string; stage: string; tint: string; reward: { xp: number; coins: number } } | null;

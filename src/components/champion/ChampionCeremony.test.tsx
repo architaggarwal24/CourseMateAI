@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn(), dismiss: vi.fn() }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<typeof import("@/components/ui/Toast")>()), toast: toasts }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<typeof import("@/lib/toast")>()), toast: toasts }));
 
-import { Roster } from "@/components/arena/pixel/Roster";
+import { Roster } from "@/components/champion/Roster";
 import { useChampion, type ChampionProgress } from "@/hooks/useChampion";
 import { useHUDStore } from "@/hooks/useHUD";
 import ChampionCeremony, { joinedBecause } from "./ChampionCeremony";
@@ -19,9 +19,9 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   Object.values(toasts).forEach((f) => f.mockReset());
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); useChampion.getState().reset(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); useChampion.setState(useChampion.getInitialState(), true); });
 
-// Stage C1: champions who haven't joined are silhouettes; one who just joined gets a ceremony with a reward.
+// Champions who haven't joined are silhouettes; one who just joined gets a ceremony with a reward.
 describe("the roster's locks", () => {
   it("a locked champion says what brings them, how far along that is, and can't be picked", async () => {
     useChampion.setState({

@@ -1,34 +1,35 @@
 "use client";
 
 import DeskObject from "@/components/study/DeskObject";
-import { rewardText } from "@/lib/game/reward-text";
 import { usePlanChanged } from "@/hooks/usePlanChanged";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Download, GraduationCap, Plus, Repeat, X, XCircle } from "@/components/ui/icons";
 import StudyToolbar from "@/components/study/StudyToolbar";
 import UpgradeCard from "@/components/study/UpgradeCard";
-import { Badge, Button, ButtonLink, Card, EmptyState, Input, Skeleton, toast } from "@/components/ui";
-import { useHUDStore } from "@/hooks/useHUD";
+import { Badge, Button, ButtonLink, Card, EmptyState, ErrorState, Input, Skeleton } from "@/components/ui";
+import { toast } from "@/lib/toast";
 import { useReview } from "@/hooks/useReview";
-import { ApiError } from "@/lib/api";
+import { ApiError, lockedPlan } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
 import {
   DIFFICULTY_LABEL, clock, fetchActiveExam, fetchExam, fetchExamHistory, fetchExamOptions, startExam,
   submitExam, type Exam, type ExamDifficulty, type ExamOptions, type ExamSummary,
 } from "@/lib/study/exam";
 import ExamRunner from "./ExamRunner";
+import { useRewards } from "@/hooks/useRewards";
+import StudyPane from "@/components/study/StudyPane";
 import "./exam.css";
+import { TOPIC_CHARS } from "@/lib/study/limits";
 
-type Phase = "loading" | "setup" | "writing" | "taking" | "results" | "locked";
-const DEFAULT_SECONDS: Record<string, number> = { easy: 60, medium: 75, hard: 90, mixed: 75 };
+type Phase = "loading" | "failed" | "setup" | "writing" | "taking" | "results" | "locked";
 
 /**
- * Exam mode (Phase 3 Stage 3A): a timed mock test written from the document. Choose length, difficulty and topics;
+ * Exam mode: a timed mock test written from the document. Choose length, difficulty and topics;
  * answer with no hints and no feedback; the server grades it once and returns a per-concept breakdown, every
  * answer with its explanation, and a score report the browser prints or saves as a PDF. Missed questions go to the review queue on their own.
  */
 export default function ExamView({ documentId }: { documentId?: string }) {
-  const refreshIfStale = useHUDStore((s) => s.refreshIfStale);
+  const celebrate = useRewards();
   const [phase, setPhase] = useState<Phase>("loading");
   const [exam, setExam] = useState<Exam | null>(null);
   const [options, setOptions] = useState<ExamOptions | null>(null);
@@ -38,16 +39,16 @@ export default function ExamView({ documentId }: { documentId?: string }) {
   const [topics, setTopics] = useState<string[]>([]);
   const [custom, setCustom] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [lockPlan, setLockPlan] = useState("Sage");
+  const [lockPlan, setLockPlan] = useState("");
   const [tries, setTries] = useState(0);
+  const [error, setError] = useState<unknown>(null);
+  /** Start over: the exam still running, or the setup with its topics and past exams as they are now. */
+  const reload = () => { setExam(null); setPhase("loading"); setTries((n) => n + 1); };
 
   const locked = (e: unknown) => {
-    if (e instanceof ApiError && e.code === "feature_locked") {
-      setLockPlan(String(e.details?.required_tier_name ?? "Sage"));
-      setPhase("locked");
-      return true;
-    }
-    return false;
+    const plan = lockedPlan(e);
+    if (plan) { setLockPlan(plan); setPhase("locked"); }
+    return !!plan;
   };
 
   // An exam in progress (any document) comes back after a refresh; otherwise the setup for this document.
@@ -64,26 +65,23 @@ export default function ExamView({ documentId }: { documentId?: string }) {
         setHistory(past);
         setPhase("setup");
       } catch (e) {
-        if (alive && !locked(e)) { toast.apiError(e); setPhase("setup"); }
+        if (alive && !locked(e)) { setError(e); setPhase("failed"); }
       }
     })();
     return () => { alive = false; };
   }, [documentId, tries]);
-  usePlanChanged(() => { setPhase("loading"); setTries((n) => n + 1); }, phase === "locked");   // upgraded while looking at the lock
+  usePlanChanged(reload, phase === "locked");   // upgraded while looking at the lock
 
   const begin = async () => {
     if (!documentId) return;
     setPhase("writing");
     try {
-      const e = await startExam(documentId, length, difficulty, topics);
-      setExam(e);
+      setExam(await startExam(documentId, length, difficulty, topics).catch((e) => {
+        if (e instanceof ApiError && e.code === "exam_in_progress" && e.details?.exam_id) return fetchExam(String(e.details.exam_id));
+        throw e;
+      }));
       setPhase("taking");
     } catch (e) {
-      if (e instanceof ApiError && e.code === "exam_in_progress" && e.details?.exam_id) {
-        setExam(await fetchExam(String(e.details.exam_id)));
-        setPhase("taking");
-        return;
-      }
       if (!locked(e)) { toast.apiError(e, { onRetry: () => { void begin(); } }); setPhase("setup"); }
     }
   };
@@ -95,15 +93,14 @@ export default function ExamView({ documentId }: { documentId?: string }) {
       const graded = await submitExam(exam.id);
       setExam(graded);
       setPhase("results");
-      if (graded.rewards?.ok) toast.success("Exam handed in", { description: rewardText(Number(graded.rewards.xp_gained), Number(graded.rewards.coins_gained)) });
-      void refreshIfStale(5_000);
+      celebrate(graded.rewards, "Exam handed in");
       void useReview.getState().load();               // the misses joined the review queue
     } catch (e) {
       toast.apiError(e, { onRetry: () => { void submit(); } });
     } finally {
       setSubmitting(false);
     }
-  }, [exam, submitting, refreshIfStale]);
+  }, [exam, submitting, celebrate]);
 
   const openPast = async (id: string) => {
     try { setExam(await fetchExam(id)); setPhase("results"); } catch (e) { toast.apiError(e); }
@@ -111,7 +108,7 @@ export default function ExamView({ documentId }: { documentId?: string }) {
 
   const addTopic = (t: string) => {
     const v = t.trim();
-    if (!v || topics.length >= (options?.max_topics ?? 5) || topics.some((x) => x.toLowerCase() === v.toLowerCase())) return;
+    if (!v || !options || topics.length >= options.max_topics || topics.some((x) => x.toLowerCase() === v.toLowerCase())) return;
     setTopics((list) => [...list, v]);
   };
   const toggleTopic = (t: string) =>
@@ -120,15 +117,11 @@ export default function ExamView({ documentId }: { documentId?: string }) {
   const subtitle = phase === "taking" && exam ? `${exam.doc_name}, ${DIFFICULTY_LABEL[exam.difficulty as ExamDifficulty] ?? exam.difficulty}`
     : "A timed mock test from your document";
   const frame = (body: React.ReactNode, wide = false) => (
-    <div className="ws-pane flex flex-col h-full overflow-hidden">
-      <StudyToolbar title="Exam" subtitle={subtitle} />
-      <div className="flex-1 min-h-0 overflow-y-auto px-6 py-8" tabIndex={0} role="region" aria-label="Exam">
-        <div className={`mx-auto w-full ${wide ? "max-w-[84ch]" : "max-w-[72ch]"}`}>{body}</div>
-      </div>
-    </div>
+    <StudyPane toolbar={<StudyToolbar title="Exam" subtitle={subtitle} />} label="Exam" width={wide ? "wide" : "reading"}>{body}</StudyPane>
   );
 
   if (phase === "loading") return frame(<Skeleton className="h-[360px] w-full rounded-[var(--radius-xl)]" />);
+  if (phase === "failed") return frame(<ErrorState error={error} onRetry={reload} />);
   if (phase === "locked") {
     return frame(
       <UpgradeCard feature="Exam mode" plan={lockPlan}
@@ -147,15 +140,15 @@ export default function ExamView({ documentId }: { documentId?: string }) {
     );
   }
   if (phase === "taking" && exam) return frame(<ExamRunner key={exam.id} exam={exam} onSubmit={submit} submitting={submitting} />, true);
-  if (phase === "results" && exam?.result) return frame(<ExamResults exam={exam} documentId={documentId} onNew={() => { setExam(null); setPhase("setup"); }} />, true);
+  if (phase === "results" && exam?.result) return frame(<ExamResults exam={exam} documentId={documentId} onNew={reload} />, true);
 
   // ── setup ────────────────────────────────────────────────────────────────
-  if (!documentId) {
+  if (!documentId || !options) {
     return frame(<EmptyState icon={<GraduationCap size={30} />} title="Upload a PDF to take an exam"
                              description="An exam is written from one of your documents." />);
   }
-  const perQ = options?.seconds_per_question?.[difficulty] ?? DEFAULT_SECONDS[difficulty];
-  const suggestions = (options?.suggested_topics ?? []).filter((t) => !topics.includes(t));
+  const perQ = options.seconds_per_question[difficulty];
+  const suggestions = options.suggested_topics.filter((t) => !topics.includes(t));
   return frame(
     <>
       <div className="study-intro">
@@ -170,7 +163,7 @@ export default function ExamView({ documentId }: { documentId?: string }) {
         <fieldset className="exam-field">
           <legend>Length</legend>
           <div className="exam-choices">
-            {(options?.lengths ?? [10, 20, 30]).map((n) => (
+            {options.lengths.map((n) => (
               <Button key={n} pressed={length === n} onClick={() => setLength(n)}>{n} questions</Button>
             ))}
           </div>
@@ -184,7 +177,7 @@ export default function ExamView({ documentId }: { documentId?: string }) {
           </div>
         </fieldset>
         <fieldset className="exam-field">
-          <legend>Topics <span className="exam-field__opt">optional, up to {options?.max_topics ?? 5}; none = the whole document</span></legend>
+          <legend>Topics <span className="exam-field__opt">optional, up to {options.max_topics}; none = the whole document</span></legend>
           {topics.length > 0 && (
             <ul className="exam-topics" aria-label="Chosen topics">
               {topics.map((t) => (
@@ -193,7 +186,7 @@ export default function ExamView({ documentId }: { documentId?: string }) {
             </ul>
           )}
           <form className="exam-topic-form" onSubmit={(e) => { e.preventDefault(); addTopic(custom); setCustom(""); }}>
-            <Input aria-label="Add a topic" placeholder="Add a topic, e.g. Krebs cycle" value={custom} maxLength={200}
+            <Input aria-label="Add a topic" placeholder="Add a topic, e.g. Krebs cycle" value={custom} maxLength={TOPIC_CHARS}
                    onChange={(e) => setCustom(e.target.value)} />
             <Button type="submit" disabled={!custom.trim()}><Plus size={15} aria-hidden="true" />Add</Button>
           </form>

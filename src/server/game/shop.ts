@@ -1,39 +1,34 @@
-// The shop, equipment and potions (Stage 4.5; port of backend/services/progression/shop_service.py + routers/shop.py).
+// The shop, equipment and potions.
 // A purchase is one ledger event with negative coins: it can't overdraw, and a replay of a one-time item can't pay
 // twice. Free items are granted when the shop is opened.
 import { HttpError } from "../http";
 import type { RequestContext } from "../context";
 import { CATALOG, CATEGORY_INFO, CATEGORY_UNLOCK_LEVELS, DEFAULT_CHAMPION, ITEMS, isChampion } from "./content";
 import { canEquipInSlot, SLOT_BY_TYPE } from "./items";
-import { activeBuffs, applyBuff, BUFF_DURATION } from "./progression";
-import {
-  addInventory, consumeInventory, countRewardEvents, dailyCount, getAvatar, getProgress, inventory, localDate, modifyAvatar, recordRewardEvent,
-  releaseDailySlot, takeDailySlot, type Player, type Progress,
-} from "./store";
+import { ARENA_POTIONS, arenaPotionByItem, TIMED_BUFFS } from "@/lib/game/buffs";
+import { SHOP_LEVEL } from "@/lib/game/level";
+import { WEAR_SLOTS } from "@/lib/game/gear";
+import { activeBuffs, applyBuff } from "./progression";
+import { addInventory, consumeInventory, countRewardEvents, dailyCount, getAvatar, getProgress, inventory, localDate, modifyAvatar, recordRewardEvent, releaseDailySlot, takeDailySlot, type Player } from "./store";
 
-export const SHOP_LEVEL = 5;
-const STACK_LIMITS: Record<string, number> = { potion_health_small: 3, fifty_fifty: 2 };
-const ITEM_TO_BUFF: Record<string, string> = { potion_health_small: "heal_1", fifty_fifty: "fifty_fifty" };
 const ONCE_A_DAY = new Set(["potion_streak_shield", "potion_quest_reset"]);
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** `known` passes reads the caller already made (the HUD reads the inventory and buffs itself). */
-export async function shopState(ctx: RequestContext, p: Player, progress?: Progress,
-  known: { inv?: Awaited<ReturnType<typeof inventory>>; buffs?: Awaited<ReturnType<typeof activeBuffs>> } = {}) {
+export async function shopState(ctx: RequestContext, p: Player) {
   // Independent reads side by side rather than one after another.
   const [prog, avatar0, inv, buffs] = await Promise.all([
-    progress ?? getProgress(ctx, p.id), getAvatar(ctx, p.id), known.inv ?? inventory(ctx, p.id), known.buffs ?? activeBuffs(ctx, p.id),
+    getProgress(ctx, p.id), getAvatar(ctx, p.id), inventory(ctx, p.id), activeBuffs(ctx, p.id),
   ]);
   let avatar = avatar0;
   const free = CATALOG.filter((it) => it.price === 0 && !it.consumable && !it.mastery).map((it) => it.id);
   if (free.some((id) => !avatar.owned.includes(id))) {
     avatar = await modifyAvatar(ctx, p.id, (_e, owned) => { for (const id of free) if (!owned.includes(id)) owned.push(id); });
   }
-  const buffCounts = Object.fromEntries(Object.entries(ITEM_TO_BUFF).map(([item, key]) => [item, Number(buffs[key]?.count ?? 0)]));
+  const buffCounts: Record<string, number> = Object.fromEntries(Object.values(ARENA_POTIONS).map((x) => [x.item, Number(buffs[x.effect]?.count ?? 0)]));
   const level = prog.currentLevel, coins = prog.coins;
   const items = CATALOG.map((it) => {
     const consumable = it.consumable;
-    const max = STACK_LIMITS[it.id] ?? null;
+    const max = arenaPotionByItem(it.id)?.max ?? null;
     const held = (inv[it.id] ?? 0) + (buffCounts[it.id] ?? 0);
     return {
       ...it, owned: avatar.owned.includes(it.id), equipped: avatar.equipped[it.type] === it.id, can_afford: coins >= it.price,
@@ -58,38 +53,39 @@ export async function purchase(ctx: RequestContext, p: Player, itemId: string) {
   if (it.mastery) return { ok: false, reason: `A mastery skin: reach ${title(it.mastery.champion)} Lv ${it.mastery.level} to unlock it.` };
   if (level < it.level_required) return { ok: false, reason: `Locked until Level ${it.level_required}` };
   const avatar = await getAvatar(ctx, p.id);
-  if (avatar.owned.includes(itemId) && !it.consumable) return { ok: true, message: "Already owned" };
+  if (avatar.owned.includes(itemId) && !it.consumable) return { ok: true, message: "Already owned", already: true };
   if (coins < it.price) return { ok: false, reason: "Not enough coins", need: it.price - coins };
+  const stack = arenaPotionByItem(itemId);
+  const held = async () => ((await inventory(ctx, p.id))[itemId] ?? 0) + Number((await activeBuffs(ctx, p.id))[stack!.effect]?.count ?? 0);
+  const full = { ok: false, reason: `Max stack of ${stack?.max} reached — use one in arena first!` };
   let onceKey: string | null = null;
   const today = localDate(p.tz);
   if (it.consumable) {
-    if (itemId in STACK_LIMITS) {
-      const held = ((await inventory(ctx, p.id))[itemId] ?? 0) + Number((await activeBuffs(ctx, p.id))[ITEM_TO_BUFF[itemId]]?.count ?? 0);
-      if (held >= STACK_LIMITS[itemId]) return { ok: false, reason: `Max stack of ${STACK_LIMITS[itemId]} reached — use one in arena first!` };
-    } else if (it.effect && it.effect in BUFF_DURATION) {
+    if (stack) {
+      if (await held() >= stack.max) return full;
+    } else if (it.effect && it.effect in TIMED_BUFFS) {
       if ((await activeBuffs(ctx, p.id))[it.effect]) return { ok: false, reason: "This effect is already active — wait for it to expire first!" };
     } else if (ONCE_A_DAY.has(itemId)) {
       onceKey = `buy_${itemId}`;
       if (await dailyCount(ctx, p.id, today, onceKey) >= 1) return { ok: false, reason: "You can only buy this once per day!" };
     }
   }
-  // Security fix #11: the checks above can be passed by parallel requests. A once-a-day item takes its day's slot
+  // The checks above can be passed by parallel requests. A once-a-day item takes its day's slot
   // atomically (capped at 1) before paying; a stacked potion is counted again once added, and refunded if over.
   if (onceKey && await takeDailySlot(ctx, p.id, today, onceKey, 1) === null) return { ok: false, reason: "You can only buy this once per day!" };
   const key = it.consumable ? `u${p.id}:purchase:${itemId}:${await countRewardEvents(ctx, p.id, "shop_purchase", itemId) + 1}` : `u${p.id}:purchase:${itemId}`;
   const paid = await recordRewardEvent(ctx, p.id, "shop_purchase", 0, -it.price, itemId, key);
   if (!paid.applied) {
     if (onceKey) await releaseDailySlot(ctx, p.id, today, onceKey);
-    return paid.reason === "duplicate" ? { ok: true, message: "Already owned" } : { ok: false, reason: "Not enough coins", need: Math.max(0, it.price - coins) };
+    return paid.reason === "duplicate" ? { ok: true, message: "Already owned", already: true } : { ok: false, reason: "Not enough coins", need: Math.max(0, it.price - coins) };
   }
   if (it.consumable) await addInventory(ctx, p.id, itemId);
-  if (it.consumable && itemId in STACK_LIMITS) {
-    const held = ((await inventory(ctx, p.id))[itemId] ?? 0) + Number((await activeBuffs(ctx, p.id))[ITEM_TO_BUFF[itemId]]?.count ?? 0);
-    // refunded only when the extra potion really comes back out of the bag (audit run 3: a use racing the purchase
+  if (stack) {
+    // refunded only when the extra potion really comes back out of the bag (a use racing the purchase
     // could take it first, and both the potion and the coins were kept)
-    if (held > STACK_LIMITS[itemId] && await consumeInventory(ctx, p.id, itemId)) {
+    if (await held() > stack.max && await consumeInventory(ctx, p.id, itemId)) {
       await recordRewardEvent(ctx, p.id, "shop_refund", 0, it.price, itemId, `${key}:refund`);
-      return { ok: false, reason: `Max stack of ${STACK_LIMITS[itemId]} reached — use one in arena first!` };
+      return full;
     }
   }
   await modifyAvatar(ctx, p.id, (_e, owned) => { if (!owned.includes(itemId)) owned.push(itemId); });
@@ -101,7 +97,7 @@ export async function equip(ctx: RequestContext, p: Player, itemId: string) {
   if (!it) return { ok: false, reason: "Item not found" };
   const slot = SLOT_BY_TYPE[it.type];
   if (!slot) return { ok: false, reason: "This item can't be equipped" };
-  const champion = (await getAvatar(ctx, p.id)).championId || "kaien";
+  const champion = (await getAvatar(ctx, p.id)).championId || DEFAULT_CHAMPION;
   let err: string | null = null;
   const a = await modifyAvatar(ctx, p.id, (equipped, owned) => {
     if (!canEquipInSlot(itemId, slot, owned, champion)) {
@@ -115,8 +111,7 @@ export async function equip(ctx: RequestContext, p: Player, itemId: string) {
 }
 
 export async function unequip(ctx: RequestContext, p: Player, slot: string) {
-  const valid = ["headgear", "armor", "weapon", "pet", "title"];
-  if (!valid.includes(slot)) return { ok: false, reason: `Invalid slot. Must be one of: ${JSON.stringify(valid).replace(/"/g, "'").replace(/,/g, ", ")}` };
+  if (!(WEAR_SLOTS as readonly string[]).includes(slot)) return { ok: false, reason: `Invalid slot. Must be one of: ${WEAR_SLOTS.join(", ")}.` };
   let err: string | null = null;
   let removed: string | undefined;
   const a = await modifyAvatar(ctx, p.id, (equipped) => {
@@ -150,6 +145,5 @@ export async function useItem(ctx: RequestContext, p: Player, itemId: string) {
   return {
     ok: true, item_id: itemId, item_name: it.name, effect: it.effect, message: (result.message as string) ?? "Item used!",
     expires_at: (result.expires_at as string | undefined) ?? null, active_buffs: buffs,
-    hint_charges: it.effect === "hint_charge" ? Number(buffs.hint_charges?.count ?? 0) : null,
   };
 }

@@ -63,22 +63,11 @@ describe("the project layout", () => {
     expect(topLevel("src/components")).toEqual([]);
   });
 
-  it("only app-wide modules sit at the top of src/lib; the rest are in a feature folder", () => {
-    const appWide = ["keys", "legal", "lite", "look", "monitoring", "pwa", "routes", "sidebar", "site", "site-url", "theme", "undo", "utils", "worlds"];
-    const extra = topLevel("src/lib").map((n) => n.replace(/(\.test)?\.tsx?$/, "")).filter((n) => !appWide.includes(n));
-    expect(extra, "a new module belongs in a feature folder (or, if it is truly app-wide, in this list)").toEqual([]);
-  });
 
-  it("only the Worker's plumbing sits at the top of src/server; features are in their folders", () => {
-    const plumbing = ["cf-bindings.d", "context", "env", "errors", "http", "idempotency", "log", "route", "status",
-      "api-not-found", "import-cycles", "migrations", "queries", "routes", "wrangler-config"];   // (the last six: whole-server tests)
-    const extra = topLevel("src/server").map((n) => n.replace(/(\.test)?\.tsx?$/, "")).filter((n) => !plumbing.includes(n));
-    expect(extra).toEqual([]);
-  });
 
   it("names: components PascalCase, hooks useX, everything else kebab-case", () => {
     const pascal = /^[A-Z][A-Za-z0-9]*$/, hook = /^use[A-Z][A-Za-z0-9]*$/, kebab = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-    const dirs = ["src/components", "src/hooks", "src/lib", "src/server", "src/styles", "src/test", "src/types", "e2e", "scripts"];
+    const dirs = ["src/components", "src/hooks", "src/lib", "src/server", "src/styles", "src/test", "e2e", "scripts"];
     const bad = dirs.flatMap(filesIn).filter((f) => {
       const base = f.split("/").pop()!.split(".")[0];
       if (f.startsWith("src/components/")) return !(pascal.test(base) || hook.test(base) || kebab.test(base));

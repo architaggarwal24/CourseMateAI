@@ -1,6 +1,6 @@
 /** @vitest-environment node */
-// Billing on the Worker (Stage 4.6): off by default; the stub's whole flow; Razorpay's signatures and webhooks.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// Billing on the Worker: off by default; the stub's whole flow; Razorpay's signatures and webhooks.
+import { beforeEach, describe, expect, it } from "vitest";
 import * as billing from "@/app/api/v1/billing/route";
 import * as checkout from "@/app/api/v1/billing/checkout/route";
 import * as verifyRoute from "@/app/api/v1/billing/verify/route";
@@ -10,28 +10,15 @@ import * as webhookRoute from "@/app/api/v1/billing/webhook/route";
 import * as usage from "@/app/api/v1/account/usage/route";
 import * as plans from "@/app/api/v1/plans/route";
 import * as hudRoute from "@/app/api/v1/hud/route";
-import { setMailerForTests } from "../context";
-import { setEnvForTests } from "../env";
 import { provider, razorpay, setProviderForTests, stub, type Provider } from "./billing";
-import { fakeMailer, json, ORIGIN, SETTINGS } from "../test/auth-helpers";
-import { localPlatform, type LocalPlatform } from "../test/platform";
+import { fakeMailer, json, ORIGIN } from "../test/auth-helpers";
 import { person } from "../test/flows";
+import { serverTest } from "../test/server";
 
-let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
 
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  mail = fakeMailer(true);
-  setMailerForTests(mail);
-  for (const [k, v] of Object.entries(SETTINGS)) vi.stubEnv(k, v as string);
-}, 60_000);
-afterEach(async () => {
-  setEnvForTests(null); setMailerForTests(null); setProviderForTests(undefined);
-  vi.unstubAllEnvs();
-  await p?.dispose();
-});
+const world = serverTest();
+beforeEach(() => { ({ mail } = world); });
 
 async function hmac(secret: string, msg: string) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -111,4 +98,37 @@ describe("billing", () => {
     expect((await json(await usage.GET(b.request("/api/v1/account/usage")))).tier).toBe("apprentice");
     expect(calls[0]).toBe("POST https://api.razorpay.com/v1/subscriptions");
   });
+
+  it("a plan change whose old subscription the provider won't cancel: the new plan stays, and the old one is cancelled later", async () => {
+    const calls: string[] = [];
+    let refuse = true, made = 0;
+    const rp = razorpay("rzp_test", "key-secret", "hook-secret", { "scholar:month": "plan_s", "sage:month": "plan_g" }, (async (url: string, init: RequestInit) => {
+      const path = String(url).split("/v1")[1];
+      calls.push(`${init.method} ${path}`);
+      if (path === "/subscriptions") return Response.json({ id: `sub_${++made}`, status: "created" });
+      if (path.endsWith("/cancel")) return refuse ? Response.json({ error: {} }, { status: 500 }) : Response.json({ id: "x", status: "cancelled" });
+      return Response.json({ id: path.split("/")[2], status: "active", current_start: 1_700_000_000, current_end: 1_900_000_000 });
+    }) as unknown as typeof fetch);
+    setProviderForTests(rp);
+    const b = await person(mail, "free@example.com", "free");
+    const subscribe = async (tier: string) => {
+      const c = await json(await checkout.POST(b.request("/api/v1/billing/checkout", { body: { tier, period: "month" } })));
+      await verifyRoute.POST(b.request("/api/v1/billing/verify", { body: { razorpay_payment_id: "pay", razorpay_subscription_id: c.subscription_id, razorpay_signature: await hmac("key-secret", `pay|${c.subscription_id}`) } }));
+      return c.subscription_id as string;
+    };
+    const tier = async () => (await json(await usage.GET(b.request("/api/v1/account/usage")))).tier;
+    const old = await subscribe("scholar");
+    await new Promise((r) => setTimeout(r, 1100));                      // subscriptions are dated to the second
+    await subscribe("sage");
+    expect(await tier()).toBe("sage");
+
+    refuse = false;
+    const renewed = JSON.stringify({ event: "subscription.charged", payload: { subscription: { entity: { id: old, status: "active" } } } });
+    await webhookRoute.POST(new Request(`${ORIGIN}/api/v1/billing/webhook`, {
+      method: "POST", body: renewed, headers: { "x-razorpay-signature": await hmac("hook-secret", renewed), "x-razorpay-event-id": "evt_r", "cf-connecting-ip": "10.0.0.4" },
+    }));
+    expect(await tier()).toBe("sage");
+    expect(calls.filter((c) => c === `POST /subscriptions/${old}/cancel`)).toHaveLength(2);
+    expect((await world.p.env.DB.prepare("SELECT status FROM subscriptions WHERE id = ?").bind(old).first("status"))).toBe("cancelled");
+  }, 60_000);
 });

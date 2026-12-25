@@ -13,7 +13,11 @@ describe("lite mode: which devices are weak", () => {
     [{ deviceMemory: 4, hardwareConcurrency: 8 }, false],             // a mid-range phone
     [{ deviceMemory: 8, hardwareConcurrency: 8, connection: { effectiveType: "4g" } }, false],
     [{}, false],                                                      // Safari and Firefox tell nothing: full app
-  ])("%j -> %s", (nav, weak) => expect(weakDevice(nav, false)).toBe(weak));
+  ])("%j -> %s, and the head script agrees", (nav, weak) => {
+    expect(weakDevice(nav, false)).toBe(weak);
+    new Function("navigator", LITE_SCRIPT)(nav);
+    expect(document.documentElement.classList.contains("lite")).toBe(weak);
+  });
   it("prefers-reduced-data counts too", () => expect(weakDevice({}, true)).toBe(true));
 });
 

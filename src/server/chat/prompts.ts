@@ -1,4 +1,4 @@
-// The tutor (round 7): a teacher who knows the student's course material, not a search box. It talks like a person,
+// The tutor: a teacher who knows the student's course material, not a search box. It talks like a person,
 // builds on the conversation, teaches in the mode the student picked, and stays honest: what comes from the PDFs is
 // cited by passage number, anything it adds from general knowledge is said to be that, and it never invents a page.
 import { fenceMaterial } from "../ai/guard";

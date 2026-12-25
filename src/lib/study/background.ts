@@ -1,5 +1,5 @@
 "use client";
-// Study work keeps going while you look elsewhere (round 7): notes, a quiz or flashcards being written, and a chat
+// Study work keeps going while you look elsewhere: notes, a quiz or flashcards being written, and a chat
 // answer being streamed, carry on when you switch tools, go to Hero or open another course (while the app is open; a
 // closed tab stops them). The view that started a job may be gone when it finishes: the result is saved to History
 // and remembered as that tool's open session (lib/study/memory.ts), so the tool shows it when you come back; if no
@@ -31,7 +31,7 @@ function observable<T>() {
 }
 
 // ── Jobs: one generation per tool and course/PDF ─────────────────────────────────────────────────────────────
-export interface Job { status: "running" | "done" | "failed"; label: string; sessionId?: string; startedAt: number; /** what kind (e.g. the notes' format) */ meta?: string }
+export interface Job { status: "running" | "done" | "failed"; label: string; sessionId?: string; /** what it made, for the view */ made?: unknown; startedAt: number; /** what kind (e.g. the notes' format) */ meta?: string }
 const jobs = observable<Job>();
 const jobKey = (tool: string, scope: string | undefined) => `${tool}:${scope ?? ""}`;
 
@@ -48,10 +48,10 @@ export function clearJob(tool: string, scope: string | undefined) {
 }
 
 /**
- * Start a job: `work` makes the thing and saves it (History + memory), answering its session id. Errors go to
+ * Start a job: `work` makes the thing and keeps it as a session (History + memory), answering both. Errors go to
  * `onError` (the usual error toast, with a retry). When nobody is watching at the end, `ready` says so in a toast.
  */
-export function startJob(tool: string, scope: string | undefined, label: string, work: () => Promise<string>, hooks: {
+export function startJob(tool: string, scope: string | undefined, label: string, work: () => Promise<{ sessionId: string; made: unknown }>, hooks: {
   onError: (e: unknown) => void; ready: (label: string) => void; meta?: string;
 }): void {
   const key = jobKey(tool, scope);
@@ -60,9 +60,9 @@ export function startJob(tool: string, scope: string | undefined, label: string,
   const meta = hooks.meta;
   jobs.set(key, { status: "running", label, startedAt, meta });
   work().then(
-    (sessionId) => {
+    ({ sessionId, made }) => {
       const watched = jobs.watched(key);
-      jobs.set(key, { status: "done", label, sessionId, startedAt, meta });
+      jobs.set(key, { status: "done", label, sessionId, made, startedAt, meta });
       if (!watched) hooks.ready(label);
     },
     (e) => {
@@ -98,11 +98,5 @@ export class NothingMade extends Error {
   /** Our own line for the toast (never a server message). */
   constructor(readonly line: string) { super(line); }
 }
-/** The usual error toast for a job: our own "nothing made" line, or the API error with a retry. */
-export function jobErrorToast(e: unknown, toast: { error: (m: string) => unknown; apiError: (e: unknown, o?: { onRetry?: () => void }) => unknown }, retry: () => void) {
-  if (e instanceof NothingMade) toast.error(e.line);
-  else toast.apiError(e, { onRetry: retry });
-}
-
 /** Tests: forget every job and live chat. */
 export function resetBackgroundForTests() { jobs.clear(); chats.clear(); }

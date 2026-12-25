@@ -1,22 +1,23 @@
 // The fight scene's vocabulary and tables, shared by the engine (./fight.ts) and the battle screen: what can happen
-// in a fight (beats, mechanic effects, intents), how each effect looks, and the stage's fixed positions. Split out of
-// fight.ts (the untangle pass) so the screen can read the tables without loading the engine's drawing code.
+// in a fight (beats, mechanic effects, intents), how each effect looks, and the stage's fixed positions. Apart
+// from fight.ts so the screen can read the tables without loading the engine's drawing code.
 import type { ParticleKind } from "./stages";
 import type { HeroDef } from "./heroes";
+import type { Pet } from "./pets";
 import type { Sfx } from "../sound/chip";
 
 export type BeatKind =
   | "intro" | "hero-strike" | "hero-cast" | "boss-strike" | "boss-shield" | "boss-heal" | "boss-drain"
   | "boss-ko" | "hero-ko" | "rage"
-  // Stage 4: knocked down (CONTINUE?) - the champion stays down until a continue brings them back up
+  // knocked down (CONTINUE?) - the champion stays down until a continue brings them back up
   | "hero-down"
-  // Stage 3: an effect lands on the champion (a burn, a freeze, a lock...)
+  // an effect lands on the champion (a burn, a freeze, a lock...)
   | "hex"
-  // Phase 3 Stage 2: creature mechanics and champion kits
+  // creature mechanics and champion kits
   | "mechanic" | "ultimate" | "riposte" | "dodge"
-  // Stage C1: a champion with their own mastery weapon ends the fight with a finisher
+  // a champion with their own mastery weapon ends the fight with a finisher
   | "finisher"
-  // Stage A2: the champion taunts the boss (it rages)
+  // the champion taunts the boss (it rages)
   | "taunt";
 
 /**
@@ -121,7 +122,7 @@ export type IntentTint =
   | "attack" | "heavy" | "shield" | "drain" | "heal"
   | "grab" | "riddle" | "illusion" | "charge" | "aim" | "throw" | "hoard" | "stunned" | "fury" | "finale" | null;
 
-/** Stage 7: a fighter left idle fidgets after this long (ms, a random wait in the range), then again after another. */
+/** A fighter left idle fidgets after this long (ms, a random wait in the range), then again after another. */
 export const FIDGET_WAIT: [number, number] = [4500, 9000];
 export const HERO_X = 128;
 /** The enraged form's size. */
@@ -151,7 +152,7 @@ export interface Actor {
   dx: Tween; flashUntil: number; hidden: boolean;
   /** Drawn see-through until then (a dodge / Vanish). */
   ghostUntil: number;
-  /** Stage 7: when, still idle, it plays a fidget; and the last one it played (the next is another). */
+  /** when, still idle, it plays a fidget; and the last one it played (the next is another). */
   fidgetAt?: number;
   lastFidget?: string;
 }
@@ -160,12 +161,10 @@ export interface Fx { kind: "slash" | "ring" | "orb" | "banner-flash" | "bolt" |
 
 export interface FightOptions {
   hero: HeroDef;
-  /** The pet idling behind the champion (a pet id from pets.ts), if one is worn. */
-  pet?: string | null;
+  /** The pet idling behind the champion, if one is worn. */
+  pet?: Pet | null;
   /** A saddled pet the fighter rides (pets.ts mountFrame): it carries them in and stays under them the whole fight. */
   mount?: string | null;
-  /** How grown the pet is (forge tiers): baby, young or adult. */
-  petStage?: "baby" | "young" | "adult";
   bossId: string;
   stageId?: string;
   reduced: boolean;

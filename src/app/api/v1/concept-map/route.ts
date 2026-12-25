@@ -4,19 +4,17 @@
 import { requireUser } from "@/server/context";
 import { rateLimit, readJson } from "@/server/http";
 import { api } from "@/server/route";
-import { build, gate, view } from "@/server/study/concept-map";
+import { build, view } from "@/server/study/concept-map";
 
 export const dynamic = "force-dynamic";
 
 export const GET = api(async (req, ctx) => {
   const u = await requireUser(req, ctx);
-  await gate(ctx, u);
   return view(ctx, u, new URL(req.url).searchParams.get("session_id") ?? "");
 });
 
 export const POST = api(async (req, ctx) => {
   const u = await requireUser(req, ctx);
-  await gate(ctx, u);
   await rateLimit(ctx.db, `concept-map:${u.id}`, 10, 60);
   const body = await readJson(req);
   return build(ctx, u, String(body.session_id ?? ""));

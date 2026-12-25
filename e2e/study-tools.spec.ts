@@ -2,12 +2,12 @@ import { test, expect } from "@playwright/test";
 import { DOCUMENT, DOCUMENT_2, mockApi } from "./fixtures/api";
 import { pickTool } from "./helpers";
 
-// Round 7 stage 1, Stage 4: the Study tools come in two named groups (Learn, Practice): a thin rule between them in the
+// The Study tools come in two named groups (Learn, Practice): a thin rule between them in the
 // tool bar (their names for screen readers), headings in the phone's tool sheet.
 test("Learn and Practice group the tools: named for screen readers in the tool bar, as headings in the phone sheet", async ({ page }) => {
   await mockApi(page);
   await page.goto("/study?tab=chat&doc=doc-1");
-  // wait for the tool bar or the phone's tool button to render before asking which one this is (Stage 11: isVisible()
+  // wait for the tool bar or the phone's tool button to render before asking which one this is (isVisible()
   // does not wait, so on a slow load a phone was taken for a laptop)
   const sheetButton = page.getByRole("button", { name: /:\s*change tool/ });
   await expect(sheetButton.or(page.getByRole("navigation", { name: "Study tools" })).first()).toBeVisible();
@@ -74,10 +74,9 @@ test("admin: Test connection shows the reply, or the error with a hint", async (
   await fast.scrollIntoViewIfNeeded();
   await fast.click();
   await expect(page.getByText(/answered in 742 ms/)).toBeVisible();
-  await page.goto("/account/settings");
 });
 
-// Round 7: Study remembers what you were doing - the notes on screen and what was typed come back after Hero.
+// Study remembers what you were doing - the notes on screen and what was typed come back after Hero.
 test("notes and a half-typed question are still there after going to Hero and back", async ({ page }) => {
   await mockApi(page);
   await page.route("**/api/v1/notes", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
@@ -103,8 +102,8 @@ test("notes and a half-typed question are still there after going to Hero and ba
   await expect(page.getByRole("button", { name: "Generate notes" })).toBeVisible();
 });
 
-// Round 7: notes keep being written while you are on another tool; the writing panel shows meanwhile.
-test("notes keep generating after switching to Chat, and are on screen when you come back", async ({ page }, info) => {
+// Notes keep being written while you are on another tool; the writing panel shows meanwhile.
+test("notes keep generating after switching to Chat, and are on screen when you come back", async ({ page }) => {
   await mockApi(page);
   let release!: () => void;
   const ready = new Promise<void>((r) => { release = r; });
@@ -119,7 +118,6 @@ test("notes keep generating after switching to Chat, and are on screen when you 
   await page.getByText("Outline", { exact: true }).click();
   await page.getByRole("button", { name: "Generate notes" }).click();
   await expect(page.getByRole("heading", { name: /Writing outline notes on “Spectral Biclustering”/ })).toBeVisible();
-  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/notes-writing-${info.project.name}.png` });
   await pickTool(page, "Chat");
   await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
   release();

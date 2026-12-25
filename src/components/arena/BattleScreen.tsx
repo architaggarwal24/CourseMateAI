@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { Brain, Flag, Flame, FlaskConical, Hourglass, Pause, Scissors, ShieldCheck, Swords, Zap } from "@/components/ui/icons";
+import { Brain, Flag, Flame, FlaskConical, Hourglass, Lightbulb, Pause, Scissors, ShieldCheck, Swords, Zap } from "@/components/ui/icons";
 import { tauntLine } from "@/lib/arena/emotes";
 import { music } from "@/lib/sound/chip";
 import SoundToggle from "@/components/fx/SoundToggle";
 import GearChips from "@/components/champion/GearChips";
 import { Badge, Button, Modal } from "@/components/ui";
 import { type useArenaBattle } from "@/hooks/useArenaBattle";
-import { shortcutBlocked } from "@/lib/keys";
 import { DIFFICULTY_LABEL, MOVE_INFO, type Battle, type Outcome } from "@/lib/arena/types";
 import { bossById } from "@/lib/pixel/bosses";
 import { MECHANIC_FX, type Beat, type IntentTint, type MechanicEffect } from "@/lib/pixel/fight-beats";
@@ -19,16 +18,19 @@ import Intent from "./Intent";
 import MechanicHud from "./MechanicHud";
 import BaneHud from "./BaneHud";
 import MovePicker from "./MovePicker";
-import PixelArena, { type Floater } from "./pixel/PixelArena";
-import PixelSprite from "./pixel/PixelSprite";
-import { useFighter, useFighterMount, useFighterPet } from "./pixel/useFighter";
+import PixelArena, { type Floater } from "./PixelArena";
+import PixelSprite from "../pixel/PixelSprite";
+import { useFighterLook } from "@/components/champion/useChampionLook";
 import TimerRing from "./TimerRing";
 import UltimateMeter from "./UltimateMeter";
-import { mechanicLines } from "./verdict";
+import { DODGE_EVENTS, mechanicLines } from "./verdict";
 import ForgingWait from "./ForgingWait";
 import EffectChips, { EffectIcon, useQuestionFx } from "./EffectChips";
 import ContinueScreen from "./ContinueScreen";
+import { useInFight } from "@/hooks/useInFight";
 import { usePause } from "@/hooks/usePause";
+import { SPELL_COST, TAUNT_BONUS, TAUNT_METER, TIMEWARP_SECONDS, percent } from "@/lib/arena/rules";
+import { numberKeys, useKeys } from "@/hooks/useKeys";
 
 type Arena = ReturnType<typeof useArenaBattle>;
 
@@ -65,7 +67,7 @@ function useFloaters(outcome: Arena["outcome"], show: boolean): Floater[] {
     if ((outcome.focus_gained ?? 0) > 0) next.push({ id: `f${id}`, side: "hero", text: `+${outcome.focus_gained}`, kind: "focus", sub: "Focus" });
     if ((outcome.points ?? 0) > 0) next.push({ id: `pt${id}`, side: "boss", text: `+${outcome.points}`, kind: "focus", sub: outcome.combo_special ? "Combo special!" : "Points" });
     const fx = outcome.effects;
-    if (fx && fx.damage > 0) next.push({ id: `x${id}`, side: "hero", text: `-${fx.damage}`, kind: "hurt", sub: fx.ticked.map((t) => t.name).join(", ") });
+    if (fx && fx.damage > 0) next.push({ id: `x${id}`, side: "hero", text: `-${fx.damage}`, kind: "tick", sub: fx.ticked.map((t) => t.name).join(", ") });
     if (fx?.landed) next.push({ id: `l${id}`, side: "hero", text: fx.landed.name, kind: "block", sub: "Effect" });
     setFloaters(next);
     const timer = setTimeout(() => setFloaters([]), 1600);
@@ -75,22 +77,13 @@ function useFloaters(outcome: Arena["outcome"], show: boolean): Floater[] {
 }
 
 /**
- * The FINAL MOVE (Stage 4): the boss is on its knees; one quick question finishes it with your champion's own
+ * The FINAL MOVE: the boss is on its knees; one quick question finishes it with your champion's own
  * finisher. Enter or F (or the button) asks it.
  */
 function FinalMovePrompt({ name, onGo, disabled }: { name: string; onGo: () => void; disabled?: boolean }) {
-  const live = useRef({ onGo, disabled });
-  live.current = { onGo, disabled };
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
-  useLayoutEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (live.current.disabled || shortcutBlocked(e)) return;
-      if ((e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) || e.key.toLowerCase() === "f" || e.key === " ") { e.preventDefault(); live.current.onGo(); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useKeys(disabled ? {} : { Enter: onGo, f: onGo });
   return (
     <section className="arena-finale" aria-labelledby="arena-finale-title">
       <h3 id="arena-finale-title" ref={heading} tabIndex={-1} className="arena-finale__title pixel-font">Final move!</h3>
@@ -117,8 +110,6 @@ const BEFORE_STRIKE: readonly string[] = ["feather", "ultimate_hit"];
 const AFTER_BLOW: readonly string[] = ["stunned", "fortress"];
 /** The boss's side of a mechanic: what it does to you or for itself after the exchange. */
 const BOSS_SIDE: readonly string[] = ["regrowth", "devour", "riddle_failed", "illusion", "grabbed", "drum", "venom", "poisoned", "wisdom", "squeeze", "shapeshift"];
-/** Events that are a dodge (played as the dodge itself, not as an effect). */
-export const DODGE_EVENTS: readonly string[] = ["dodged", "shadowstep", "vanish"];
 
 /**
  * What the pixel stage should play for a verdict, in the order it happened: effects that boost your blow, your blow,
@@ -166,15 +157,12 @@ export function beatsFor(o: Outcome, battle: Battle, rageLine?: string): Beat[] 
   return out;
 }
 
-/** The verdict's auto-advance as a draining bar (decorative: the Continue button is the real control). */
-function AdvanceBar({ at, total }: { at: number | null; total: number }) {
+/** The verdict's auto-advance as a draining bar: full when the wait starts, empty as the fight moves on (decorative: the
+ *  Continue button is the real control). */
+function AdvanceBar({ at }: { at: number | null }) {
+  const ms = useMemo(() => (at === null ? 0 : Math.max(0, at - Date.now())), [at]);
   if (at === null) return <span className="arena-advance" data-held="true" aria-hidden="true" />;
-  const left = Math.max(0, at - Date.now());
-  return (
-    <span className="arena-advance" aria-hidden="true">
-      <span key={at} style={{ animationDuration: `${left}ms`, transform: `scaleX(${Math.min(1, left / total)})` }} />
-    </span>
-  );
+  return <span className="arena-advance" aria-hidden="true"><span key={at} style={{ animationDuration: `${ms}ms` }} /></span>;
 }
 
 /**
@@ -189,46 +177,32 @@ export default function BattleScreen({ arena, context }: { arena: Arena; context
   const nextRef = useRef<HTMLButtonElement>(null);
   const questionRef = useRef<HTMLHeadingElement>(null);
   const lastTaunt = useRef<string | undefined>(undefined);
-  const fighter = useFighter();
-  const pet = useFighterPet();
-  const { petStage, mount } = useFighterMount();
+  const { hero: fighter, pet, mount } = useFighterLook(battle);
 
-  // two worlds, Stage 3: the pause menu stops an open question's clock (and hides it); closing it resumes
+  // the pause menu stops an open question's clock (and hides it); closing it resumes
   const pauseOpen = usePause((s) => s.open);
   const { pauseFight, resumeFight } = arena;
-  useEffect(() => { if (pauseOpen) pauseFight(); else void resumeFight(); }, [pauseOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (pauseOpen) pauseFight(); else if (wasOpen.current) void resumeFight();          // (a fight found paused stays so until Resume)
+    wasOpen.current = pauseOpen;
+  }, [pauseOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // two worlds, Stage 5: Insight (from studying) brought a free 50/50 to this fight
+  // Insight (from studying) brought a free 50/50 to this fight
   const fifties = stock.fifty_fifty + (battle?.insight?.fifty ? 1 : 0);
   const clock = stage === "asking" || stage === "answering" ? deadline : null;
   const expired = useExpired(clock);
   const asking = stage === "asking" && question !== null && !expired;
   const showingVerdict = stage === "feedback" && outcome !== null;
 
-  // Keyboard: 1-4 answer the question in the order the options are listed. One listener for the whole fight that
-  // reads the current state from a ref, so there is never a moment between questions when a key press is lost.
   const ultReady = !!battle?.kit?.ready && !battle?.kit?.active && (stage === "choosing" || asking);
   const tauntReady = !!battle && battle.status === "active" && !battle.taunted && (stage === "choosing" || asking) && arena.itemBusy === null;
   const qfx = useQuestionFx(question, asking);
-  const keys = useRef({ asking, confirmRetreat, order: qfx.order, answer, ultReady, ultimate: arena.ultimate, tauntReady, taunt: arena.taunt, showingVerdict, next });
-  keys.current = { asking, confirmRetreat, order: qfx.order, answer, ultReady, ultimate: arena.ultimate, tauntReady, taunt: arena.taunt, showingVerdict, next };
-  // A layout effect: bound as the screen appears, so a key pressed the moment it shows is never missed.
-  useLayoutEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const k = keys.current;
-      if (k.confirmRetreat || shortcutBlocked(e)) return;
-      if (e.key.toLowerCase() === "u" && k.ultReady) { e.preventDefault(); void k.ultimate(); return; }
-      if (e.key.toLowerCase() === "t" && k.tauntReady) { e.preventDefault(); void k.taunt(); return; }
-      // Enter or Space: on with the fight from the verdict (a focused button answers its own key press)
-      if ((e.key === "Enter" || e.key === " ") && k.showingVerdict && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); k.next(); return; }
-      if (!k.asking) return;
-      const index = ["1", "2", "3", "4"].indexOf(e.key);
-      const option = index >= 0 ? k.order[index] : undefined;
-      if (option !== undefined) { e.preventDefault(); void k.answer(option); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useKeys(confirmRetreat ? {} : {
+    ...(asking ? numberKeys(qfx.order, answer) : {}),
+    u: ultReady && arena.ultimate, t: tauntReady && arena.taunt,
+    Enter: showingVerdict && next,                                   // on with the fight
+  });
 
   // Focus follows the fight: the verdict's Continue button, then the next question.
   // On a phone the verdict can sit under the bottom navigation dock: bring Continue into view, clear of it
@@ -243,7 +217,12 @@ export default function BattleScreen({ arena, context }: { arena: Arena; context
   const floaters = useFloaters(outcome, showingVerdict);
   // arena music while the fight is on (faster drums once the boss rages)
   const fighting = !!battle && battle.status === "active";
-  useEffect(() => { if (!fighting) return; music.play("arena"); return () => music.stop(); }, [fighting]);
+  useEffect(() => {
+    if (!fighting) return;
+    music.play("arena");
+    useInFight.setState({ on: true });
+    return () => { music.stop(); useInFight.setState({ on: false }); };
+  }, [fighting]);
   useEffect(() => { music.intensity(!!battle?.rage); }, [battle?.rage]);
   if (!battle || !boss) return null;
   if (outcome?.taunt) lastTaunt.current = outcome.taunt;
@@ -274,14 +253,14 @@ export default function BattleScreen({ arena, context }: { arena: Arena; context
   const spellOk = (cost: number) => asking && focus >= cost && itemBusy === null && !battle.silenced;
 
   return (
-    <div className="arena arena--battle fight" data-stage={stage} data-rage={battle.rage || undefined}>
+    <div className="arena fight" data-stage={stage} data-rage={battle.rage || undefined}>
       <div className="fight__frame">
       {context}
       <header className="arena-hud ff-hud fight-hud" aria-label="Battle status">
         <div className="arena-hud__you ff-hud__side">
           <span className="ff-hud__portrait" style={{ "--hero-accent": fighter.accent } as React.CSSProperties}>
             <PixelSprite hero={fighter} portrait className="ff-hud__face" />
-            {pet && <span className="ff-hud__pet" data-pet={pet}><PixelSprite pet={pet} className="ff-hud__pet-sprite" /></span>}
+            {pet && <span className="ff-hud__pet" data-pet={pet.id}><PixelSprite pet={pet} className="ff-hud__pet-sprite" /></span>}
           </span>
           <div className="arena-hud__youinfo">
             <span className="ff-hud__name pixel-font">{fighter.name}<span className="sr-only"> (you)</span></span>
@@ -374,33 +353,42 @@ export default function BattleScreen({ arena, context }: { arena: Arena; context
         >
           <Scissors size={16} aria-hidden="true" /><span className="fight-tray__label">50/50</span> <span className="arena-item-count pixel-font">x{fifties}</span>
         </Button>
-        {!over && <UltimateMeter kit={battle.kit} onCast={() => void arena.ultimate()} busy={itemBusy === "ultimate"} signature={false}
+        {(battle.hints ?? 0) > 0 && (
+          <Button disabled={!asking || (question?.options.length ?? 0) <= 2 || itemBusy !== null} loading={itemBusy === "hint"} onClick={() => void arena.applyItem("hint")}
+            title="A hint from your gear: one wrong answer vanishes">
+            <Lightbulb size={16} aria-hidden="true" /><span className="fight-tray__label">Hint</span> <span className="arena-item-count pixel-font">x{battle.hints}</span>
+          </Button>
+        )}
+        {!over && <UltimateMeter kit={battle.kit} onCast={() => void arena.ultimate()} busy={itemBusy === "ultimate"}
                                  disabled={!(stage === "choosing" || asking) || (itemBusy !== null && itemBusy !== "ultimate")} />}
         {!over && (
           <Button variant="danger" className="arena-taunt" disabled={!tauntReady} loading={itemBusy === "taunt"} aria-keyshortcuts="T"
-            onClick={() => void arena.taunt()} title="Once a fight: the boss rages and hits harder; your ultimate gets +50% and the win pays +25%.">
+            onClick={() => void arena.taunt()} title={`Once a fight: the boss rages and hits harder; your ultimate gets +${TAUNT_METER}% and the win pays +${percent(TAUNT_BONUS)}.`}>
             <Flame size={16} aria-hidden="true" /><span className="fight-tray__label">{battle.taunted ? "Taunted" : "Taunt"}</span>
-            <span className="arena-item-count pixel-font">{battle.taunted ? "+25%" : "T"}</span>
+            <span className="arena-item-count pixel-font">{battle.taunted ? `+${percent(TAUNT_BONUS)}` : "T"}</span>
           </Button>
         )}
         <span className="arena-spells" role="group" aria-label="Spells">
-          <Button size="sm" disabled={!question || !spellOk(1) || !!question.fifty_used || question.options.length <= 2 || !!question.riddle}
-                  title={battle.silenced ? "Silenced: no spells for now" : question?.riddle ? "A riddle can't be narrowed down" : "Spend 1 Focus: two wrong options vanish"}
-                  loading={itemBusy === "insight"} onClick={() => void arena.cast("insight")}>
-            <Brain size={15} aria-hidden="true" /><span className="fight-tray__label">Insight</span> <span className="arena-item-count pixel-font">1◆</span>
-          </Button>
-          <Button size="sm" disabled={!question || !(spellOk(1) || (battle.free_timewarp && asking && itemBusy === null && !battle.silenced)) || !!question.timewarped}
-                  title={battle.silenced ? "Silenced: no spells for now" : "Spend 1 Focus: +15 seconds on this question"}
-                  loading={itemBusy === "timewarp"} onClick={() => void arena.cast("timewarp")}>
-            <Hourglass size={15} aria-hidden="true" /><span className="fight-tray__label">Timewarp</span> <span className="arena-item-count pixel-font">{battle.free_timewarp ? "free" : "1◆"}</span>
-          </Button>
+          {([
+            { id: "insight", name: "Insight", Icon: Brain, usable: !!question && !question.fifty_used && question.options.length > 2 && !question.riddle,
+              does: question?.riddle ? "A riddle can't be narrowed down" : "two wrong options vanish" },
+            { id: "timewarp", name: "Timewarp", Icon: Hourglass, usable: !!question && !question.timewarped, does: `+${TIMEWARP_SECONDS} seconds on this question` },
+          ] as const).map(({ id, name, Icon, usable, does }) => {
+            const cost = battle.spell_cost?.[id] ?? SPELL_COST[id];
+            return (
+              <Button key={id} size="sm" disabled={!usable || !spellOk(cost)} loading={itemBusy === id} onClick={() => void arena.cast(id)}
+                title={battle.silenced ? "Silenced: no spells for now" : id === "insight" && question?.riddle ? does : cost ? `Spend ${cost} Focus: ${does}` : `Free this time: ${does}`}>
+                <Icon size={15} aria-hidden="true" /><span className="fight-tray__label">{name}</span> <span className="arena-item-count pixel-font">{cost ? `${cost}◆` : "free"}</span>
+              </Button>
+            );
+          })}
         </span>
         <span className="arena-items__spacer" />
         {!over && <Button variant="ghost" onClick={() => setConfirmRetreat(true)} aria-label="Retreat"><Flag size={16} aria-hidden="true" /><span className="fight-tray__label">Retreat</span></Button>}
       </div>
       <div className="fight__screen">
       <PixelArena
-        hero={fighter} pet={pet} petStage={petStage} mount={mount} bossId={creature.id} stageId={battle.stage ?? undefined} rage={battle.rage} down={!!battle.down} intent={intentTint} shield={battle.shield ?? 0}
+        hero={fighter} pet={pet} mount={mount} bossId={creature.id} stageId={battle.stage ?? undefined} rage={battle.rage} down={!!battle.down} intent={intentTint} shield={battle.shield ?? 0}
         beats={beats} beatKey={beatKey} floaters={floaters} speech={speech}
         heroSpeech={arena.tauntCast ? { text: tauntLine(fighter.id, arena.tauntCast.key), key: arena.tauntCast.key } : undefined}
         callout={showingVerdict && outcome && outcome.correct ? comboCallout(outcome.combo, outcome.bane?.landed, outcome.weakness) : undefined}
@@ -465,7 +453,7 @@ export default function BattleScreen({ arena, context }: { arena: Arena; context
             {question.move && <Badge tone="accent">{MOVE_INFO[question.move].label}</Badge>}
             {question.weakness && <Badge tone="reward">Weakness x2</Badge>}
             {question.fifty_used && <Badge tone="accent">50/50</Badge>}
-            {question.timewarped && <Badge tone="accent">+15s</Badge>}
+            {question.timewarped && <Badge tone="accent">+{TIMEWARP_SECONDS}s</Badge>}
             {question.riddle && <Badge tone="reward">Riddle: no Insight</Badge>}
             {question.special === "illusion" && <Badge tone="epic">Illusion: one option is fake</Badge>}
             {question.special === "hoard" && <Badge tone="reward">Treasure</Badge>}
@@ -554,7 +542,7 @@ export default function BattleScreen({ arena, context }: { arena: Arena; context
           {outcome.explanation && <p className="arena-verdict__line arena-verdict__explain">{outcome.explanation}</p>}
           {over && <p className="arena-verdict__line">{battle.status === "won" ? `${battle.boss.name} is defeated!` : "You have fallen."}</p>}
           {!over && outcome.next_intent && <div className="arena-verdict__next"><span className="arena-stat__label">Next, the boss:</span><Intent intent={outcome.next_intent} compact /></div>}
-          <AdvanceBar at={advanceAt} total={outcome.correct ? 1800 : 6000} />
+          <AdvanceBar at={advanceAt} />
           <div className="arena-verdict__actions">
             <Button ref={nextRef} variant="primary" onClick={next}>{over ? "See result" : "Continue"}</Button>
           </div>

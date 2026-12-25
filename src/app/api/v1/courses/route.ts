@@ -10,6 +10,6 @@ export const GET = api(async (req, ctx) => ({ courses: await listCourses(ctx, aw
 
 export const POST = api(async (req, ctx) => {
   const u = await requireUser(req, ctx);
-  await rateLimit(ctx.db, `courses:${u.id}`, 30, 60);
+  await rateLimit(ctx.db, `course-create:${u.id}`, 30, 60);
   return idempotent(req, ctx.db, `courses:${u.id}`, async () => createCourse(ctx, u, await readJson(req)));
 });

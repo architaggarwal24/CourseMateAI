@@ -1,4 +1,4 @@
-// The API's error contract on the TypeScript side (the same shape as backend/errors.py; read by src/lib/api/errors.ts):
+// The API's error contract on the TypeScript side:
 //   { "error": { "code", "message", "action", "details" } }
 import type { ApiErrorAction } from "@/lib/api/errors";
 

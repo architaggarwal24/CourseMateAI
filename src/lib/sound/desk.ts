@@ -1,18 +1,15 @@
 // The desk's sounds (DESIGN.md, Sound): a lamp chain, paper, a rubber stamp, a brass bell. All made here from noise and
 // sine waves, so there is nothing to download and nothing anyone else recorded. On by default; off under reduced motion
 // and with the "Study sounds" switch in Settings. A browser plays nothing before the first tap or key press.
-import { reducedMotion } from "@/components/fx/motion";
+import { reducedMotion } from "@/lib/motion";
+import { readAppearance, saveAppearance } from "@/lib/appearance";
 
 export type DeskSound = "lamp" | "paper" | "pen" | "tick" | "stamp" | "bell" | "done" | "drop" | "purr";
-const KEY = "cmai_appearance";
 export const DESK_SOUND_EVENT = "cmai:desk-sounds";
 
-function prefs(): Record<string, unknown> {
-  try { const v = JSON.parse(localStorage.getItem(KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
-}
-export const deskSoundsOn = (): boolean => typeof window !== "undefined" && prefs().deskSounds !== false;
+export const deskSoundsOn = (): boolean => typeof window !== "undefined" && readAppearance().deskSounds !== false;
 export function setDeskSounds(on: boolean) {
-  try { localStorage.setItem(KEY, JSON.stringify({ ...prefs(), deskSounds: on })); } catch { /* private mode */ }
+  saveAppearance({ deskSounds: on });
   window.dispatchEvent(new CustomEvent(DESK_SOUND_EVENT, { detail: on }));
 }
 

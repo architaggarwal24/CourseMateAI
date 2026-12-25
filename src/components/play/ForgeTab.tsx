@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Coins, Gem, Hammer, PawPrint, Star } from "@/components/ui/icons";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
+import PixelSprite from "@/components/pixel/PixelSprite";
 import ItemArt from "@/components/champion/ItemArt";
 import { Badge, Button, EmptyState } from "@/components/ui";
 import { useForge, type ForgeItem } from "@/hooks/useForge";
@@ -14,10 +14,10 @@ import { toCanvas } from "@/lib/pixel/canvas";
 import { cn } from "@/lib/utils";
 import FilterBar from "./FilterBar";
 import PixelLoader from "./PixelLoader";
+import { ROMAN } from "@/lib/game/format";
+import { TIER_BONUS } from "@/lib/game/gear";
 
-const ROMAN = ["", "I", "II", "III", "IV", "V"];
 const CATEGORY: Record<string, string> = { weapon: "Weapons", armor: "Outfits", headgear: "Head pieces", pet: "Pets" };
-const MOUNT_TEXT: Record<string, string> = { beast: "+5% chance to slip past a blow", bird: "+3 s on the first question", dragon: "Right Heavies hit 5% harder" };
 const BONUS_WHAT = (c: string) => (c === "armor" || c === "headgear" ? "chance to take a heart less" : c === "pet" ? "to its bonus" : "damage");
 type Filter = "all" | "weapon" | "armor" | "headgear" | "pet";
 
@@ -36,7 +36,7 @@ function MountArt({ petId, label }: { petId: string; label: string }) {
 function Art({ it, big }: { it: ForgeItem; big?: boolean }) {
   const style = it.id.startsWith("style:") ? it.id.slice(6) : null;
   if (style) return <PixelSprite hero={heroFighter({ style })} still className="forge-art__sprite" />;
-  if (it.category === "pet") return <PixelSprite pet={it.id} petStage={it.stage} still={!big} className="forge-art__sprite" />;
+  if (it.category === "pet") return <PixelSprite pet={{ id: it.id, stage: it.stage ?? "baby" }} still={!big} className="forge-art__sprite" />;
   return <ItemArt itemId={it.id} size={big ? 112 : 52} />;
 }
 
@@ -79,11 +79,11 @@ function Tile({ it, name, on, onPick }: { it: ForgeItem; name: string; on: boole
 }
 
 /** The side panel: the item picked in the grid, what forging it gives and costs, and the button. */
-function Detail({ it, name, coins, commons, rares }: { it: ForgeItem; name: string; coins: number; commons: number; rares: number }) {
+function Detail({ it, name, coins, commons, rares, saddling }: { it: ForgeItem; name: string; coins: number; commons: number; rares: number; saddling: { coins: number; rare: number } }) {
   const upgrade = useForge((s) => s.upgrade);
   const saddle = useForge((s) => s.saddle);
   const ride = useForge((s) => s.ride);
-  const mount = useForge((s) => s.view?.mount);
+  const mount = useHeroStore((s) => s.shop?.equipped.mount);
   const [busy, setBusy] = useState(false);
   const n = it.next;
   const costs = n ? [
@@ -108,7 +108,7 @@ function Detail({ it, name, coins, commons, rares }: { it: ForgeItem; name: stri
       </div>
       <dl className="forge-detail__bonus">
         <div><dt>Now</dt><dd>{it.bonus > 0 ? <><strong className="pixel-font">+{Math.round(it.bonus * 100)}%</strong> {BONUS_WHAT(it.category)}</> : "No bonus yet"}</dd></div>
-        {n && <div><dt>Next: {ROMAN[it.tier + 1]}</dt><dd><strong className="pixel-font">+{Math.round(it.bonus * 100) + 5}%</strong> {BONUS_WHAT(it.category)}</dd></div>}
+        {n && <div><dt>Next: {ROMAN[it.tier + 1]}</dt><dd><strong className="pixel-font">+{Math.round((it.bonus + TIER_BONUS) * 100)}%</strong> {BONUS_WHAT(it.category)}</dd></div>}
       </dl>
       {n ? (
         <>
@@ -128,7 +128,12 @@ function Detail({ it, name, coins, commons, rares }: { it: ForgeItem; name: stri
           <p className="ipv__note">{!it.ready ? "Wear it in fights to fill the XP bar." : short.length ? `Short of ${short.map((c) => c.label.toLowerCase()).join(", ")}.` : "Everything is ready."}</p>
         </>
       ) : <p className="ipv__note">Tier V: fully forged.</p>}
-      {it.category === "pet" && it.can_saddle && <Button disabled={busy} onClick={() => void go(() => saddle(it.id))}><PawPrint size={14} aria-hidden="true" />Saddle it</Button>}
+      {it.category === "pet" && it.can_saddle && (
+        <>
+          <Button disabled={busy || coins < saddling.coins || rares < saddling.rare} onClick={() => void go(() => saddle(it.id))}><PawPrint size={14} aria-hidden="true" />Saddle it</Button>
+          <p className="ipv__note">A saddle costs {saddling.coins.toLocaleString("en-US")} coins and {saddling.rare} rare materials. Then it can carry you into fights.</p>
+        </>
+      )}
       {it.saddled && (mount === it.id
         ? <Button variant="ghost" disabled={busy} onClick={() => void go(() => ride(null))}>Stop riding</Button>
         : <Button disabled={busy} onClick={() => void go(() => ride(it.id))}>Ride it</Button>)}
@@ -144,13 +149,15 @@ function Detail({ it, name, coins, commons, rares }: { it: ForgeItem; name: stri
 export default function ForgeTab() {
   const view = useForge((s) => s.view);
   const load = useForge((s) => s.load);
+  const failed = useForge((s) => s.failed);
   const shop = useHeroStore((s) => s.shop);
   const coins = useHUDStore((s) => s.coins);
   const [filter, setFilter] = useState<Filter>("all");
   const [readyOnly, setReadyOnly] = useState<"all" | "ready">("all");
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => { void load(true); }, [load]);
-  if (!view) return <PixelLoader label="Lighting the forge" />;
+  const mount = useHeroStore((s) => s.shop?.equipped.mount);
+  if (!view) return <PixelLoader label="Lighting the forge" onRetry={failed ? () => { void load(true); } : undefined} />;
 
   const commons = view.materials.filter((m) => !m.rare).reduce((a, m) => a + m.count, 0);
   const rares = view.materials.filter((m) => m.rare).reduce((a, m) => a + m.count, 0);
@@ -158,7 +165,7 @@ export default function ForgeTab() {
   const ready = view.items.filter((i) => i.ready && i.next);
   const shown = view.items.filter((i) => (filter === "all" || i.category === filter) && (readyOnly === "all" || (i.ready && i.next)));
   const current = view.items.find((i) => i.id === picked) ?? ready[0] ?? view.items[0];
-  const riding = view.mount ? view.items.find((i) => i.id === view.mount) : null;
+  const riding = mount ? view.items.find((i) => i.id === mount) : null;
 
   if (!view.items.length) {
     return <div className="forge" data-testid="forge"><EmptyState title="Nothing to forge yet" description="Wear a weapon, outfit, head piece or pet from the shop, then fight with it." /></div>;
@@ -177,11 +184,11 @@ export default function ForgeTab() {
             {view.materials.map((m) => <li key={m.id} data-rare={m.rare || undefined}>{m.name} <strong>{m.count}</strong></li>)}
           </ul>
         )}
-        {current && <Detail key={current.id} it={current} name={nameOf(current.id)} coins={coins} commons={commons} rares={rares} />}
+        {current && <Detail key={current.id} it={current} name={nameOf(current.id)} coins={coins} commons={commons} rares={rares} saddling={view.rules.saddle} />}
         {riding && (
           <div className="forge-mount" aria-label="Your mount">
             <MountArt petId={riding.id} label={`${nameOf(riding.id)}, saddled`} />
-            <p className="m-0 text-sm"><strong>Riding {nameOf(riding.id)}.</strong> It carries you into every fight. {MOUNT_TEXT[riding.mount_kind ?? "beast"]}.</p>
+            <p className="m-0 text-sm"><strong>Riding {nameOf(riding.id)}.</strong> It carries you into every fight. {view.rules.mount_bonus[riding.mount_kind ?? "beast"]}.</p>
           </div>
         )}
       </aside>
@@ -194,7 +201,7 @@ export default function ForgeTab() {
           <FilterBar label="Show" value={readyOnly} onChange={setReadyOnly}
             options={[{ id: "all", label: "Everything" }, { id: "ready", label: "Ready to forge", count: ready.length }]} />
         </div>
-        <p className="collection-title__desc mb-4">Wear gear in fights to fill its bar. A full bar, coins and materials from Bestiary wins raise it a tier: up to V, +5% a tier.</p>
+        <p className="collection-title__desc !mb-4">Wear gear in fights to fill its bar. A full bar, coins and materials from Bestiary wins raise it a tier: up to V, +{Math.round(TIER_BONUS * 100)}% a tier.</p>
         {shown.length === 0 ? (
           <p className="py-12 text-center text-fg-muted">{readyOnly === "ready" ? "Nothing is ready yet: fight with your gear on to fill the bars." : "Nothing of this kind yet."}</p>
         ) : (

@@ -2,7 +2,7 @@
 // compositor: the pool (warm light and the dark around it) lies on the wall and desk under the papers, and a thin veil of
 // the same dark lies over them, so papers stay readable everywhere. The lamp follows the mouse, the keyboard focus, or on
 // touch the paper you tap or scroll to, and rests on the review card.
-import { reducedMotion } from "@/components/fx/motion";
+import { reducedMotion } from "@/lib/motion";
 import { liteMode } from "@/lib/lite";
 import { LOOK_AT } from "@/lib/look";
 

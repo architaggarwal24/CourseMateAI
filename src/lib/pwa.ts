@@ -1,4 +1,4 @@
-// The installable app (Phase 3 Stage 4d): the service worker (public/sw.js) and the browser's install prompt.
+// The installable app: the service worker (public/sw.js) and the browser's install prompt.
 import { create } from "zustand";
 
 interface InstallPrompt extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> }

@@ -1,6 +1,7 @@
-// The D1 (SQLite) schema of the TypeScript backend (Phase 4). Each stage adds the tables it moves over;
+// The D1 (SQLite) schema of the TypeScript backend. Each stage adds the tables it moves over;
 // `npm run db:generate` turns a change here into the next file in migrations/.
 import { sql } from "drizzle-orm";
+import { TIERS } from "../../lib/account/plan-tiers";      // (relative: drizzle-kit reads this file without the @ alias)
 import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const nowMs = sql`(cast(unixepoch('subsecond') * 1000 as integer))`;
@@ -13,7 +14,7 @@ export const appSettings = sqliteTable("app_settings", {
   updatedAt: text("updated_at").notNull().default(nowIso),
 });
 
-// ── accounts (Better Auth, Stage 4.1: src/server/auth). Column set fixed by Better Auth and its plugins
+// ── accounts (Better Auth: src/server/auth). Column set fixed by Better Auth and its plugins
 //    (username, email-otp, two-factor, admin); ids are integers ("serial"). ─────────────────────────────────────
 export const user = sqliteTable("user", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -91,11 +92,11 @@ export const rateLimit = sqliteTable("rate_limit", {
   lastRequest: integer("last_request").notNull(),
 });
 
-// ── plans and invite codes (Stage 4.1; the same rules as backend/services/entitlements.py, invite_service.py) ──
+// ── plans and invite codes ──
 /** The plan a user is on when it isn't the default (Free): from an admin, an invite code, or (4.6) a subscription. */
 export const userPlans = sqliteTable("user_plans", {
   userId: integer("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
-  tier: text("tier", { enum: ["apprentice", "scholar", "sage", "archmage"] }).notNull(),
+  tier: text("tier", { enum: TIERS }).notNull(),
   source: text("source", { enum: ["admin", "invite", "subscription"] }).notNull(),
   sourceRef: text("source_ref"),
   grantedBy: integer("granted_by"),
@@ -113,8 +114,8 @@ export const planNotices = sqliteTable("plan_notices", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   userId: integer("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   kind: text("kind", { enum: ["upgrade", "extend"] }).notNull(),
-  tier: text("tier", { enum: ["apprentice", "scholar", "sage", "archmage"] }).notNull(),
-  fromTier: text("from_tier", { enum: ["apprentice", "scholar", "sage", "archmage"] }).notNull(),
+  tier: text("tier", { enum: TIERS }).notNull(),
+  fromTier: text("from_tier", { enum: TIERS }).notNull(),
   fromExpiresAt: text("from_expires_at"),
   source: text("source", { enum: ["admin", "invite", "subscription"] }).notNull(),
   expiresAt: text("expires_at"),
@@ -126,7 +127,7 @@ export const planNotices = sqliteTable("plan_notices", {
 
 export const inviteCodes = sqliteTable("invite_codes", {
   code: text("code").primaryKey(),
-  tier: text("tier", { enum: ["apprentice", "scholar", "sage", "archmage"] }).notNull(),
+  tier: text("tier", { enum: TIERS }).notNull(),
   days: integer("days"),
   maxUses: integer("max_uses").notNull().default(1),
   uses: integer("uses").notNull().default(0),
@@ -161,7 +162,7 @@ export const idempotencyKeys = sqliteTable("idempotency_keys", {
   createdAt: integer("created_at").notNull(),                       // ms
 }, (t) => [primaryKey({ columns: [t.scope, t.key] }), index("idempotency_keys_created_idx").on(t.createdAt)]);
 
-// ── documents and courses (Stage 4.2: src/server/study/documents.ts, courses.ts). The PDF is in R2 (FILES), each chunk's
+// ── documents and courses (src/server/study/documents.ts, courses.ts). The PDF is in R2 (FILES), each chunk's
 //    text here, its embedding in Vectorize (VECTORS, id "<document id>:<chunk index>"). ───────────────────────────
 export const documents = sqliteTable("documents", {
   id: text("id").primaryKey(),
@@ -193,6 +194,8 @@ export const courses = sqliteTable("courses", {
   userId: integer("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   description: text("description"),
+  /** The day of the exam, YYYY-MM-DD, if the student set one (Review plans towards it: study/review.ts). */
+  examDate: text("exam_date"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 }, (t) => [index("courses_user_idx").on(t.userId)]);
@@ -204,7 +207,7 @@ export const courseDocuments = sqliteTable("course_documents", {
   addedAt: text("added_at").notNull(),
 }, (t) => [primaryKey({ columns: [t.courseId, t.documentId] }), index("course_documents_doc_idx").on(t.documentId)]);
 
-// ── the Trash (data-loss safety, after the BreakingBreach checklist): a deleted PDF or course waits here for 30 days
+// ── the Trash: a deleted PDF or course waits here for 30 days
 //    (src/server/study/trash.ts). The live tables never see it, so no query has to remember to skip it. A PDF keeps
 //    its R2 file and search vectors until it is deleted for good; its chunks wait in trash_chunks. ─────────────────
 export const trash = sqliteTable("trash", {
@@ -238,7 +241,7 @@ export const deletionLog = sqliteTable("deletion_log", {
   at: text("at").notNull(),
 }, (t) => [index("deletion_log_user_idx").on(t.userId, t.at)]);
 
-// ── AI use (Stage 4.3: src/server/ai). Per user per UTC day (the plan's quotas, Plan & usage), and per model per
+// ── AI use (src/server/ai). Per user per UTC day (the plan's quotas, Plan & usage), and per model per
 //    day (costs, the global daily spend cap). Cost in millionths of a US dollar. ────────────────────────────────
 export const usageDaily = sqliteTable("usage_daily", {
   userId: integer("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
@@ -280,7 +283,7 @@ export const aiBudget = sqliteTable("ai_budget", {
   check("ai_budget_within_limit", sql`${t.spentMicro} + ${t.reservedMicro} <= ${t.limitMicro}`),
 ]);
 
-// ── study tools (Stage 4.4: src/server/study/*). `doc_hash` names what was studied: a document's file hash, or
+// ── study tools (src/server/study/*). `doc_hash` names what was studied: a document's file hash, or
 //    "course:<id>" for a course as a whole, so re-uploading the same PDF keeps the history. ─────────────────────
 export const activityLog = sqliteTable("activity_log", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -384,7 +387,7 @@ export const reviewItems = sqliteTable("review_items", {
   lapses: integer("lapses").notNull().default(0),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
-  /** Removed from the queue (round 7): hidden until the question is missed again. */
+  /** Removed from the queue: hidden until the question is missed again. */
   removedAt: text("removed_at"),
 }, (t) => [uniqueIndex("review_items_unique").on(t.userId, t.docHash, t.itemKey), index("review_items_due_idx").on(t.userId, t.due)]);
 
@@ -397,6 +400,8 @@ export const reviewLogs = sqliteTable("review_logs", {
   reviewedAt: text("reviewed_at").notNull(),
   localDate: text("local_date").notNull(),
   durationMs: integer("duration_ms"),
+  /** A learned card graded before it was due (study/review.ts brings such cards forward before an exam). */
+  early: integer("early", { mode: "boolean" }).notNull().default(false),
 }, (t) => [index("review_logs_day_idx").on(t.userId, t.localDate)]);
 
 export const exams = sqliteTable("exams", {
@@ -456,7 +461,7 @@ export const conceptMaps = sqliteTable("concept_maps", {
   updatedAt: text("updated_at").notNull(),
 }, (t) => [primaryKey({ columns: [t.docHash, t.version] })]);
 
-// ── the game (Stage 4.5: src/server/game/*). XP, coins and level are a cache of the reward_events ledger and change
+// ── the game (src/server/game/*). XP, coins and level are a cache of the reward_events ledger and change
 //    only through it (recordRewardEvent). Days are the player's local dates (user.timezone). ───────────────────
 export const userProgress = sqliteTable("user_progress", {
   userId: integer("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
@@ -475,8 +480,10 @@ export const userProgress = sqliteTable("user_progress", {
   totalFlashcardsStudied: integer("total_flashcards_studied").notNull().default(0),
   bestQuizAccuracy: integer("best_quiz_accuracy").notNull().default(0),
   nightmareBossesDefeated: integer("nightmare_bosses_defeated").notNull().default(0),
-  /** Two worlds, Stage 5: Insight (0-100), filled by studying; full, it gives your next fight an edge. */
+  /** Insight (0-100), filled by studying; full, it gives your next fight an edge. */
   insight: integer("insight").notNull().default(0),
+  /** The last day a worn pet gave a streak freeze (progression.ts updateStreak). */
+  streakGearOn: text("streak_gear_on"),
   /** Accessibility: 1 = every answer clock in the arena runs half again as long (arena-rules.ts RELAXED_PACE). */
   relaxedClock: integer("relaxed_clock").notNull().default(0),
   createdAt: text("created_at").notNull(),
@@ -506,7 +513,7 @@ export const userAvatar = sqliteTable("user_avatar", {
   updatedAt: text("updated_at").notNull(),
 });
 
-/** The Bestiary (Stage B1): what one player has done against each creature. Tiers open from wins (server/game/tome.ts). */
+/** The Bestiary: what one player has done against each creature. Tiers open from wins (server/game/tome.ts). */
 export const bestiaryRecords = sqliteTable("bestiary_records", {
   userId: integer("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   species: text("species").notNull(),
@@ -527,7 +534,7 @@ export const bestiaryRecords = sqliteTable("bestiary_records", {
   lastFoughtAt: text("last_fought_at"),
   /** Mastery already paid out: none | bronze | silver | gold. */
   masteryPaid: text("mastery_paid").notNull().default("none"),
-  /** Its lost page was found (a Hunt's reward, Stage Q1): the book shows the extra lore. */
+  /** Its lost page was found (a Hunt's reward): the book shows the extra lore. */
   lostPage: integer("lost_page", { mode: "boolean" }).notNull().default(false),
   updatedAt: text("updated_at").notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.species] })]);
@@ -590,7 +597,7 @@ export const championChallenges = sqliteTable("champion_challenges", {
 }, (t) => [primaryKey({ columns: [t.userId, t.championId, t.challengeId] })]);
 
 /**
- * Champions the player may fight as (Stage C1). Kaien needs no row. `source`: tier1..tier4 (a Bestiary tier
+ * Champions the player may fight as. Kaien needs no row. `source`: tier1..tier4 (a Bestiary tier
  * finished), level (Thorne at player level 25) or kept (picked before champions were locked). The unlock ceremony
  * sets celebrated_at once, with its reward.
  */
@@ -603,7 +610,7 @@ export const championUnlocks = sqliteTable("champion_unlocks", {
 }, (t) => [primaryKey({ columns: [t.userId, t.championId] })]);
 
 /**
- * The quest board's scrolls beyond the daily quests (Stage Q1): weekly trials (period = the week, e.g. 2026-W45),
+ * The quest board's scrolls beyond the daily quests: weekly trials (period = the week, e.g. 2026-W45),
  * Bestiary hunts and champion story chapters (period = ""). `event` is what moves it on (scrolls.ts); the seal
  * breaks when it is claimed (claimed_at), paid once by its ledger key.
  */
@@ -658,7 +665,7 @@ export const userBuffs = sqliteTable("user_buffs", {
   updatedAt: text("updated_at").notNull(),
 });
 
-// ── the arena (Stage 4.5b: src/server/game/arena.ts, expedition.ts). The server decides every fight. ────────────
+// ── the arena (src/server/game/arena.ts, expedition.ts). The server decides every fight. ────────────
 export const arenaBattles = sqliteTable("arena_battles", {
   id: text("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
@@ -688,7 +695,7 @@ export const arenaBattles = sqliteTable("arena_battles", {
   resultJson: text("result_json"),
   mode: text("mode").notNull().default("quick"),
   runId: text("run_id"),
-  /** Stage 6: the Boss Rush / Survival this fight belongs to. */
+  /** the Boss Rush / Survival this fight belongs to. */
   gauntletId: text("gauntlet_id"),
   focus: integer("focus").notNull().default(0),
   focusCap: integer("focus_cap").notNull().default(5),
@@ -770,6 +777,8 @@ export const arenaRuns = sqliteTable("arena_runs", {
   gold: integer("gold").notNull().default(0),
   relicsJson: text("relics_json").notNull().default("[]"),
   flagsJson: text("flags_json").notNull().default("{}"),
+  /** The fighter the run was begun with (kits.ts KitState, fresh): every fight of it is theirs. */
+  kitJson: text("kit_json"),
   focusCap: integer("focus_cap").notNull().default(5),
   actFocusBonus: integer("act_focus_bonus").notNull().default(0),
   pendingJson: text("pending_json"),
@@ -790,7 +799,7 @@ export const arenaRuns = sqliteTable("arena_runs", {
   uniqueIndex("arena_runs_active_idx").on(t.userId, t.sessionId).where(sql`status = 'active'`),
 ]);
 
-// ── Boss Rush and Survival (Stage 6: src/server/game/gauntlet.ts). Fights in a row, hearts carried over; Boss Rush is
+// ── Boss Rush and Survival (src/server/game/gauntlet.ts). Fights in a row, hearts carried over; Boss Rush is
 //    the three strongest creatures you've hunted, Survival bosses without end, matched to your power level. ──────────
 export const arenaGauntlets = sqliteTable("arena_gauntlets", {
   id: text("id").primaryKey(),
@@ -808,6 +817,8 @@ export const arenaGauntlets = sqliteTable("arena_gauntlets", {
   planJson: text("plan_json").notNull().default("[]"),
   hearts: integer("hearts").notNull(),
   maxHearts: integer("max_hearts").notNull(),
+  /** The fighter it was begun with (kits.ts KitState, fresh): every fight of it is theirs. */
+  kitJson: text("kit_json"),
   battleId: text("battle_id"),
   score: integer("score").notNull().default(0),
   answered: integer("answered").notNull().default(0),
@@ -824,7 +835,7 @@ export const arenaGauntlets = sqliteTable("arena_gauntlets", {
   uniqueIndex("arena_gauntlets_active_idx").on(t.userId, t.sessionId).where(sql`status = 'active'`),
 ]);
 
-// ── billing (Stage 4.6: src/server/account/billing.ts). Razorpay subscriptions; each webhook event handled once. ────────
+// ── billing (src/server/account/billing.ts). Razorpay subscriptions; each webhook event handled once. ────────
 export const subscriptions = sqliteTable("subscriptions", {
   id: text("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),

@@ -1,7 +1,7 @@
 /** @vitest-environment node */
-// The study tools on the Worker (Stage 4.4): quizzes, flashcards, notes, history, the review queue, exams and the
+// The study tools on the Worker: quizzes, flashcards, notes, history, the review queue, exams and the
 // concept map, against local D1 with scripted models.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import * as quiz from "@/app/api/v1/quiz/route";
 import * as quizAnswer from "@/app/api/v1/quiz/answer/route";
 import * as quizFinish from "@/app/api/v1/quiz/finish/route";
@@ -10,8 +10,6 @@ import * as flashcards from "@/app/api/v1/flashcards/route";
 import * as notes from "@/app/api/v1/notes/route";
 import * as cardReview from "@/app/api/v1/study/flashcards/review/route";
 import * as reviewDeck from "@/app/api/v1/study/review-deck/route";
-import * as history from "@/app/api/v1/history/route";
-import * as sessionHistory from "@/app/api/v1/history/session/[id]/route";
 import * as chat from "@/app/api/v1/chat/route";
 import * as reviewStats from "@/app/api/v1/review/stats/route";
 import * as reviewQueue from "@/app/api/v1/review/queue/route";
@@ -26,21 +24,22 @@ import * as examAnswers from "@/app/api/v1/exams/[id]/answers/route";
 import * as examSubmit from "@/app/api/v1/exams/[id]/submit/route";
 import * as conceptMap from "@/app/api/v1/concept-map/route";
 import * as progress from "@/app/api/v1/courses/[id]/progress/route";
+import * as weakRoute from "@/app/api/v1/arena/weak-concepts/route";
 import * as coursesRoute from "@/app/api/v1/courses/route";
-import { setMailerForTests } from "../context";
-import { setEnvForTests } from "../env";
-import { setSearchForTests } from "../search";
 import { setLlmFactoryForTests, type ChatMessage } from "../ai/run";
-import { fakeMailer, json, SETTINGS } from "../test/auth-helpers";
-import { localPlatform, type LocalPlatform } from "../test/platform";
-import { fakeEmbedder, fakeVectors } from "../test/search-fakes";
-import { AI_ENV, fakeLlms } from "../test/ai-fakes";
+import { fakeMailer, json } from "../test/auth-helpers";
+import { type LocalPlatform } from "../test/platform";
+import { fakeLlms } from "../test/ai-fakes";
 import { params, person, uploadPdf } from "../test/flows";
-import { extractJson, normalizeCorrectAnswer, sameAnswer, stripOptionPrefixes } from "./text";
+import { normalizeCorrectAnswer, sameAnswer, stripOptionPrefixes } from "./text";
 import { conceptMapDraft, quizBatch } from "./schemas";
+import { extractJson } from "../ai/structured";
 import { plan as examPlan } from "./exams";
 import { digest as mapDigest } from "./concept-map";
 import { shuffleOptions } from "./tools";
+import { serverTest } from "../test/server";
+import { countQueries } from "../test/queries";
+import { setEnvForTests } from "../env";
 
 let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
@@ -88,21 +87,8 @@ function script(m: ChatMessage[]): string {
   return "Mitochondria make ATP [1].";
 }
 
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  mail = fakeMailer(true);
-  setMailerForTests(mail);
-  setSearchForTests({ embedder: fakeEmbedder(), vectors: fakeVectors() });
-  for (const [k, v] of Object.entries({ ...SETTINGS, ...AI_ENV, TOPIC_MIN_SIMILARITY: "0.2", RELEVANCE_BLOCK_BELOW: "0.1", RELEVANCE_CLARIFY_BELOW: "0.2" })) vi.stubEnv(k, v as string);
-  llm = fakeLlms({ "*": script });
-  setLlmFactoryForTests(llm.factory);
-}, 60_000);
-afterEach(async () => {
-  setEnvForTests(null); setMailerForTests(null); setSearchForTests(null); setLlmFactoryForTests(null);
-  vi.unstubAllEnvs();
-  await p?.dispose();
-});
+const world = serverTest({ script, env: { TOPIC_MIN_SIMILARITY: "0.2", RELEVANCE_BLOCK_BELOW: "0.1", RELEVANCE_CLARIFY_BELOW: "0.2" } });
+beforeEach(() => { ({ p, mail, llm } = world); });
 
 const post = (b: Awaited<ReturnType<typeof person>>, path: string, body: unknown) => b.request(path, { body });
 const prompts = () => llm.calls.map((c) => c.messages.map((m) => m.content).join("\n"));
@@ -181,7 +167,7 @@ describe("quizzes", () => {
     expect((await quizAnswer.POST(post(other, "/api/v1/quiz/answer", { quiz_id: q.quiz_id, question_id: 1, answer: "ATP" }))).status).toBe(404);
   });
 
-  it("hardened (round 7): written from numbered passages at the asked difficulty, checked by a second pass, options shuffled, the page shown with the answer", async () => {
+  it("hardened: written from numbered passages at the asked difficulty, checked by a second pass, options shuffled, the page shown with the answer", async () => {
     let n = 0;
     llm = fakeLlms({ "*": (m) => {
       const all = m.map((x) => x.content).join("\n");
@@ -226,9 +212,24 @@ describe("quizzes", () => {
     expect(again.content.questions).toHaveLength(1);
     expect(again.content.questions[0].question).toBe(q.content.questions[0].question);
     expect(again.topic).toBe("mitochondria ATP respiration (retry)");
+    // the retry is about the same idea, not a new one called "... (retry)"
+    await quizAnswer.POST(post(b, "/api/v1/quiz/answer", { quiz_id: again.quiz_id, question_id: 1, answer: "ATP" }));
+    expect((await p.env.DB.prepare("SELECT concept, seen, correct FROM concept_mastery").all()).results).toEqual([{ concept: "mitochondria ATP respiration", seen: 4, correct: 3 }]);
   });
 
-  it("retries stop at the account's ceiling on open quizzes (audit run 3: a retry costs no AI call)", async () => {
+  it("quizzes left half-way over the year don't count as open retries", async () => {
+    const b = await person(mail, "free@example.com", "free");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    const uid = await p.env.DB.prepare("SELECT id FROM user WHERE email = 'free@example.com'").first<number>("id");
+    const q = await json(await quiz.POST(post(b, "/api/v1/quiz", { topic: "mitochondria ATP respiration", num_questions: 2, question_type: "MCQ", session_id: id })));
+    await p.env.DB.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60)
+      INSERT INTO quizzes (id, user_id, session_id, topic, question_type, questions_json, question_count, created_at)
+      SELECT 'left-' || i, ?1, ?2, 'cells', 'MCQ', '[]', 0, '2026-01-05T10:00:00Z' FROM n`).bind(uid, id).run();
+    const r = await json(await quizRetry.POST(post(b, "/api/v1/quiz/retry", { quiz_id: q.quiz_id })));
+    expect(r.error.code).toBe("quiz_incomplete");                       // past the ceiling: only this quiz isn't finished
+  });
+
+  it("retries stop at the account's ceiling on open quizzes (a retry costs no AI call)", async () => {
     const b = await person(mail, "free@example.com", "free");
     const id = await uploadPdf(b, "Bio.pdf", BIO);
     const q = await json(await quiz.POST(post(b, "/api/v1/quiz", { topic: "mitochondria ATP respiration", num_questions: 3, question_type: "MCQ", session_id: id })));
@@ -296,7 +297,7 @@ describe("flashcards, notes and history", () => {
     expect(r.review_item).toMatchObject({ front: "What makes ATP?", reps: 1, source: "flashcard" });
   });
 
-  it("notes come in the format picked (round 7), cite their passages, and each format is cached on its own", async () => {
+  it("notes come in the format picked, cite their passages, and each format is cached on its own", async () => {
     const b = await person(mail, "free@example.com", "free");
     const id = await uploadPdf(b, "Bio.pdf", BIO);
     llm = fakeLlms({ "*": (m) => (m[0].content.includes("Cornell notes") ? "# Cells — Cornell notes\n\n| Cue | Notes |\n|---|---|\n| What makes ATP? | Mitochondria [1] |" : script(m)) });
@@ -313,33 +314,25 @@ describe("flashcards, notes and history", () => {
     await notes.POST(post(b, "/api/v1/notes", { ...body, format: "cheatsheet" }));
     expect(llm.calls).toHaveLength(2);
     expect(llm.calls[1].messages[0].content).toMatch(/Cheat sheet/);
-    // an older client's detail level still works
-    const old = await json(await notes.POST(post(b, "/api/v1/notes", { topic: "mitochondria ATP respiration", session_id: id, detail_level: "Ultra-detailed (Exam Ready)" })));
-    expect(old.format).toBe("detailed");
   });
 
-  it("notes are cached; chat, quiz and notes are in the history, oldest first per document", async () => {
+  it("notes are cached; what was asked and answered is in the activity log", async () => {
     const b = await person(mail, "free@example.com", "free");
     const id = await uploadPdf(b, "Bio.pdf", BIO);
-    const body = { topic: "mitochondria ATP respiration", session_id: id, detail_level: "Normal (Simplified)" };
+    const body = { topic: "mitochondria ATP respiration", session_id: id };
     const n1 = await json(await notes.POST(post(b, "/api/v1/notes", body)));
     expect(n1).toMatchObject({ mode: "notes", content: expect.stringContaining("# Mitochondria"), rewards: { ok: true, action_type: "notes_generation" } });
     await notes.POST(post(b, "/api/v1/notes", body));
     expect(llm.calls).toHaveLength(1);
     await chat.POST(post(b, "/api/v1/chat", { question: "How do mitochondria make ATP?", session_id: id }));
-    const h = await json(await history.GET(b.request("/api/v1/history")));
-    expect(h.history.map((x: any) => `${x.mode}:${x.action_type}`)).toEqual(expect.arrayContaining(["notes:generate", "chat:query", "chat:response"]));
-    const s = await json(await sessionHistory.GET(b.request(`/api/v1/history/session/${id}`), params({ id })));
-    expect(s.history.at(-1)).toMatchObject({ mode: "chat", action_type: "response", content: { answer: "Mitochondria make ATP [1]." } });
-    const chatOnly = await json(await history.GET(b.request("/api/v1/history?mode=chat")));
-    expect(chatOnly.history.every((x: any) => x.mode === "chat")).toBe(true);
-    const other = await person(mail, "other@example.com", "other");
-    expect((await json(await sessionHistory.GET(other.request(`/api/v1/history/session/${id}`), params({ id })))).history).toEqual([]);
+    const { results } = await p.env.DB.prepare("SELECT mode || ':' || action_type AS did, content FROM activity_log ORDER BY id").all<{ did: string; content: string }>();
+    expect(results.map((r) => r.did)).toEqual(["notes:generate", "notes:generate", "chat:query", "chat:response"]);
+    expect(JSON.parse(results[3].content)).toMatchObject({ answer: "Mitochondria make ATP [1]." });
   });
 });
 
 describe("the review queue", () => {
-  it("one account's review history has a ceiling: past it nothing new is added, and grading stops for the day (audit run 2)", async () => {
+  it("one account's review history has a ceiling: past it nothing new is added, and grading stops for the day", async () => {
     const b = await person(mail, "owner@example.com", "boss");
     const id = await uploadPdf(b, "Bio.pdf", BIO);
     const db = p.env.DB;
@@ -410,7 +403,7 @@ describe("the review queue", () => {
     const hash = (await c.env.DB.prepare("SELECT file_hash FROM documents WHERE id = ?").bind(id).first<{ file_hash: string }>())!.file_hash;
     const card = { front: "What is DBSCAN?", back: "Density clustering", source: "quiz" };
     const itemId = (await upsertItem(c, row!.id, hash, card))!;
-    await removeItem(c, row!.id, itemId);
+    await removeItem(c, await ctx.requireUser(b.request("/api/v1/review/stats"), c), itemId);
     const live = async () => (await c.env.DB.prepare("SELECT removed_at FROM review_items WHERE id = ?").bind(itemId).first<{ removed_at: string | null }>())!.removed_at;
     expect(await live()).not.toBeNull();
     await gradeFirst(c, row!.id, hash, { front: card.front, back: card.back }, true);     // seen and got right: stays out
@@ -450,6 +443,39 @@ describe("exams", () => {
     expect(await p.env.DB.prepare("SELECT COUNT(*) AS n FROM review_items WHERE source = 'exam'").first("n")).toBe(9);
     const opts = await json(await examOptions.GET(b.request(`/api/v1/exams/options?session_id=${id}`)));
     expect(opts.suggested_topics).toEqual(expect.arrayContaining(["Respiration", "Membranes"]));
+  });
+
+  it("the clock starts when the questions are written; grading thirty misses is a handful of trips to the database", async () => {
+    const b = await person(mail, "owner@example.com", "boss");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    let written = 0;
+    setLlmFactoryForTests(fakeLlms({ "*": (m: ChatMessage[]) => { const until = Date.now() + 500; while (Date.now() < until) { /* a slow model */ } written = Date.now(); return script(m); } }).factory);
+    const e = await json(await examsRoute.POST(post(b, "/api/v1/exams", { session_id: id, length: 30, difficulty: "easy" })));
+    expect(Date.parse(e.started_at)).toBeGreaterThanOrEqual(Math.floor(written / 1000) * 1000);
+    expect(e.seconds_left).toBeGreaterThanOrEqual(e.time_limit_s - 2);
+    const q = countQueries(p.env.DB);
+    setEnvForTests({ ...p.env, DB: q.db });
+    await examAnswers.POST(post(b, `/api/v1/exams/${e.id}/answers`, { index: 0, answer: "DNA" }), params({ id: e.id }));
+    q.reset();
+    expect((await json(await examSubmit.POST(post(b, `/api/v1/exams/${e.id}/submit`, {}), params({ id: e.id })))).result).toMatchObject({ score: 0, total: 30 });
+    expect(q.count(), q.log().join("\n")).toBeLessThanOrEqual(45);
+    expect(await p.env.DB.prepare("SELECT COUNT(*) AS n FROM review_items WHERE source = 'exam'").first("n")).toBe(30);
+    expect(await p.env.DB.prepare("SELECT SUM(seen) AS seen, SUM(correct) AS correct, MAX(wrong_streak) AS streak FROM concept_mastery").first()).toEqual({ seen: 30, correct: 0, streak: 15 });
+  });
+
+  it("asked for twice at once, the exam written first is the exam", async () => {
+    const b = await person(mail, "owner@example.com", "boss");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    const ask = async () => json(await examsRoute.POST(post(b, "/api/v1/exams", { session_id: id, length: 10, difficulty: "easy" })));
+    const { factory } = fakeLlms({ "*": script });
+    let first: { id: string } | undefined, asked = false;
+    setLlmFactoryForTests((t) => ({ ...factory(t), async generate(messages, ...rest) {
+      if (!asked) { asked = true; first = await ask(); }                                  // the other request, start to end, while this one is being written
+      return factory(t).generate(messages, ...rest);
+    } }));
+    const second = await ask();
+    expect(second.error).toMatchObject({ code: "exam_in_progress", details: { exam_id: first!.id } });
+    expect(await p.env.DB.prepare("SELECT COUNT(*) AS n FROM exams").first("n")).toBe(1);
   });
 
   it("an exam past its time is graded on read, with what was saved", async () => {
@@ -494,7 +520,7 @@ describe("the concept map", () => {
     expect((await json(await conceptMap.POST(post(b, "/api/v1/concept-map", { session_id: id })))).status).toBe("ready");
   });
 
-  it("belongs to its owner: another account with the same file hash neither sees it nor gets it for free (security audit run 1)", async () => {
+  it("belongs to its owner: another account with the same file hash neither sees it nor gets it for free", async () => {
     const owner = await person(mail, "owner@example.com", "boss");
     const id = await uploadPdf(owner, "Bio.pdf", BIO);
     expect((await json(await conceptMap.POST(post(owner, "/api/v1/concept-map", { session_id: id })))).status).toBe("ready");
@@ -527,5 +553,8 @@ describe("course progress", () => {
     const pr = await json(await progress.GET(b.request(`/api/v1/courses/${c.id}/progress`), params({ id: c.id })));
     expect(pr).toMatchObject({ concepts: { seen: 2, weak: 1, weakest: ["Membranes"] }, answers: { total: 2, correct: 1, accuracy: 0.5 }, review: { cards: 1 } });
     expect(pr.documents[0]).toMatchObject({ id, concepts: 2, answered: 2, accuracy: 0.5 });
+    // what was missed in one of its PDFs is a weak spot of the course: in the arena, in an exam, and among the missed questions
+    expect((await json(await weakRoute.GET(b.request(`/api/v1/arena/weak-concepts?session_id=${c.id}`)))).concepts.map((x: { concept: string }) => x.concept)).toEqual(["Membranes"]);
+    expect((await json(await examOptions.GET(b.request(`/api/v1/exams/options?session_id=${c.id}`)))).suggested_topics[0]).toBe("Membranes");
   });
 });

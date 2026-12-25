@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import SubNav from "@/components/shell/SubNav";
+import SubNav from "@/components/ui/SubNav";
 import { useAuth } from "@/contexts/AuthContext";
 import { ceremonyDue, useChampion } from "@/hooks/useChampion";
 import { useMyHero } from "@/hooks/useMyHero";
@@ -84,7 +84,7 @@ export default function PlayArea({ page }: { page: PlayPage | "champion" | "adve
     if (p && t && p.scrollHeight > p.clientHeight && p.scrollTop > t.offsetTop) p.scrollTop = t.offsetTop;
   }, [tab]);
 
-  // Every play page names itself with one level-1 heading (Stage 8): the screens' own titles are art or h2s.
+  // Every play page names itself with one level-1 heading: the screens' own titles are art or h2s.
   // Hero profile has a visible h1 of its own.
   const title = page === "champion" ? `Champion: ${TABS.find((t) => t.id === tab)?.label ?? "Champion"}`
     : page === "quests" ? "Quests" : page === "arena" ? "Arena" : page === "bestiary" ? "Bestiary" : null;

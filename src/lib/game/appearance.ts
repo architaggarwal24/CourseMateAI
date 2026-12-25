@@ -104,17 +104,6 @@ export function cleanAppearance(raw: unknown): Appearance | null {
   };
 }
 
-/** Saved looks per champion: only real champions with a valid look survive. */
-export function cleanLooks(raw: unknown, champions: readonly string[]): Record<string, Appearance> {
-  const out: Record<string, Appearance> = {};
-  if (!raw || typeof raw !== "object") return out;
-  for (const [cid, v] of Object.entries(raw as Record<string, unknown>)) {
-    const a = champions.includes(cid) ? cleanAppearance(v) : null;
-    if (a) out[cid] = a;
-  }
-  return out;
-}
-
 /** A stable short signature of a look (sprite caches key on it). */
 export function appearanceKey(a: Appearance): string {
   return [a.skin, a.eyes, a.hair, a.hairColor, a.build, a.outfit, a.sleeves, a.main, a.second, a.trim, a.pants, a.boots, a.gloves, a.cape, a.scarf].join(".");

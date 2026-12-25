@@ -10,8 +10,8 @@ let tokens = 0;
 
 function stubFetch(siteKey: string | null) {
   calls = [];
-  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === "/api/v1/auth/config") return new Response(JSON.stringify({ turnstile_site_key: siteKey }));
+  vi.stubGlobal("fetch", vi.fn(async (url: string | Request, init?: RequestInit) => {
+    if (url instanceof Request) return new Response(JSON.stringify({ turnstile_site_key: siteKey }));      // how sign-in works (/auth/config)
     calls.push({ url, headers: (init?.headers ?? {}) as Record<string, string> });
     return new Response("{}");
   }));

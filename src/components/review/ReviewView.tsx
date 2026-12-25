@@ -2,8 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { motion, useMotionValue, useTransform } from "motion/react";
-import { SPRING } from "@/components/fx/motion";
+import { motion } from "motion/react";
+import { SPRING } from "@/lib/motion";
 import { CalendarClock, CheckCircle2, FileText, Layers, Lightbulb, Repeat, Trash2 } from "@/components/ui/icons";
 import { useRoomKit } from "@/components/looks/kit";
 import StudyToolbar from "@/components/study/StudyToolbar";
@@ -11,15 +11,17 @@ import UpgradeCard from "@/components/study/UpgradeCard";
 import { Badge, Button, ButtonLink, Card, EmptyState, Meter, Skeleton } from "@/components/ui";
 import { useReview } from "@/hooks/useReview";
 import { useReviewSession } from "@/hooks/useReviewSession";
-import { shortcutBlocked } from "@/lib/keys";
 import { ROUTES } from "@/lib/routes";
 import { RATINGS, SOURCE_LABEL, formatInterval, isLeech, leechQuestion, nextDueText, type Rating } from "@/lib/study/review";
+import { useSwipe } from "@/hooks/useSwipe";
+import StudyPane from "@/components/study/StudyPane";
+import { useKeys } from "@/hooks/useKeys";
 import "./review.css";
 
 const STATE_LABEL: Record<string, string> = { new: "New", learning: "Learning", review: "Review", relearning: "Relearning" };
 
 /**
- * The daily review (Phase 3 Stage 3A): one spaced-repetition queue of flashcards, study scrolls (missed arena
+ * The daily review: one spaced-repetition queue of flashcards, study scrolls (missed arena
  * questions) and quiz / exam mistakes, scheduled by FSRS on the server. Keyboard first: Space shows the answer,
  * 1-4 grade it (Again, Hard, Good, Easy - each button says when the card comes back). On a phone: tap to reveal,
  * then swipe right for Good, left for Again.
@@ -28,7 +30,7 @@ export default function ReviewView({ documentId }: { documentId?: string }) {
   const stats = useReview((s) => s.stats);
   const [thisDocOnly, setThisDocOnly] = useState(false);
   const cardRef = useRef<HTMLElement>(null);
-  const { phase, items, item, revealed, busy, done, lockInfo, load, reveal, grade: save, remove } = useReviewSession({
+  const { phase, items, item, revealed, busy, done, plan, load, reveal, grade: save, remove } = useReviewSession({
     scope: thisDocOnly ? documentId : undefined,
     onAdvance: () => requestAnimationFrame(() => cardRef.current?.focus({ preventScroll: true })),
   });
@@ -48,36 +50,13 @@ export default function ReviewView({ documentId }: { documentId?: string }) {
   // On a phone a long answer (or the line under a card that keeps being forgotten) pushes the grades off the screen:
   // once the answer shows, they are brought back into view.
   useEffect(() => {
-    if (revealed) screen.current?.querySelector('[role="group"][aria-label="How well did you know it?"]')?.scrollIntoView?.({ block: "nearest" });
+    if (revealed) screen.current?.querySelector("[data-rating]")?.parentElement?.scrollIntoView?.({ block: "nearest" });
   }, [revealed, item]);
 
-  // Keyboard: Space / Enter reveal; 1-4 grade once the answer shows.
-  const live = useRef({ reveal, grade, revealed, phase });
-  live.current = { reveal, grade, revealed, phase };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const l = live.current;
-      if (l.phase !== "reviewing" || shortcutBlocked(e)) return;
-      const t = e.target as HTMLElement | null;
-      if ((e.key === " " || e.key === "Enter") && !l.revealed) {
-        if (t && t !== cardRef.current && /^(BUTTON|A|SUMMARY)$/.test(t.tagName)) return;
-        e.preventDefault();
-        l.reveal();
-        return;
-      }
-      const r = RATINGS.find((x) => x.key === e.key);
-      if (r && l.revealed) { e.preventDefault(); void l.grade(r.rating); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useKeys(phase !== "reviewing" ? {} : revealed ? Object.fromEntries(RATINGS.map((r) => [r.key, () => grade(r.rating)])) : { Enter: reveal });
 
   // Swipe (after reveal): right = Good, left = Again.
-  const dragX = useMotionValue(0);
-  const rotate = useTransform(dragX, [-240, 240], [-10, 10]);
-  const goodOpacity = useTransform(dragX, [20, 120], [0, 1]);
-  const againOpacity = useTransform(dragX, [-120, -20], [1, 0]);
-  const dragged = useRef(false);
+  const swipe = useSwipe({ enabled: revealed && !busy, tilt: 10, onRight: () => void grade(3), onLeft: () => void grade(1) });
 
   const subtitle = stats
     ? `${stats.due} due${stats.reviewed_today ? `, ${stats.reviewed_today} reviewed today` : ""}`
@@ -94,13 +73,7 @@ export default function ReviewView({ documentId }: { documentId?: string }) {
   );
 
   const frame = (body: React.ReactNode) => (
-    <div className="ws-pane flex flex-col h-full overflow-hidden">
-      {toolbar}
-      {/* focusable, so a keyboard can scroll it on a small screen even when it holds no control */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-6 py-8" tabIndex={0} role="region" aria-label="Review">
-        <div className="mx-auto w-full max-w-[72ch]">{body}</div>
-      </div>
-    </div>
+    <StudyPane toolbar={toolbar} label="Review">{body}</StudyPane>
   );
 
   if (phase === "loading") {
@@ -108,7 +81,7 @@ export default function ReviewView({ documentId }: { documentId?: string }) {
   }
   if (phase === "locked") {
     return frame(
-      <UpgradeCard feature="Spaced-repetition review" plan={lockInfo?.plan ?? "Scholar"}
+      <UpgradeCard feature="Spaced-repetition review" plan={plan}
                    description="One daily queue of your flashcards, missed arena questions and quiz mistakes, scheduled so you review each one just before you would forget it.">
         <ButtonLink href={ROUTES.studyTab("flashcards", undefined, documentId)} size="sm"><Layers size={15} aria-hidden="true" />Practise flashcards</ButtonLink>
       </UpgradeCard>,
@@ -154,24 +127,19 @@ export default function ReviewView({ documentId }: { documentId?: string }) {
       <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
         <div className="mx-auto flex w-full max-w-[72ch] flex-col items-center">
           <motion.section
-            ref={cardRef} key={item.id} tabIndex={-1} style={{ x: dragX, rotate, outline: "none" }} data-testid="review-card" data-revealed={revealed || undefined}
+            ref={cardRef} key={item.id} tabIndex={-1} {...swipe.props} style={{ ...swipe.style, outline: "none" }} data-testid="review-card" data-revealed={revealed || undefined}
             aria-label={`Review card ${done + 1}`} aria-live="polite"
-            onClick={() => { if (!dragged.current) reveal(); }}
+            onClick={() => { if (!swipe.wasDrag()) reveal(); }}
             className="review-card touch-pan-y"
-            drag={revealed && !busy ? "x" : false} dragSnapToOrigin dragElastic={0.6}
-            onDragStart={() => { dragged.current = true; }}
-            onDragEnd={(_, info) => {
-              setTimeout(() => { dragged.current = false; }, 0);
-              if (info.offset.x > 120) void grade(3);
-              else if (info.offset.x < -120) void grade(1);
-            }}
             initial={{ opacity: 0, y: 18, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={SPRING.card}
           >
-            <motion.span className="review-stamp review-stamp--good" style={{ opacity: goodOpacity }} aria-hidden="true">Good</motion.span>
-            <motion.span className="review-stamp review-stamp--again" style={{ opacity: againOpacity }} aria-hidden="true">Again</motion.span>
+            <motion.span className="review-stamp review-stamp--good" style={{ opacity: swipe.right }} aria-hidden="true">Good</motion.span>
+            <motion.span className="review-stamp review-stamp--again" style={{ opacity: swipe.left }} aria-hidden="true">Again</motion.span>
             <div className="review-card__meta">
               <Badge tone={item.state === "new" ? "accent" : item.state === "review" ? "success" : "warning"}>{STATE_LABEL[item.state] ?? item.state}</Badge>
+              {/* not due yet: its course's exam is near, and it would otherwise come back after it */}
+              {item.early && <Badge tone="warning">Before your exam</Badge>}
               <span>{sourceLabel}</span>
               {item.concept && <span>{item.concept}</span>}
               {item.document?.name && <span className="review-card__doc" title={item.document.name}>{item.document.name}</span>}

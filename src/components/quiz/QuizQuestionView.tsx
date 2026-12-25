@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useLayoutEffect } from "react";
+import { useEffect, useRef } from "react";
 import { CheckCircle2, XCircle } from "@/components/ui/icons";
 import { motion } from "motion/react";
-import { REVEAL } from "@/components/fx/motion";
+import { REVEAL } from "@/lib/motion";
 import { useEnter } from "@/components/fx/useEnter";
 import { Button, Card, Meter } from "@/components/ui";
-import type { QuizFeedback, QuizQuestion } from "@/types";
+import type { QuizFeedback, QuizQuestion } from "./types";
 import { sameAnswer } from "./answers";
-import { shortcutBlocked } from "@/lib/keys";
+import { numberKeys, useKeys } from "@/hooks/useKeys";
 
 const MAX_KEY = 4;
 
@@ -37,24 +37,7 @@ export default function QuizQuestionView({ index, total, question, picked, resul
   const isLast = index >= total - 1;
   const canAnswer = !revealed && !checking;
 
-  // Answer with the number keys. One listener for the life of the question, reading the latest state through a ref,
-  // so a key pressed the instant the question appears is never lost between renders.
-  const live = useRef({ canAnswer, options, onAnswer });
-  live.current = { canAnswer, options, onAnswer };
-  // A layout effect: bound before the screen paints, so a key pressed the moment it shows is never missed.
-  useLayoutEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const l = live.current;
-      if (!l.canAnswer || e.shiftKey || shortcutBlocked(e)) return;
-      if (!/^[1-9]$/.test(e.key)) return;
-      const n = Number(e.key);
-      if (n > MAX_KEY || n > l.options.length) return;
-      e.preventDefault();
-      l.onAnswer(l.options[n - 1]);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useKeys(canAnswer ? numberKeys(options, onAnswer) : {});
 
   // After answering, "Next" has the focus, so Enter carries on.
   useEffect(() => { if (revealed) nextRef.current?.focus(); }, [revealed]);

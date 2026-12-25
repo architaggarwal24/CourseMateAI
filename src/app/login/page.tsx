@@ -120,7 +120,6 @@ export default function LoginPage() {
         </div>
       </section>
 
-      {/* Right: the form */}
       <section className="login__panel">
         <div className="login__card sheet">
           <div className="login__card-head">
@@ -131,7 +130,7 @@ export default function LoginPage() {
 
           {(mode === 'login' || mode === 'register') && providers.length > 0 && (
             <div className="space-y-4 mb-4">
-              <SocialButtons providers={providers} onError={setError} />
+              <SocialButtons providers={providers} next={next} onError={setError} />
               <p className="login__or text-center text-xs text-fg-muted" aria-hidden="true">or with your email</p>
             </div>
           )}

@@ -4,8 +4,9 @@ import { useSyncExternalStore } from "react";
 import { Volume2 } from "@/components/ui/icons";
 import { Checkbox } from "@/components/ui";
 import { DESK_SOUND_EVENT, deskSoundsOn, setDeskSounds } from "@/lib/sound/desk";
+import { onWindow } from "@/lib/appearance";
 
-const subscribe = (on: () => void) => { window.addEventListener(DESK_SOUND_EVENT, on); return () => window.removeEventListener(DESK_SOUND_EVENT, on); };
+const subscribe = onWindow(DESK_SOUND_EVENT);
 
 /** Settings -> Appearance: Lamplight's stamps, bell and lamp (saved right away, in this browser). */
 export default function DeskSounds() {

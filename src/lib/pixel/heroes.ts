@@ -2,11 +2,11 @@
  * The hero roster: six original fighters drawn with the humanoid rig, each with a fighting style that decides how
  * they stand, strike, guard, cast, fall and celebrate.
  */
-import { ramp, tint, type Material } from "./color";
+import { ramp } from "./color";
 import { HERO_BUILD, type HumanoidLook, type Pose } from "./rig";
 
 export type AnimName = "idle" | "attack" | "hit" | "guard" | "cast" | "ko" | "win" | "dash" | "ride"
-  // Stage 7: three idle fidgets per fighting style (played now and then while the fighter waits)
+  // three idle fidgets per fighting style (played now and then while the fighter waits)
   | "fidget1" | "fidget2" | "fidget3";
 export const FIDGETS = ["fidget1", "fidget2", "fidget3"] as const;
 export type Style = "blade" | "heavy" | "lance" | "fist" | "mage" | "twin"
@@ -101,26 +101,10 @@ export const HEROES: HeroDef[] = [
     },
   },
 ];
-
-export { DEFAULT_HERO } from "./roster";
 export const heroById = (id: string | null | undefined): HeroDef => HEROES.find((h) => h.id === id) ?? HEROES[0];
 /** A fighter's display name and title: one of the six champions, or "hero" (your hero). */
 export const fighterLabel = (id: string | null | undefined): { name: string; title: string } =>
   id === "hero" ? { name: "Your hero", title: "Built by you" } : { name: heroById(id).name, title: heroById(id).title };
-
-/** A hero with gear applied: a weapon of a rarity glows in that rarity's colour; armour tints the outfit slightly. */
-export function geared(hero: HeroDef, gear: { weaponRarity?: string | null; armorRarity?: string | null }): HeroDef {
-  const glowFor: Record<string, string> = { rare: "#60a5fa", epic: "#c084fc", legendary: "#facc15" };
-  const look = { ...hero.look };
-  const w = gear.weaponRarity && glowFor[gear.weaponRarity];
-  if (w) look.weaponGlow = ramp(w, { emissive: true });
-  const a = gear.armorRarity && glowFor[gear.armorRarity];
-  if (a) {
-    const t = (m?: Material) => (m ? tint(m, a, 0.18) : m);
-    look.top = t(look.top)!; look.coat = t(look.coat); look.sleeveMat = t(look.sleeveMat);
-  }
-  return { ...hero, look };
-}
 
 // ── animations ────────────────────────────────────────────────────────────────
 
@@ -214,7 +198,7 @@ function breathe(st: Pose): Pose[] {
 }
 
 /**
- * Stage 7: each fighting style's three idle fidgets, as key poses over its stance (named for the docs and tests).
+ * each fighting style's three idle fidgets, as key poses over its stance (named for the docs and tests).
  * A champion fidgets in their style; your hero in the style you built.
  */
 export const FIDGET_KEYS: Record<Style, { name: string; keys: Pose[] }[]> = {
@@ -424,4 +408,3 @@ function heroKeys(style: Style): Record<Exclude<AnimName, "ride" | (typeof FIDGE
 
 export const ANIM_FPS: Record<AnimName, number> = { idle: 10, attack: 28, hit: 20, guard: 16, cast: 16, ko: 16, win: 8, dash: 24, ride: 10, fidget1: 9, fidget2: 9, fidget3: 9 };
 export const ANIM_LOOP: Record<AnimName, boolean> = { idle: true, attack: false, hit: false, guard: true, cast: false, ko: false, win: true, dash: true, ride: true, fidget1: false, fidget2: false, fidget3: false };
-

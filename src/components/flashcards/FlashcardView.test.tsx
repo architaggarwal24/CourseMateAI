@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { bodyOf, json, urlOf } from "@/test/sse";
-import { saveSessionData } from "@/lib/study/sessions";
+import { json } from "@/test/sse";
+import { saveSession } from "@/lib/study/sessions";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn() }));
 vi.mock("@/hooks/useHUD", () => ({ useHUDStore: (sel: (s: unknown) => unknown) => sel({ refreshIfStale: vi.fn() }) }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<typeof import("@/components/ui/Toast")>()), toast: toasts }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<typeof import("@/lib/toast")>()), toast: toasts }));
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 import FlashcardView from "@/components/flashcards/FlashcardView";
 
@@ -23,7 +25,7 @@ const position = () => screen.getByText(/^Card \d of \d$/).textContent;
 beforeEach(() => {
   localStorage.clear();
   Object.values(toasts).forEach((f) => f.mockClear());
-  saveSessionData(SAVED, "flashcards", "cells, 1/3", { cards: DECK, results: {}, currentIndex: 0, topic: "cells" }, "cells");
+  saveSession(SAVED, "flashcards", "cells, 1/3", { cards: DECK, results: {}, currentIndex: 0, topic: "cells" }, { title: "cells" });
   vi.useFakeTimers();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -113,9 +115,9 @@ describe("FlashcardView: what each side shows", () => {
 
 describe("FlashcardView: generating a deck", () => {
   it("builds cards from the server's answer and shows the first", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      expect(new URL(urlOf(input)).pathname.endsWith("/flashcards")).toBe(true);
-      expect(await bodyOf(input, init)).toMatchObject({ topic: "cells", num_cards: 10 });
+    vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+      expect(new URL(req.url).pathname.endsWith("/flashcards")).toBe(true);
+      expect(await req.json()).toMatchObject({ topic: "cells", num_cards: 10 });
       return json(200, { mode: "flashcards", cards: DECK, sources: [], rewards: null });
     }));
     render(<FlashcardView documentId="d1" />);
@@ -136,16 +138,17 @@ describe("FlashcardView: generating a deck", () => {
   });
 });
 
-describe("FlashcardView: the review queue (Phase 3 Stage 3A)", () => {
+describe("FlashcardView: the review queue", () => {
   function recorder() {
     const calls: { path: string; body: any }[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = new URL(urlOf(input)).pathname.replace("/api/v1", "");
-      calls.push({ path, body: await bodyOf(input, init).catch(() => null) });
+    vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+      const path = new URL(req.url).pathname.replace("/api/v1", "");
+      calls.push({ path, body: await req.json().catch(() => null) });
       if (path === "/review/cards") {
         return json(200, { ok: true, added: 3, existing: 0, skipped: 0, stats: { due: 0, learning: 0, review: 0, new: 0, new_waiting: 0,
           new_left_today: 20, reviewed_today: 0, total: 3, by_source: {}, next_due_at: null, locked: false } });
       }
+      if (path === "/study/review-deck") return json(200, { cards: [] });
       return json(200, { ok: true, concept: "Cells", mastery: {} });
     }));
     return calls;
@@ -170,5 +173,58 @@ describe("FlashcardView: the review queue (Phase 3 Stage 3A)", () => {
     expect(add.body.cards.map((c: any) => c.front)).toEqual(DECK.map((c) => c.front));
     expect(toasts.success).toHaveBeenCalledWith("3 cards added to your review queue");
     expect((screen.getByRole("button", { name: "Add deck to review" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("the next deck can join it too", async () => {
+    recorder();
+    saveSession("deck-2", "flashcards", "tissues, 1/3", { cards: DECK, results: {}, currentIndex: 0, topic: "tissues" }, { title: "tissues" });
+    render(<FlashcardView documentId="d1" restoreSessionId={SAVED} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add deck to review" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    fireEvent.click(screen.getByRole("button", { name: "New topic" }));
+    fireEvent.click(screen.getByRole("button", { name: "Flashcard history" }));
+    fireEvent.click(screen.getByText("tissues"));
+    expect((screen.getByRole("button", { name: "Add deck to review" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe("FlashcardView: the missed cards again", () => {
+  const mark = async (name: string) => {
+    key(" "); fireEvent.click(screen.getByRole("button", { name }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+  };
+  it("goes through only those, and the deck stays whole", async () => {
+    render(<FlashcardView restoreSessionId={SAVED} />);
+    await mark("Missed it"); await mark("Got it"); await mark("Missed it");
+    fireEvent.click(screen.getByRole("button", { name: "Review 2 missed cards" }));
+    expect(position()).toBe("Card 1 of 2");
+    expect(JSON.parse(localStorage.getItem(`cmai_session_${SAVED}`)!).cards).toHaveLength(3);
+    await mark("Got it"); await mark("Got it");
+    fireEvent.click(screen.getByRole("button", { name: "Restart all" }));
+    expect(position()).toBe("Card 1 of 3");
+  });
+});
+
+describe("FlashcardView: opened on what you missed", () => {
+  it("lays the missed questions out at once", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, { cards: [{ front: "What is a ribosome?", back: "A protein maker.", concept: "Cells" }] })));
+    render(<FlashcardView documentId="d1" startMissed />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    expect(card().getAttribute("aria-label")).toContain("What is a ribosome?");
+  });
+});
+
+describe("FlashcardView: what a deck pays", () => {
+  it("survives leaving half-way: it is paid out when the deck is finished later, once", async () => {
+    saveSession(SAVED, "flashcards", "cells, 1/3", { cards: DECK, results: {}, currentIndex: 0, topic: "cells", rewards: { xp_gained: 20, coins_gained: 4 } }, { title: "cells" });
+    render(<FlashcardView restoreSessionId={SAVED} />);
+    key("ArrowRight"); key("ArrowRight");
+    cleanup();
+    render(<FlashcardView restoreSessionId={SAVED} />);
+    expect(position()).toBe("Card 3 of 3");
+    key(" "); fireEvent.click(screen.getByRole("button", { name: "Got it" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    expect(toasts.success).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(localStorage.getItem(`cmai_session_${SAVED}`)!).rewards).toBeNull();
   });
 });

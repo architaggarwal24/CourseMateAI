@@ -30,7 +30,7 @@ const msgs = [
   { role: "system" as const, content: "Be brief." },
   { role: "user" as const, content: "Hi" },
 ];
-const target = (provider: Target["provider"], model: string): Target => ({ slot: "fast", provider, model, apiKey: "k-1" });
+const target = (provider: Target["provider"], model: string): Target => ({ provider, model, apiKey: "k-1" });
 
 describe("sseData", () => {
   it("splits events across chunk boundaries and CRLF, keeps event names, joins data lines", async () => {
@@ -201,11 +201,11 @@ describe("errors", () => {
   });
 
   it("workers-ai has no API client", () => {
-    expect(() => apiLlm({ slot: "small", provider: "workers-ai", model: "m" })).toThrow(/no API client/);
+    expect(() => apiLlm({ provider: "workers-ai", model: "m" })).toThrow(/no API client/);
   });
 });
 
-describe("pictures (Files stage 3)", () => {
+describe("pictures", () => {
   const withPicture = [
     { role: "system" as const, content: "Be brief." },
     { role: "user" as const, content: "What is this?", images: [{ mime: "image/jpeg", data: "aGVsbG8=" }] },

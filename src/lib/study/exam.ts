@@ -1,11 +1,11 @@
-// Exam mode (backend routers/exams.py): a timed mock test from a document, graded on the server.
-import { api } from "@/lib/api/client";
+// Exam mode (server/study/exams.ts): a timed mock test from a document, graded on the server.
+import { api, at } from "@/lib/api/client";
 import { idempotencyKey } from "@/lib/api/idempotency";
-import type { components } from "@/lib/api/generated/schema";
+import type * as Api from "@/lib/api/types";
 
-export type Exam = components["schemas"]["Exam"];
-export type ExamQuestion = components["schemas"]["ExamQuestion"];
-export type ExamOptions = components["schemas"]["ExamOptionsResponse"];
+export type Exam = Api.Exam;
+export type ExamQuestion = Api.ExamQuestion;
+export type ExamOptions = Api.ExamOptionsResponse;
 export type ExamDifficulty = "easy" | "medium" | "hard" | "mixed";
 export type ExamSummary = {
   id: string; status: string; doc_name: string; session_id: string; length: number; difficulty: string;
@@ -15,44 +15,36 @@ export type ExamSummary = {
 export const DIFFICULTY_LABEL: Record<ExamDifficulty, string> = { easy: "Easy", medium: "Medium", hard: "Hard", mixed: "Mixed" };
 
 export async function fetchExamOptions(sessionId: string) {
-  const { data } = await api.GET("/exams/options", { params: { query: { session_id: sessionId } } });
-  return data as ExamOptions;
+  return api.GET<ExamOptions>("/exams/options", { query: { session_id: sessionId } });
 }
 
 export async function startExam(sessionId: string, length: number, difficulty: ExamDifficulty, topics: string[]) {
   const body = { session_id: sessionId, length: length as 10 | 20 | 30, difficulty, topics };
   const once = idempotencyKey("exams", body);
-  const { data } = await api.POST("/exams", { body, headers: once.headers });
+  const exam = await api.POST<Exam>("/exams", { body, headers: once.headers });
   once.done();
-  return data as Exam;
+  return exam;
 }
 
 export async function fetchActiveExam(): Promise<Exam | null> {
-  const { data } = await api.GET("/exams/active");
-  return ((data as { exam?: Exam | null } | undefined)?.exam) ?? null;
+  return (await api.GET<{ exam: Exam | null }>("/exams/active")).exam ?? null;
 }
 
 export async function fetchExam(id: string) {
-  const { data } = await api.GET("/exams/{exam_id}", { params: { path: { exam_id: id } } });
-  return data as Exam;
+  return api.GET<Exam>(at`/exams/${id}`);
 }
 
 export async function fetchExamHistory(): Promise<ExamSummary[]> {
-  const { data } = await api.GET("/exams", { params: { query: { limit: 10 } } });
-  return ((data as { exams?: ExamSummary[] } | undefined)?.exams) ?? [];
+  return (await api.GET<{ exams: ExamSummary[] }>("/exams", { query: { limit: 10 } })).exams;
 }
 
 export async function saveExamAnswer(id: string, index: number, change: { answer?: string; clear?: boolean; flagged?: boolean }) {
-  const { data } = await api.POST("/exams/{exam_id}/answers", { params: { path: { exam_id: id } }, body: { index, ...change } });
-  return data as components["schemas"]["ExamAnswerResponse"];
+  return api.POST<Api.ExamAnswerResponse>(at`/exams/${id}/answers`, { body: { index, ...change } });
 }
 
 export async function submitExam(id: string) {
-  const { data } = await api.POST("/exams/{exam_id}/submit", { params: { path: { exam_id: id } } });
-  return data as Exam;
+  return api.POST<Exam>(at`/exams/${id}/submit`);
 }
-
-/** The PDF score report (a plain link: the browser downloads it with the login cookie). */
 
 /** m:ss (or h:mm:ss) for the exam clock. */
 export function clock(seconds: number): string {

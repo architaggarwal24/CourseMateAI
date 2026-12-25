@@ -1,17 +1,17 @@
 "use client";
 
-import { Coins, Crown, Flag, Gauge, Heart, HeartPulse, Package, Trophy, Star } from "@/components/ui/icons";
-import { Button } from "@/components/ui";
+import { Coins, Crown, Gauge, Heart, HeartPulse, Package, Trophy, Star } from "@/components/ui/icons";
+import { RUSH_BOSSES } from "@/lib/arena/rules";
 import type { Gauntlet, GauntletChest, GauntletStep } from "@/lib/arena/types";
 
-/** Where a Boss Rush / Survival stands (Stage 6): which boss, hearts carried, score, the next chest. */
-export function GauntletBar({ gauntlet, onAbandon }: { gauntlet: Gauntlet; onAbandon?: () => void }) {
+/** Where a Boss Rush / Survival stands: which boss, hearts carried, score, the next chest. */
+export function GauntletBar({ gauntlet }: { gauntlet: Gauntlet }) {
   const rush = gauntlet.kind === "rush";
   const boss = Math.min(gauntlet.stage + 1, gauntlet.bosses_total ?? Infinity);
   return (
     <section className="run-bar gauntlet-bar" aria-label={rush ? "Boss Rush status" : "Survival status"}>
       <div className="run-bar__act">
-        <span className="arena-stat__label">{rush ? "Boss Rush" : "Survival"}, {gauntlet.topic}</span>
+        <span className="arena-stat__label">{rush ? "Boss Rush" : "Survival"}, {gauntlet.topic}{gauntlet.champion ? `, fought by ${gauntlet.champion}` : ""}</span>
         <h2 className="run-bar__title">{rush ? `Boss ${boss} of ${gauntlet.bosses_total}` : `Boss ${boss}`}</h2>
       </div>
       <div className="run-bar__stats">
@@ -20,7 +20,6 @@ export function GauntletBar({ gauntlet, onAbandon }: { gauntlet: Gauntlet; onAba
         <span className="run-stat"><Gauge size={15} aria-hidden="true" /><span className="pixel-font" aria-hidden="true">{gauntlet.power}</span><span className="sr-only">{`Power level ${gauntlet.power}`}</span></span>
         {!rush && gauntlet.next_chest_at && <span className="run-stat"><Package size={15} aria-hidden="true" /><span className="text-xs">Chest at boss {gauntlet.next_chest_at}</span></span>}
       </div>
-      {onAbandon && <div className="run-bar__actions"><Button size="sm" variant="ghost" onClick={onAbandon}><Flag size={14} aria-hidden="true" />Give up</Button></div>}
     </section>
   );
 }
@@ -46,7 +45,7 @@ export function GauntletOutcome({ step }: { step: GauntletStep }) {
   const line = step.over
     ? step.status === "won" ? "Boss Rush cleared! All three fell."
       : rush ? `The Boss Rush ends at boss ${step.stage + 1}.` : `Survival over: you beat ${step.stage} ${step.stage === 1 ? "boss" : "bosses"}.`
-    : rush ? `Boss ${step.stage} of 3 down. Next: ${step.next?.name ?? "the next boss"} (power ${step.next?.power}).`
+    : rush ? `Boss ${step.stage} of ${RUSH_BOSSES} down. Next: ${step.next?.name ?? "the next boss"} (power ${step.next?.power}).`
     : `Boss ${step.stage} down. The next one comes at power ${step.next?.power}${step.next_chest_at ? `; chest at boss ${step.next_chest_at}` : ""}.`;
   return (
     <div className="gauntlet-outcome">

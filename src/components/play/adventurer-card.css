@@ -1,0 +1,15 @@
+/* The Adventurer card on the Hero profile (AdventurerCard.tsx): the picture that is shared, too. */
+.adv-card-wrap { margin-top: var(--space-6); }
+.adv-card { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr); gap: var(--space-4); max-width: 40rem; padding: var(--space-4);
+  border: 4px solid var(--hero-accent); background: var(--paint-night); box-shadow: 6px 6px 0 0 var(--paint-ink); }
+.adv-card__hero { display: grid; justify-items: center; align-content: end; gap: var(--space-2); }
+.adv-card__sprite { width: auto; max-width: 100%; height: 13rem; object-fit: contain; image-rendering: pixelated; }
+.adv-card__champ { font-size: 0.75rem; color: var(--hero-accent); }
+.adv-card__name { margin: 0 0 var(--space-2); font-size: 0.95rem; color: var(--color-text); }
+.adv-card__stats { display: grid; gap: 6px; margin: 0; }
+.adv-card__stats > div { display: flex; justify-content: space-between; gap: var(--space-3); border-bottom: 1px solid var(--color-border); padding-bottom: 3px; }
+.adv-card__stats dt { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--color-text-secondary); }
+.adv-card__stats dd { margin: 0; font-size: 0.75rem; color: var(--color-reward); }
+.adv-card__recent { margin: var(--space-2) 0 0; font-size: 0.78rem; color: var(--color-text-secondary); }
+.adv-card__actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
+@media (max-width: 560px) { .adv-card { grid-template-columns: 1fr; } .adv-card__hero { max-width: 10rem; } }

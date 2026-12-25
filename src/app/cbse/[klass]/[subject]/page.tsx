@@ -3,11 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import ButtonLink from "@/components/ui/ButtonLink";
-import { SITE_LINKS, SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
+import { SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import { chapterPath, isReviewed, setDescription, setIsLive, setPath, setTitle } from "@/lib/content/chapters";
 import { CHAPTER_SETS, findSet } from "@/lib/content/sets";
 import { ROUTES } from "@/lib/routes";
-import { NOINDEX, SHARE_IMAGE, SITE_NAME, absoluteUrl, jsonLdScript } from "@/lib/site";
+import { breadcrumbJsonLd, jsonLdScript, metadataFor } from "@/lib/site";
 import "@/components/landing/landing.css";
 import "@/components/tools/tools.css";
 
@@ -19,27 +19,18 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { klass, subject } = await params;
   const s = findSet("cbse", klass, subject);
   if (!s) return {};
-  const title = setTitle(s), description = setDescription(s), path = setPath(s);
-  return {
-    title, description, alternates: { canonical: path },
-    robots: setIsLive(s) ? { index: true, follow: true } : NOINDEX,
-    openGraph: { type: "website", siteName: SITE_NAME, locale: "en_IN", url: path, title: `${title} | ${SITE_NAME}`, description, images: [SHARE_IMAGE] },
-    twitter: { card: "summary_large_image", title: `${title} | ${SITE_NAME}`, description, images: [SHARE_IMAGE.url] },
-  };
+  return metadataFor({ path: setPath(s), title: setTitle(s), description: setDescription(s) }, { index: setIsLive(s) });
 }
 
 export default async function ChapterSetPage({ params }: P) {
   const { klass, subject } = await params;
   const s = findSet("cbse", klass, subject);
   if (!s) notFound();
-  const crumbs = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
-    { "@type": "ListItem", position: 1, name: "CourseMateAI", item: absoluteUrl("/") },
-    { "@type": "ListItem", position: 2, name: `${s.board} Class ${s.grade} ${s.subject}`, item: absoluteUrl(setPath(s)) },
-  ] };
+  const crumbs = breadcrumbJsonLd([`${s.board} Class ${s.grade} ${s.subject}`, setPath(s)]);
   return (
     <div className="landing night">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(crumbs) }} />
-      <SiteHeader links={SITE_LINKS} />
+      <SiteHeader />
       <main id="main-content" tabIndex={-1} className="outline-none sheet">
         <section className="landing-section feature-hero" aria-labelledby="set-h1">
           <h1 id="set-h1" className="landing-hero__title tool-h1">{s.board} Class {s.grade} {s.subject}</h1>

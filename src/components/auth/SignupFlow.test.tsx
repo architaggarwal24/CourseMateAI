@@ -2,10 +2,10 @@ import { TERMS_VERSION } from "@/lib/legal";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
-const auth = vi.hoisted(() => ({ register: vi.fn(), refresh: vi.fn(), login: vi.fn() }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ register: auth.register, refresh: auth.refresh, login: auth.login }) }));
+const auth = vi.hoisted(() => ({ register: vi.fn(), login: vi.fn() }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ register: auth.register, login: auth.login }) }));
 const toasts = vi.hoisted(() => ({ success: vi.fn(), apiError: vi.fn() }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<object>()), toast: toasts }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<object>()), toast: toasts }));
 
 import SignupFlow from "@/components/auth/SignupFlow";
 import { resetAuthConfigCache } from "@/lib/auth/config";
@@ -24,7 +24,6 @@ beforeEach(() => {
   checked.length = 0;
   calls.length = 0;
   auth.register.mockReset();
-  auth.refresh.mockReset();
   auth.login.mockReset();
   auth.login.mockResolvedValue({ status: "signed-in" });
   toasts.success.mockReset();
@@ -35,7 +34,7 @@ beforeEach(() => {
     const url = new URL(req.url);
     const body = req.method === "GET" ? null : await req.clone().json().catch(() => null);
     calls.push({ path: url.pathname, body });
-    if (url.pathname === "/api/v1/auth/config") return json({ google: false, email_delivery: emails, verification_required: emails, invite_only: false });
+    if (url.pathname === "/api/v1/auth/config") return json({ google: false, email_delivery: emails, verification_required: emails });
     if (url.pathname === "/api/v1/auth/check-username") {
       const name = url.searchParams.get("username")!;
       checked.push(name);
@@ -75,7 +74,7 @@ async function fillAccount() {
   await settle(500);
 }
 
-describe("the box: age, Terms and Privacy Policy (legal and trust pass)", () => {
+describe("the box: age, Terms and Privacy Policy", () => {
   it("is unticked at first, and Create account won't go without it", async () => {
     await open();
     type("Full name", "Ada Lovelace");
@@ -178,7 +177,6 @@ describe("verifying the email", () => {
     expect(calls.find((c) => c.path === "/api/auth/email-otp/verify-email" && (c.body as { otp: string }).otp === "123456")?.body)
       .toMatchObject({ email: "ada@example.com", password: "correct-horse" });
     expect(auth.login).toHaveBeenCalledWith("ada@example.com", "correct-horse");
-    expect(auth.refresh).toHaveBeenCalled();
     expect(onDone).toHaveBeenCalled();
   });
 

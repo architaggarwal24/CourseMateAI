@@ -63,10 +63,10 @@ describe("Google and GitHub sign-in", () => {
     vi.stubGlobal("fetch", f);
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });
-    expect(await signInWithProvider("github")).toBeNull();
+    expect(await signInWithProvider("github", "/study/chat?doc=d1")).toBeNull();
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/auth/sign-in/social");
-    expect(JSON.parse(String(init.body))).toEqual({ provider: "github", callbackURL: "/study", errorCallbackURL: "/login?sso=github" });
+    expect(JSON.parse(String(init.body))).toEqual({ provider: "github", callbackURL: "/study/chat?doc=d1", errorCallbackURL: "/login?sso=github&next=%2Fstudy%2Fchat%3Fdoc%3Dd1" });
     expect(assign).toHaveBeenCalledWith("https://github.com/login/oauth/authorize?x=1");
   });
 
@@ -75,7 +75,7 @@ describe("Google and GitHub sign-in", () => {
       "There's already a CourseMateAI account with this email. Log in the way you signed up (your email and password, or Google).");
     expect(providerErrorMessage("github", "email_not_found")).toMatch(/^GitHub didn't share an email address/);
     expect(providerErrorMessage("github", "access_denied")).toBe("GitHub sign-in was cancelled.");
-    // only the providers themselves, never an inherited key (audit run 12)
+    // only the providers themselves, never an inherited key
     expect(providerErrorMessage("constructor", "access_denied")).toBeNull();
     expect(providerErrorMessage("__proto__", "x")).toBeNull();
     expect(providerErrorMessage("github", "invalid_code")).toBe("GitHub sign-in didn't finish. Please try again.");

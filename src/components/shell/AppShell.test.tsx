@@ -12,7 +12,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth }));
 vi.mock("./NavSidebar", () => ({ default: () => <aside data-testid="side" /> }));
 vi.mock("./HeroSidebar", () => ({ default: () => <aside data-testid="hero-side" /> }));
 vi.mock("./BottomNav", () => ({ default: () => <nav data-testid="bottom" /> }));
-vi.mock("./CommandPaletteLoader", () => ({ default: () => null, openCommandPalette: () => {} }));
+vi.mock("./CommandPaletteLoader", () => ({ default: () => null}));
 
 import AppShell from "./AppShell";
 
@@ -21,7 +21,7 @@ afterEach(() => { cleanup(); nav.replace.mockReset(); auth.user = { user_id: 1 }
 const themeOf = (el: Element) => el.closest("[data-theme]")?.getAttribute("data-theme");
 
 describe("the app shell", () => {
-  it("two worlds: in Hero the whole frame turns Play, with the Hero panel instead of the Study sidebar", async () => {
+  it("in Hero the whole frame turns Play, with the Hero panel instead of the Study sidebar", async () => {
     nav.path = "/arena";
     render(<AppShell><p>arena</p></AppShell>);
     expect(screen.queryByTestId("side")).toBeNull();
@@ -48,7 +48,7 @@ describe("the app shell", () => {
     expect(document.querySelector('[data-theme="play"]')).toBeNull();
   });
 
-  // audit run 18: the Terms dialog loads on demand; until it is up, nothing behind it can be used
+  // The Terms dialog loads on demand; until it is up, nothing behind it can be used
   it("an account that still has to accept the Terms can't use the page while the dialog loads", async () => {
     nav.path = "/today";
     auth.user = { user_id: 1, terms_version: null };

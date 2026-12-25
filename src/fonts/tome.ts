@@ -1,7 +1,7 @@
 import localFont from "next/font/local";
 
 // IM Fell English (SIL OFL, see LICENSE-IMFell.txt): the Fell types, cut in the 1670s and given to Oxford by Bishop
-// John Fell. The Bestiary book only (Stage B3): imported by the book, which is loaded on its own, and `preload:
+// John Fell. The Bestiary book only: imported by the book, which is loaded on its own, and `preload:
 // false`, so no other page fetches it.
 export const tome = localFont({
   src: [

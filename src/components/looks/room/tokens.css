@@ -16,7 +16,6 @@ html[data-dressed], .night {
   --room-desk: var(--lamp-walnut);
   --room-on-desk: var(--lamp-white);
   --room-desk-grain: url("./walnut.svg") 0 0;
-  --room-page: var(--room-wall);
   --room-light: var(--lamp-warm);
   --room-dark: var(--lamp-night);
   --room-paper: var(--lamp-ivory);
@@ -53,7 +52,6 @@ html[data-dressed], .night {
   --room-radius-key: 9px;
   --room-radius-pill: 14px;
   --room-radius-dock: 20px;
-  --room-radius-btn: var(--room-radius-key);
   --room-shadow-contact: 0 1px 2px color-mix(in srgb, var(--room-dark) 50%, transparent);
   --room-shadow-cast: color-mix(in srgb, var(--room-dark) 62%, transparent);
 
@@ -99,14 +97,14 @@ html[data-dressed][data-dressed] :is(body, [data-theme="study"]), .night .sheet 
   --color-text: var(--room-ink); --color-text-secondary: var(--room-ink-soft); --color-muted: var(--room-ink-soft);
   --color-accent: var(--room-accent); --color-accent-text: var(--room-link); --color-on-accent: var(--room-on-accent);
   --color-success: var(--room-good); --color-success-text: var(--room-good); --color-on-success: var(--lamp-white);
-  --color-warning: var(--lamp-ochre-deep); --color-warning-text: var(--lamp-ochre-deep); --color-on-warning: var(--lamp-white);
+  --color-warning: var(--lamp-ochre-deep); --color-warning-text: var(--lamp-ochre-deep);
   --color-danger: var(--room-danger); --color-danger-text: var(--room-danger); --color-on-danger: var(--lamp-white);
   --color-reward: var(--lamp-ochre-deep); --color-on-reward: var(--lamp-white);
   --color-rarity-common: var(--room-ink-soft); --color-rarity-rare: var(--lamp-blue); --color-rarity-epic: #6d2fc0; --color-rarity-legendary: var(--lamp-ochre-deep);
-  --color-scroll-thumb: color-mix(in srgb, var(--room-ink) 26%, transparent); --color-scroll-thumb-hover: color-mix(in srgb, var(--room-ink) 44%, transparent);
+  --color-scroll-thumb: color-mix(in srgb, var(--room-ink) 26%, transparent);
   --highlighter: var(--room-marker);
   --surface-tint: color-mix(in srgb, var(--room-ink) 4%, transparent);
-  --shadow-panel: 0 0 0 0 transparent; --edge-light: 0 0 0 0 transparent; --light-color: transparent; --light-soft: none; --grain-opacity: 0;
+  --shadow-panel: 0 0 0 0 transparent; --edge-light: 0 0 0 0 transparent; --light-color: transparent; --light-soft: none;
   --shadow-sm: var(--room-shadow-contact); --shadow-md: var(--room-shadow-contact), 0 10px 18px -8px var(--room-shadow-cast); --shadow-lg: var(--room-shadow-contact), 0 22px 34px -12px var(--room-shadow-cast);
   --scrim: color-mix(in srgb, var(--lamp-night) 70%, transparent);
   --radius-sm: 4px; --radius-md: 7px; --radius-lg: 7px; --radius-xl: 3px;

@@ -71,6 +71,14 @@
 .room-thing > :is(button, a):hover > * { transform: scale(1.06) translateY(-3px); } .room-thing > :is(button, a):active > * { transform: scale(0.97); }
 .room-tag { width: max-content; max-width: 11rem; margin-top: 3px; padding: 0.1rem 0.55rem; border-radius: var(--room-radius-tag); background: var(--room-tag); color: var(--lamp-white); font-size: 0.875rem; line-height: 1.45; text-align: center; }
 .room-tag__short { display: none; }
+/* the radio's volume, in its tag: small to look at, with a finger-sized area to press (down and sideways, not up into the radio).
+   Three classes, to outrank the app's rule that makes every button 44px on a phone: that would make this tag twice as tall
+   as the others. On a phone the area to press is larger instead, because the things stand at 0.84 of their size there. */
+.room-thing .room-tag .volume-knob { min-width: 1.75rem; min-height: 1.25rem; margin: -0.1rem -0.4rem -0.1rem 0.15rem; vertical-align: middle; border-radius: var(--room-radius-tag); }
+.room-tag .volume-knob::after { content: ""; position: absolute; inset: -3px -8px -16px; }
+@media (pointer: coarse), (max-width: 767px) { .room-tag .volume-knob::after { inset: -4px -13px -28px; } }
+.room-tag .volume-knob__bars { height: 12px; gap: 2px; } .room-tag .volume-knob__bars i { width: 3px; }
+.room-tag .volume-knob__bars i:nth-child(1) { height: 5px; } .room-tag .volume-knob__bars i:nth-child(2) { height: 8px; } .room-tag .volume-knob__bars i:nth-child(3) { height: 12px; }
 [data-wet] svg { animation: room-wobble var(--motion-slow) var(--room-ease); }
 @keyframes room-wobble { 20% { transform: rotate(-7deg); } 45% { transform: rotate(6deg); } 70% { transform: rotate(-3deg); } }
 .room-bloom { transform-box: fill-box; transform-origin: 50% 100%; animation: room-bloom var(--motion-slow) var(--room-spring) backwards; }

@@ -3,25 +3,26 @@
 import DeskObject from "@/components/study/DeskObject";
 import CountField from "@/components/study/CountField";
 import AiLabel from "@/components/study/AiLabel";
-import { announceAchievements } from "@/lib/fx/celebrate";
-import { useState, useCallback, useEffect, useRef } from "react";
-import { motion, useMotionValue, useTransform } from "motion/react";
-import { SPRING } from "@/components/fx/motion";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { motion } from "motion/react";
+import { SPRING } from "@/lib/motion";
 import { ChevronLeft, ChevronRight, RotateCcw, Shuffle, CheckCircle2, XCircle, Repeat } from "@/components/ui/icons";
 import HistoryPanel from "../history/HistoryPanel";
 import StudyToolbar from "../study/StudyToolbar";
 import Writing from "../study/Writing";
 import { Badge, Button, ButtonLink, Card, Input, Meter } from "@/components/ui";
-import { ApiError, fetchReviewDeck, generateFlashcards, reviewFlashcard, type ReviewCard } from "@/lib/api";
+import { lockedPlan } from "@/lib/api";
+import { fetchReviewDeck, generateFlashcards, reviewFlashcard, type ReviewCard } from "@/lib/study/tools";
 import { addToReview } from "@/lib/study/review";
 import { useReview } from "@/hooks/useReview";
 import { ROUTES } from "@/lib/routes";
-import { saveSessionData, loadSessionData } from "@/lib/study/sessions";
-import { forgetSession, rememberSession, useDraft } from "@/lib/study/memory";
-import { NothingMade, clearJob, jobErrorToast, startJob, useJob } from "@/lib/study/background";
-import { useHUDStore } from "@/hooks/useHUD";
-import { toast } from "@/components/ui/Toast";
-import { shortcutBlocked } from "@/lib/keys";
+import { useDraft } from "@/lib/study/memory";
+import { useToolSession } from "@/hooks/useToolSession";
+import { toast } from "@/lib/toast";
+import { useRewards } from "@/hooks/useRewards";
+import type { Rewards } from "@/lib/game/reward-text";
+import { useSwipe } from "@/hooks/useSwipe";
+import { useKeys } from "@/hooks/useKeys";
 
 interface Card {
   id: number;
@@ -38,126 +39,115 @@ interface SavedFlashcardSession {
   results: Record<number, CardResult>;
   currentIndex: number;
   topic: string;
+  /** Going through the missed cards again: only these (their ids). */
+  round?: number[] | null;
   /** What finishing the deck pays (shown once, at the end). */
-  rewards?: { xp_gained: number; coins_gained: number } | null;
+  rewards?: Rewards | null;
 }
 
 /** `documentId` is the workspace's active document (what the cards are about); `historyId` is just this saved deck. */
-export default function FlashcardView({ documentId, restoreSessionId, initialTopic }: {
+export default function FlashcardView({ documentId, restoreSessionId, initialTopic, startMissed = false }: {
   documentId?: string; restoreSessionId?: string;
   /** A topic to start from (the concept map's "Quick quiz" / "Flashcards" on one concept). */
   initialTopic?: string;
+  /** Open on the questions missed in quizzes and the arena. */
+  startMissed?: boolean;
 }) {
-  const [historyId, setHistoryId] = useState(() => restoreSessionId || crypto.randomUUID());
-  const sessionId = documentId ?? historyId;
   const [showHistory, setShowHistory] = useState(false);
-  const refreshIfStale = useHUDStore((s) => s.refreshIfStale);
+  const celebrate = useRewards();
   const [topic, setTopic] = useDraft("flashcards", documentId, initialTopic);
   const [numCards, setNumCards] = useState(10);
-  const [cards, setCards] = useState<Card[]>([]);
+  const [deck, setDeck] = useState<Card[]>([]);
+  const [round, setRound] = useState<number[] | null>(null);
+  const cards = useMemo(() => (round ? deck.filter((c) => round.includes(c.id)) : deck), [deck, round]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [results, setResults] = useState<Record<number, CardResult>>({});
   const [done, setDone] = useState(false);
-  const [pendingRewards, setPendingRewards] = useState<{xp_gained:number;coins_gained:number}|null>(null);
+  const [pendingRewards, setPendingRewards] = useState<Rewards | null>(null);
 
-  // Open a saved deck (on mount when reopened from history, or picked in the history panel).
-  const openDeck = useCallback((id: string) => {
-    const saved = loadSessionData<SavedFlashcardSession>(id);
-    if (!saved?.cards?.length) return;
-    setHistoryId(id);
-    rememberSession("flashcards", documentId, id);
-    setCards(saved.cards);
-    setTopic(saved.topic || "");
+  const [addedToReview, setAddedToReview] = useState(false);
+  const marking = useRef(false);
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /** Put a deck on the desk: a saved one where it was left, a new one from its first card. */
+  const lay = useCallback((saved: Partial<SavedFlashcardSession> & { cards: Card[] }) => {
+    setDeck(saved.cards);
+    setRound(saved.round ?? null);
     setCurrentIndex(saved.currentIndex ?? 0);
     setResults(saved.results ?? {});
+    setPendingRewards(saved.rewards ?? null);
     setFlipped(false);
     setDone(false);
-    setPendingRewards(saved.rewards ?? null);
-    setShowHistory(false);
-  }, [documentId, setTopic]);
-  useEffect(() => {
-    if (restoreSessionId) openDeck(restoreSessionId);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    setAddedToReview(false);
+    if (advanceTimer.current) clearTimeout(advanceTimer.current);          // a mark on the deck before doesn't move this one
+    marking.current = false;
   }, []);
+  const { id: historyId, open: openDeck, save, startNew, job, generating: loading, generate } = useToolSession<SavedFlashcardSession>("flashcards", documentId, restoreSessionId, (saved) => {
+    if (!saved.cards?.length) return false;
+    lay(saved);
+    setTopic(saved.topic || "");
+    setShowHistory(false);
+    return true;
+  });
+  const sessionId = documentId ?? historyId;
 
-  // Auto-save progress on every card flip/result
+  // Kept as it goes: it reopens here, on this card.
   useEffect(() => {
     if (!cards.length || !topic) return;
-    saveSessionData(
-      historyId,
-      "flashcards",
-      `${topic}, ${currentIndex + 1}/${cards.length}`,
-      { cards, results, currentIndex, topic } as SavedFlashcardSession,
-      topic
-    );
-    rememberSession("flashcards", documentId, historyId);  // reopens here, on this card, next time
-  }, [results, currentIndex, cards, topic, historyId, documentId]);
+    save({ topic, preview: `${topic}, ${currentIndex + 1}/${cards.length}`, data: { cards: deck, round, results, currentIndex, topic, rewards: pendingRewards } });
+  }, [results, currentIndex, cards.length, deck, round, topic, save, pendingRewards]);
 
-  // Missed questions from the arena and quizzes, as a ready-made deck ("Study scrolls"). ?review=1 opens it at once.
+  // Missed questions from the arena and quizzes, as a ready-made deck ("Study scrolls").
   const [reviewDeck, setReviewDeck] = useState<ReviewCard[]>([]);
+  const [openMissed] = useState(startMissed);
   useEffect(() => {
     if (!documentId) return;
     let alive = true;
-    fetchReviewDeck(documentId).then((deck) => {
+    fetchReviewDeck(documentId).then((found) => {
       if (!alive) return;
-      setReviewDeck(deck);
-      if (deck.length && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("review") === "1") startReview(deck);
+      setReviewDeck(found);
+      if (openMissed) startReview(found);
     }).catch(() => { /* optional */ });
     return () => { alive = false; };
   }, [documentId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const startReview = (deck: ReviewCard[] = reviewDeck) => {
-    if (!deck.length) return;
-    setCards(deck.map((c, i) => ({
-      id: i + 1, front: c.front, back: c.explanation ? `${c.back}\n\n${c.explanation}` : c.back,
-      topic: c.concept, difficulty: (c.difficulty === "easy" || c.difficulty === "hard" ? c.difficulty : "medium") as Card["difficulty"],
-    })));
+  const startReview = (missed: ReviewCard[] = reviewDeck) => {
+    if (!missed.length) return;
+    startNew();
     setTopic("Missed questions");
-    setHistoryId(crypto.randomUUID());
-    setCurrentIndex(0); setFlipped(false); setResults({}); setDone(false); setPendingRewards(null);
+    lay({ cards: missed.map((c, i) => ({
+      id: i + 1, front: c.front, back: c.explanation ? `${c.back}\n\n${c.explanation}` : c.back,
+      topic: c.concept, difficulty: c.difficulty === "easy" || c.difficulty === "hard" ? c.difficulty : "medium",
+    })) });
   };
 
-  // Writing a deck carries on when you leave this screen (lib/study/background.ts): the job saves it as a new deck in
-  // History and remembers it as this tool's open deck; this view opens it when it finishes (now, or when you return).
-  const job = useJob("flashcards", documentId);
-  const loading = job?.status === "running";
-  const handleGenerate = async () => {
-    if (!topic.trim()) { toast.error("Enter a topic first"); return; }
-    const scope = documentId, t = topic.trim(), n = numCards;
-    startJob("flashcards", scope, t, async () => {
-      const data = await generateFlashcards(t, sessionId, n);
-      if (!data?.cards?.length) throw new NothingMade("No flashcards generated. Make sure a PDF is uploaded.");
-      const id = crypto.randomUUID();                       // a new deck is a new History entry
-      saveSessionData(id, "flashcards", `${t}, 1/${data.cards.length}`,
-        { cards: data.cards, results: {}, currentIndex: 0, topic: t, rewards: data.rewards?.ok ? data.rewards : null } as SavedFlashcardSession, t);
-      rememberSession("flashcards", scope, id);
-      return id;
+  const handleGenerate = () => {
+    const wanted = topic.trim(), count = numCards;
+    if (!wanted) { toast.error("Enter a topic first"); return; }
+    generate(wanted, async () => {
+      const made = await generateFlashcards(wanted, sessionId, count);
+      if (!made?.cards?.length) return null;
+      return { preview: `${wanted}, 1/${made.cards.length}`, topic: wanted,
+        data: { cards: made.cards, results: {}, currentIndex: 0, topic: wanted, rewards: made.rewards?.ok ? made.rewards : null } };
     }, {
-      onError: (e) => jobErrorToast(e, toast, handleGenerate),
-      ready: (label) => toast.success(`Your flashcards on “${label}” are ready. Open Flashcards to study them.`),
+      nothing: "No flashcards generated. Make sure a PDF is uploaded.",
+      ready: `Your flashcards on “${wanted}” are ready. Open Flashcards to study them.`,
+      retry: handleGenerate,
     });
   };
-  useEffect(() => {
-    if (job?.status === "done" && job.sessionId) { openDeck(job.sessionId); clearJob("flashcards", documentId); }
-    else if (job?.status === "failed") clearJob("flashcards", documentId);
-  }, [job?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flip = () => setFlipped((f) => !f);
 
   // Fire reward toast when deck is finished
   useEffect(() => {
     if (done && pendingRewards) {
-      toast.success(`+${pendingRewards.xp_gained} XP | +${pendingRewards.coins_gained} Coins`, { icon: "🃏" });
-      announceAchievements((pendingRewards as { new_achievements?: { id: string; name: string; description?: string }[] }).new_achievements);
-      refreshIfStale(5_000);
+      celebrate(pendingRewards);
       setPendingRewards(null);
     }
-  }, [done, pendingRewards, refreshIfStale]);
+  }, [done, pendingRewards, celebrate]);
 
   // One mark per card: a swipe plus a click (or a double click) during the short advance must not count twice or skip.
-  const marking = useRef(false);
-  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (advanceTimer.current) clearTimeout(advanceTimer.current); }, []);
   const markResult = (result: "correct" | "wrong") => {
     const card = cards[currentIndex];
@@ -165,7 +155,6 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
     marking.current = true;
     setResults((r) => ({ ...r, [card.id]: result }));
     if (sessionId) reviewFlashcard(sessionId, card.topic || topic, result === "correct", { front: card.front, back: card.back });
-    // Auto-advance
     const last = currentIndex >= cards.length - 1;
     advanceTimer.current = setTimeout(() => {
       marking.current = false;
@@ -180,41 +169,39 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
   };
 
   const next = () => {
+    if (marking.current) return;                                            // (the mark is moving on already)
     if (currentIndex < cards.length - 1) { setCurrentIndex((i) => i + 1); setFlipped(false); }
   };
   const prev = () => {
+    if (marking.current) return;
     if (currentIndex > 0) { setCurrentIndex((i) => i - 1); setFlipped(false); }
   };
 
   const shuffle = useCallback(() => {
-    setCards((c) => [...c].sort(() => Math.random() - 0.5));
+    setDeck((c) => c.toSorted(() => Math.random() - 0.5));
     setCurrentIndex(0); setFlipped(false); setResults({});
   }, []);
 
-  const newTopic = () => { forgetSession("flashcards", documentId); setCards([]); setDone(false); setTopic(""); };
-  const restart = () => { setCurrentIndex(0); setFlipped(false); setResults({}); setDone(false); };
+  const newTopic = () => { startNew(); lay({ cards: [] }); setTopic(""); };
+  const restart = (only: number[] | null = null) => { setRound(only); setCurrentIndex(0); setFlipped(false); setResults({}); setDone(false); };
 
   const restartWrong = () => {
-    const wrong = cards.filter((c) => results[c.id] === "wrong");
-    if (!wrong.length) { toast.info("No wrong answers to review!"); return; }
-    setCards(wrong);
-    setCurrentIndex(0); setFlipped(false); setResults({}); setDone(false);
+    const missed = cards.filter((c) => results[c.id] === "wrong").map((c) => c.id);
+    if (missed.length) restart(missed);
   };
 
   // "Add deck to review": every card of this deck joins the spaced-repetition queue (ones already there stay as they are).
   const [adding, setAdding] = useState(false);
-  const [addedToReview, setAddedToReview] = useState(false);
   const addDeckToReview = async () => {
     if (!sessionId || !cards.length || adding) return;
     setAdding(true);
     try {
-      const r = await addToReview(sessionId, cards.map((c) => ({ front: c.front, back: c.back, concept: c.topic || topic })));
+      const r = await addToReview(sessionId, deck.map((c) => ({ front: c.front, back: c.back, concept: c.topic || topic })));
       useReview.getState().setStats(r.stats);
       setAddedToReview(true);
       toast.success(r.added ? `${r.added} ${r.added === 1 ? "card" : "cards"} added to your review queue` : "These cards are already in your review queue");
     } catch (e) {
-      if (e instanceof ApiError && e.code === "feature_locked") toast.info(e.message);
-      else toast.apiError(e);
+      if (lockedPlan(e)) toast.info((e as Error).message); else toast.apiError(e);
     } finally {
       setAdding(false);
     }
@@ -226,44 +213,19 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
   const card = cards[currentIndex];
   const reviewing = cards.length > 0 && !done;
 
-  // Keyboard: Space flips the card, ← / → move between cards. (Not while a field has the keyboard, and Space on a
-  // focused button does what that button does.)
   const cardRef = useRef<HTMLDivElement>(null);
   // Swipe: the card follows the pointer horizontally, leans as it goes, and stamps "Got it" / "Missed" as it nears the edge.
-  const dragX = useMotionValue(0);
-  const dragRotate = useTransform(dragX, [-240, 240], [-14, 14]);
-  const yesOpacity = useTransform(dragX, [20, 120], [0, 1]);
-  const noOpacity = useTransform(dragX, [-120, -20], [1, 0]);
-  const dragged = useRef(false);
-  useEffect(() => {
-    if (!reviewing) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (shortcutBlocked(e)) return;
-      const t = e.target as HTMLElement | null;
-      const tag = t?.tagName ?? "";
-      if (e.key === " " || e.key === "Spacebar") {
-        if (t && t !== cardRef.current && /^(BUTTON|A|SUMMARY)$/.test(tag)) return;   // a focused button keeps its own Space
-        e.preventDefault();
-        flip();
-      } else if (e.key === "Enter" && t === cardRef.current) {
-        e.preventDefault();
-        flip();
-      } else if (e.key === "ArrowRight") { e.preventDefault(); next(); }
-      else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+  const swipe = useSwipe({ enabled: flipped, tilt: 14, onRight: () => markResult("correct"), onLeft: () => markResult("wrong") });
+  useKeys(reviewing ? { Enter: flip, ArrowRight: next, ArrowLeft: prev } : {});
 
   const difficultyTone = { easy: "success", medium: "warning", hard: "danger" } as const;
 
-  // ── Setup screen ──────────────────────────────────────────────────────────
   if (!cards.length) {
     return (
       <div className="flex h-full overflow-hidden">
         {showHistory && (
           <HistoryPanel
-            activeMode="flashcards"
+            tool="flashcards" documentId={documentId}
             onSelect={(id) => openDeck(id)}
             onNew={() => setShowHistory(false)}
             onClose={() => setShowHistory(false)}
@@ -285,7 +247,7 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
                 <Writing what="flashcards" topic={job.label} startedAt={job.startedAt}
                     steps={["Finding the passages about it in your PDFs…", "Picking what's worth remembering…", "Writing the cards…", "Almost done…"]} />
               )}
-              <form hidden={loading} className="study-card space-y-5" onSubmit={(e) => { e.preventDefault(); void handleGenerate(); }}>
+              <form hidden={loading} className="study-card space-y-5" onSubmit={(e) => { e.preventDefault(); handleGenerate(); }}>
                 <Input label="Topic" value={topic} onChange={(e) => setTopic(e.target.value)}
                        placeholder="e.g. Machine learning, The French Revolution" />
                 <CountField id="card-count" label="Cards" value={numCards} min={5} max={30} onChange={setNumCards}
@@ -309,7 +271,6 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
     );
   }
 
-  // ── Done screen ───────────────────────────────────────────────────────────
   if (done) {
     const accuracy = Math.round((correct / cards.length) * 100);
     return (
@@ -326,7 +287,7 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
 
           <div className="flex flex-col gap-3">
             {wrong > 0 && <Button variant="primary" block onClick={restartWrong}>Review {wrong} missed {wrong === 1 ? "card" : "cards"}</Button>}
-            <Button variant={wrong > 0 ? "secondary" : "primary"} block onClick={restart}><RotateCcw size={16} aria-hidden="true" />Restart all</Button>
+            <Button variant={wrong > 0 ? "secondary" : "primary"} block onClick={() => restart()}><RotateCcw size={16} aria-hidden="true" />Restart all</Button>
             {addedToReview
               ? <ButtonLink block href={ROUTES.studyTab("review", undefined, documentId)}><Repeat size={16} aria-hidden="true" />Open your review queue</ButtonLink>
               : <Button block onClick={() => void addDeckToReview()} loading={adding}><Repeat size={16} aria-hidden="true" />Add deck to review</Button>}
@@ -337,7 +298,6 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
     );
   }
 
-  // ── Card screen ───────────────────────────────────────────────────────────
   const cardResult = results[card.id];
 
   return (
@@ -345,7 +305,7 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
       <div className="ws-pane flex flex-col flex-1 min-w-0 overflow-hidden">
         <StudyToolbar title="Flashcards" subtitle={topic} onNew={newTopic} newLabel="New topic">
           <Button size="sm" icon onClick={shuffle} aria-label="Shuffle" title="Shuffle"><Shuffle size={16} /></Button>
-          <Button size="sm" icon onClick={restart} aria-label="Restart" title="Restart"><RotateCcw size={16} /></Button>
+          <Button size="sm" icon onClick={() => restart()} aria-label="Restart" title="Restart"><RotateCcw size={16} /></Button>
           <Button size="sm" icon onClick={() => void addDeckToReview()} loading={adding} disabled={addedToReview}
                   aria-label="Add deck to review" title={addedToReview ? "In your review queue" : "Add deck to review"}><Repeat size={16} /></Button>
         </StudyToolbar>
@@ -364,18 +324,11 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
             {/* The card: one focusable control; Space / Enter / click turn it over. Once the answer shows it can be
                 flung right ("got it") or left ("missed it") - the buttons below do the same. */}
             <motion.div
-              ref={cardRef} role="button" tabIndex={0} onClick={() => { if (!dragged.current) flip(); }}
+              ref={cardRef} role="button" tabIndex={0} onClick={() => { if (!swipe.wasDrag()) flip(); }}
               aria-pressed={flipped}
               aria-label={flipped ? `Answer: ${card.back}. Press Space to see the question` : `Question: ${card.front}. Press Space to reveal the answer`}
               className="fc-stage cursor-pointer select-none rounded-[var(--radius-xl)] touch-pan-y"
-              drag={flipped ? "x" : false} dragSnapToOrigin dragElastic={0.6}
-              style={{ x: dragX, rotate: dragRotate }}
-              onDragStart={() => { dragged.current = true; }}
-              onDragEnd={(_, info) => {
-                setTimeout(() => { dragged.current = false; }, 0);
-                if (info.offset.x > 120) markResult("correct");
-                else if (info.offset.x < -120) markResult("wrong");
-              }}
+              {...swipe.props} style={swipe.style}
               initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
               key={card.id}
               transition={SPRING.card}
@@ -398,8 +351,8 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
                   )}
                 </div>
                 <div aria-hidden={!flipped} className="fc-face fc-face--back">
-                  <motion.span className="fc-stamp fc-stamp--yes" style={{ opacity: yesOpacity }} aria-hidden="true">Know it</motion.span>
-                  <motion.span className="fc-stamp fc-stamp--no" style={{ opacity: noOpacity }} aria-hidden="true">Again</motion.span>
+                  <motion.span className="fc-stamp fc-stamp--yes" style={{ opacity: swipe.right }} aria-hidden="true">Know it</motion.span>
+                  <motion.span className="fc-stamp fc-stamp--no" style={{ opacity: swipe.left }} aria-hidden="true">Again</motion.span>
                   <div className="fc-meta mb-4">Answer: drag → got it, ← missed</div>
                   <p className="text-center text-lg leading-[1.65] text-fg whitespace-pre-line">{card.back}</p>
                 </div>

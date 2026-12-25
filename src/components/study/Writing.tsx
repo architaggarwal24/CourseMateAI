@@ -1,21 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Skeleton } from "@/components/ui";
-
-/** Elapsed whole seconds since `since`, ticking once a second. */
-function useSeconds(since: number) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  return Math.max(0, Math.floor((now - since) / 1000));
-}
+import { useSecondsSince } from "@/hooks/useClock";
 
 /**
  * What a Study tool shows while the AI writes (notes, a quiz, flashcards): what is being written, a calm page of
  * lines filling in, the time so far, and that it keeps going if you leave. Flat: no gradients or glows.
  */
 export default function Writing({ what, topic, startedAt, steps }: { what: string; topic: string; startedAt: number; steps: string[] }) {
-  const s = useSeconds(startedAt);
+  const s = useSecondsSince(startedAt);
   // the form it replaces was taller: bring the panel into view (a phone was scrolled down to the button)
   const box = useRef<HTMLElement>(null);
   useEffect(() => { box.current?.scrollIntoView?.({ block: "nearest" }); }, []);

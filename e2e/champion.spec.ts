@@ -1,13 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockApi } from "./fixtures/api";
-import { settle } from "./helpers";
+import { axeClean, settle } from "./helpers";
 
-// The pixel champion is the avatar everywhere (Phase 3, Stage 1): picked in the Champion tab, saved on the account,
+// The pixel champion is the avatar everywhere: picked in the Champion tab, saved on the account,
 // drawn in the Hero header, the sidebar menu, the shop and the inventory; old Avatar / Hero Forge links land here.
 
 const roster = (page: Page) => page.getByRole("radiogroup", { name: "Choose your champion" });
-/** The champion on top of every play page: the Hero panel's on a desktop (two worlds), the Hero header's on a phone. */
+/** The champion on top of every play page: the Hero panel's on a desktop, the Hero header's on a phone. */
 const header = (page: Page) => page.locator('[data-testid="hero-panel-stage"] canvas[role="img"], [data-testid="hero-header-champion"]').filter({ visible: true }).first();
 const headerChampion = (page: Page, id: string) => page.locator(`[data-testid="hero-panel-stage"][data-champion="${id}"], [data-testid="hero-header-champion"] .champ-avatar[data-champion="${id}"]`).filter({ visible: true }).first();
 
@@ -23,10 +23,10 @@ test("choosing a champion saves it on the account and every avatar shows it", as
   expect((await saved).postDataJSON()).toEqual({ champion_id: "mira" });
   await expect(header(page)).toHaveAttribute("aria-label", /^Your champion, Mira/);
   await expect(headerChampion(page, "mira")).toBeVisible();
-  // the picked champion's kit and mastery skins follow the pick (Phase 3 Stage 2)
+  // the picked champion's kit and mastery skins follow the pick
   await expect(page.getByTestId("champion-kit")).toContainText("Passive: Quiet Study");
   await expect(page.getByRole("list", { name: "Mira's mastery skins" }).getByRole("listitem")).toHaveCount(3);
-  // Phase 1: the weakness, and the mastery % (its challenges are on the Mastery tab)
+  // the weakness, and the mastery % (its challenges are on the Mastery tab)
   await expect(page.getByTestId("champion-weakness")).toContainText("Weakness: Quiet Study Flaw");
   await expect(page.getByTestId("champion-kit")).toContainText("0%Mira's mastery");
 
@@ -75,9 +75,7 @@ test("the champion's sprites are painted, and the Champion tab passes axe", asyn
   })).toBeGreaterThan(400);
   // the same bar as e2e/axe.spec.ts: no serious or critical findings
   await settle(page);
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
-  const blocking = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-  expect(blocking.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+  await axeClean(page, "the champion screen");
 });
 
 /** The preview canvas, sampled a few times over one idle cycle: how many different pictures it showed. */
@@ -109,7 +107,7 @@ test("without reduced motion the champion idles (the frames change)", async ({ p
   expect(await distinctFrames(page)).toBeGreaterThan(1);
 });
 
-// Stage C1: champions join through the Bestiary (and Thorne at level 25), each with a ceremony.
+// Champions join through the Bestiary (and Thorne at level 25), each with a ceremony.
 test("a locked champion is a silhouette that says what brings them, and can't be picked", async ({ page }) => {
   await mockApi(page);
   await page.goto("/champion?tab=champion");
@@ -214,7 +212,7 @@ test("the forge: gear XP, materials and an upgrade", async ({ page }) => {
   expect(unanswered).toEqual([]);
 });
 
-test("two worlds: Study's portal opens the Hero world, whose own panel holds the play pages and the way back", async ({ page }, info) => {
+test("Study's portal opens the Hero world, whose own panel holds the play pages and the way back", async ({ page }, info) => {
   test.skip(info.project.name.startsWith("mobile"), "the side panel is desktop only (phones: the Hero tab bar)");
   const { unanswered } = await mockApi(page);
   await page.goto("/today");

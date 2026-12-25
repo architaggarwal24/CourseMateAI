@@ -26,7 +26,7 @@ describe("what the pixel stage plays for a verdict", () => {
   });
 });
 
-// ── Phase 3 Stage 2: mechanic and kit beats ─────────────────────────────────────────────────────────────────────
+// ── mechanic and kit beats ─────────────────────────────────────────────────────────────────────
 const mech = (...types: string[]) => ({ id: "x", events: types.map((type) => ({ type, text: type })), boss_healed: 0, damage: 0, hearts: 0, focus: 0, shield: 0, illusion_picked: false, hud: null });
 const kit = (...types: string[]) => ({ events: types.map((type) => ({ type, text: type })), refund: 0, hud: null as never });
 const effects = (beats: ReturnType<typeof beatsFor>) => beats.map((b) => (b.kind === "mechanic" ? `fx:${b.effect}` : b.kind));

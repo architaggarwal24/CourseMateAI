@@ -12,14 +12,12 @@ import { TurnstileSlot } from "./TurnstileSlot";
  * sends one); otherwise the first button sends it. Verifying signs nobody in: `onVerified` signs in with the password
  * (and may throw an Error whose message is shown here). `password` goes with the code on a first verification.
  */
-export default function VerifyEmailStep({ email, password, sent = true, onVerified, onSkip }: {
+export default function VerifyEmailStep({ email, password, sent = true, onVerified }: {
   email: string;
   /** The password chosen at sign-up or typed at sign-in (needed to verify an account that has one). */
   password?: string;
   sent?: boolean;
   onVerified: () => void | Promise<void>;
-  /** Shown when the server doesn't insist on a verified email. */
-  onSkip?: () => void;
 }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -62,7 +60,6 @@ export default function VerifyEmailStep({ email, password, sent = true, onVerifi
         <Button variant={hasCode ? "ghost" : "primary"} onClick={() => void send()} disabled={busy}>
           {hasCode ? "Send a new code" : "Send me a code"}
         </Button>
-        {onSkip && <Button variant="ghost" onClick={onSkip} disabled={busy}>Later</Button>}
       </div>
     </form>
   );

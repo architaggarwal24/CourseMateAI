@@ -1,12 +1,11 @@
 /** @vitest-environment node */
-// Cloudflare Turnstile on the auth routes (security audit run 2 follow-up): with TURNSTILE_SECRET_KEY set, sign-up,
+// Cloudflare Turnstile on the auth routes: with TURNSTILE_SECRET_KEY set, sign-up,
 // sign-in and password-reset requests need a token Cloudflare accepts; other routes and a server without the secret
 // are unchanged. Cloudflare's siteverify is faked here; nothing leaves the test.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localPlatform, type LocalPlatform } from "../test/platform";
 import { Browser, fakeMailer, json, SETTINGS, testAuth } from "../test/auth-helpers";
-import { CAPTCHA_PATHS, turnstileSiteKey } from "./index";
-import { CAPTCHA_PATHS as CLIENT_PATHS } from "@/lib/auth/captcha";
+import { turnstileSiteKey } from "./index";
 
 let p: LocalPlatform;
 beforeEach(async () => { p = await localPlatform(); }, 60_000);
@@ -64,7 +63,7 @@ describe("Turnstile on the auth routes", () => {
     expect((await auth.handler(req("/api/auth/sign-in/username", { username: "botperson", password: SIGN_UP.password }))).status).toBe(400);
     expect((await auth.handler(req("/api/auth/email-otp/request-password-reset", { email: SIGN_UP.email }))).status).toBe(400);
     expect((await auth.handler(req("/api/auth/email-otp/request-password-reset", { email: SIGN_UP.email }, "good"))).status).toBe(200);
-    // every other door that mails a code to a named address asks too (audit run 3)
+    // every other door that mails a code to a named address asks too
     expect((await auth.handler(req("/api/auth/email-otp/send-verification-otp", { email: SIGN_UP.email, type: "email-verification" }))).status).toBe(400);
     expect((await auth.handler(req("/api/auth/email-otp/send-verification-otp", { email: SIGN_UP.email, type: "email-verification" }, "good"))).status).toBe(200);
     expect((await auth.handler(req("/api/auth/send-verification-email", { email: SIGN_UP.email }))).status).toBe(400);
@@ -74,9 +73,5 @@ describe("Turnstile on the auth routes", () => {
     expect((await json(reset)).code).toBe("INVALID_OTP_TYPE");
     // a route that isn't guarded doesn't ask
     expect((await auth.handler(new Browser().request("/api/auth/get-session", { method: "GET" }))).status).toBe(200);
-  });
-
-  it("the browser guards the same paths as the server", () => {
-    expect([...CLIENT_PATHS].sort()).toEqual([...CAPTCHA_PATHS].sort());
   });
 });

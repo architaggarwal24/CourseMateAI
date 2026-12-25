@@ -1,14 +1,13 @@
 import Link from "next/link";
-import { SITE_LINKS, SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
+import { SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import "@/components/landing/landing.css";
 import "./legal.css";
 
-// The public policy pages: Terms, Privacy, Refunds. No sign-in needed. They wear the public site's header and footer
-// (Stage 9), with a small switcher between the three policies above the text.
+// The public policy pages: Terms, Privacy, Refunds. No sign-in needed. They wear the public site's header and footer, with a small switcher between the three policies above the text.
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="landing night">
-      <SiteHeader links={SITE_LINKS} />
+      <SiteHeader />
       <main id="main-content" tabIndex={-1} className="legal outline-none sheet">
         <nav className="legal__nav" aria-label="Policies">
           <Link href="/legal/terms">Terms</Link>

@@ -1,5 +1,4 @@
-// The Trash (data-loss safety, after the BreakingBreach "Protect your app from data loss" checklist: controls 11, 17,
-// 18). Deleting a PDF or a course moves it here for TRASH_DAYS; it can be restored until then, or deleted for good.
+// The Trash. Deleting a PDF or a course moves it here for TRASH_DAYS; it can be restored until then, or deleted for good.
 //
 // A trashed item leaves the live tables (documents / courses) entirely, so every other query keeps working without
 // knowing the Trash exists. What it needs to come back is kept beside it:
@@ -7,13 +6,16 @@
 //             where they are until it is deleted for good
 //   a course  its row and its list of PDFs (a PDF deleted since is simply left out on restore)
 // Moving in and out is one D1 batch (a transaction: all or nothing). Every move is written to deletion_log.
-import { and, count, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, count, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { CurrentUser, RequestContext } from "../context";
 import { conceptMaps, conceptMastery, courseDocuments, courses, deletionLog, documentChunks, documents, missedQuestions, quizBank, reviewItems, reviewLogs, trash, trashChunks } from "../db/schema";
+import { background } from "../env";
 import { HttpError } from "../http";
-import { limits, nowIso, planLimit, tierFor } from "../account/plans";
+import { limits, planLimit, tierFor } from "../plans";
 import { vectorId, type SearchDeps } from "../search";
-import { MAX_COURSES, r2Key } from "./limits";
+import { r2Key } from "./limits";
+import { DAY_MS, stamp } from "../time";
+import { courseHash, ownerHash } from "./hash";
 
 /** How long a deleted PDF or course can be restored. */
 const TRASH_DAYS = 30;
@@ -25,10 +27,10 @@ type CourseRow = typeof courses.$inferSelect;
 type TrashRow = typeof trash.$inferSelect;
 interface Link { course_id?: string; document_id?: string; position: number; added_at: string }
 
-const plusDays = (iso: string, days: number) => new Date(Date.parse(iso) + days * 86_400_000).toISOString();
-const daysLeft = (expiresAt: string, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 86_400_000));
+const plusDays = (iso: string, days: number) => new Date(Date.parse(iso) + days * DAY_MS).toISOString();
+const daysLeft = (expiresAt: string, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / DAY_MS));
 
-function logLine(userId: number, actorId: number, action: typeof deletionLog.$inferInsert["action"], kind: "document" | "course" | "account", itemId: string | null, itemName: string | null, at = nowIso()) {
+function logLine(userId: number, actorId: number, action: typeof deletionLog.$inferInsert["action"], kind: "document" | "course" | "account", itemId: string | null, itemName: string | null, at = stamp()) {
   return { userId, actorId, action, kind, itemId, itemName, at };
 }
 
@@ -42,7 +44,7 @@ export async function logDeletion(ctx: RequestContext, line: ReturnType<typeof l
 export { logLine };
 
 // ── into the Trash ─────────────────────────────────────────────────────────────────────────────────────────────
-export async function trashDocument(ctx: RequestContext, user: CurrentUser, row: DocumentRow, now = nowIso()) {
+export async function trashDocument(ctx: RequestContext, user: CurrentUser, row: DocumentRow, now = stamp()) {
   const links = await ctx.db.select().from(courseDocuments).where(eq(courseDocuments.documentId, row.id)).all();
   await ctx.db.batch([
     ctx.db.insert(trash).values({
@@ -59,7 +61,7 @@ export async function trashDocument(ctx: RequestContext, user: CurrentUser, row:
   ]);
 }
 
-export async function trashCourse(ctx: RequestContext, user: CurrentUser, row: CourseRow, now = nowIso()) {
+export async function trashCourse(ctx: RequestContext, user: CurrentUser, row: CourseRow, now = stamp()) {
   const links = await ctx.db.select().from(courseDocuments).where(eq(courseDocuments.courseId, row.id)).all();
   await ctx.db.batch([
     ctx.db.insert(trash).values({
@@ -74,8 +76,8 @@ export async function trashCourse(ctx: RequestContext, user: CurrentUser, row: C
 
 // ── what's in it ───────────────────────────────────────────────────────────────────────────────────────────────
 export async function listTrash(ctx: RequestContext, deps: SearchDeps | null, user: CurrentUser, now = new Date()) {
-  await purgeExpired(ctx, deps, user.id, now);
-  const rows = await ctx.db.select().from(trash).where(eq(trash.userId, user.id)).all();
+  background(() => purgeExpired(ctx, deps, now));
+  const rows = await ctx.db.select().from(trash).where(and(eq(trash.userId, user.id), gt(trash.expiresAt, now.toISOString()))).all();
   rows.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   return {
     days: TRASH_DAYS,
@@ -97,7 +99,7 @@ async function owned(ctx: RequestContext, user: CurrentUser, id: string): Promis
 }
 
 // ── back out ───────────────────────────────────────────────────────────────────────────────────────────────────
-export async function restoreFromTrash(ctx: RequestContext, user: CurrentUser, id: string, now = nowIso()) {
+export async function restoreFromTrash(ctx: RequestContext, user: CurrentUser, id: string, now = stamp()) {
   const r = await owned(ctx, user, id);
   const tier = await tierFor(ctx.db, user);
   const lim = limits(tier);
@@ -126,7 +128,7 @@ export async function restoreFromTrash(ctx: RequestContext, user: CurrentUser, i
       ctx.db.delete(trash).where(eq(trash.id, id)),
       ctx.db.insert(deletionLog).values(logLine(user.id, user.id, "restored", "document", id, r.name, now)),
     ]);
-    // Same as security fix #11 in startUpload (security audit run 1): parallel restores can all pass the count above,
+    // As in startUpload: parallel restores can all pass the count above,
     // so count again now that it is back, and send it back to the Trash (same expiry) if that went over. Racers for
     // the last slot may all be refused, but never all kept.
     const after = (await ctx.db.select({ n: count() }).from(documents).where(eq(documents.userId, user.id)).get())?.n ?? 0;
@@ -139,7 +141,7 @@ export async function restoreFromTrash(ctx: RequestContext, user: CurrentUser, i
   }
   const row = JSON.parse(r.row) as CourseRow;
   const n = (await ctx.db.select({ n: count() }).from(courses).where(eq(courses.userId, user.id)).get())?.n ?? 0;
-  const allowed = Math.min(MAX_COURSES, lim.courses);
+  const allowed = lim.courses;
   if (n >= allowed) {
     throw planLimit(tier, "courses", n, allowed, `Your plan holds ${allowed} courses and you have ${n}. Delete one first, or upgrade.`);
   }
@@ -163,15 +165,20 @@ export async function restoreFromTrash(ctx: RequestContext, user: CurrentUser, i
   return { ok: true, kind: "course" as const, id, name: r.name, documents: back.length };
 }
 
+/** What a document keeps outside the database: its search index and its PDF. */
+export async function dropFiles(ctx: RequestContext, deps: SearchDeps | null, row: DocumentRow) {
+  if (row.chunks > 0 && deps) await deps.vectors.deleteByIds(Array.from({ length: row.chunks }, (_, i) => vectorId(row.id, i)));
+  if (row.pdfStored) await ctx.env.FILES.delete(r2Key(row.userId, row.id));
+}
+
 // ── gone for good ──────────────────────────────────────────────────────────────────────────────────────────────
 async function destroy(ctx: RequestContext, deps: SearchDeps | null, r: TrashRow, actorId: number, action: "purged" | "expired") {
   if (r.kind === "document") {
     const row = JSON.parse(r.row) as DocumentRow;
-    if (row.chunks > 0 && deps) await deps.vectors.deleteByIds(Array.from({ length: row.chunks }, (_, i) => vectorId(row.id, i)));
-    if (row.pdfStored) await ctx.env.FILES.delete(r2Key(row.userId, row.id));
+    await dropFiles(ctx, deps, row);
     await forgetStudyData(ctx, r.userId, r.id, row.fileHash);
   } else if (r.kind === "course") {
-    await forgetStudyData(ctx, r.userId, r.id, `course:${r.id}`);   // what was learned over the whole course (audit run 3)
+    await forgetStudyData(ctx, r.userId, r.id, courseHash(r.id));   // what was learned over the whole course
   }
   await ctx.db.batch([
     ctx.db.delete(trashChunks).where(eq(trashChunks.documentId, r.id)),
@@ -181,7 +188,7 @@ async function destroy(ctx: RequestContext, deps: SearchDeps | null, r: TrashRow
 }
 
 /**
- * What was learned from a document goes with it for good (audit run 2): its saved quiz questions, review cards and
+ * What was learned from a document goes with it for good: its saved quiz questions, review cards and
  * their grades, missed questions, concept counts and concept map. Kept when the same file is still in another of the
  * account's documents (live or in the Trash), since those share it. Scores, exam results and expedition runs stay:
  * they are the player's history, not the document's content.
@@ -199,7 +206,7 @@ async function forgetStudyData(ctx: RequestContext, userId: number, docId: strin
     ctx.db.delete(quizBank).where(and(eq(quizBank.userId, userId), eq(quizBank.docHash, hash))),
     ctx.db.delete(conceptMastery).where(and(eq(conceptMastery.userId, userId), eq(conceptMastery.docHash, hash))),
     ctx.db.delete(missedQuestions).where(and(eq(missedQuestions.userId, userId), eq(missedQuestions.docHash, hash))),
-    ctx.db.delete(conceptMaps).where(eq(conceptMaps.docHash, `u${userId}:${hash}`)),   // concept-map.ts mapKey
+    ctx.db.delete(conceptMaps).where(eq(conceptMaps.docHash, ownerHash(userId, hash))),
   ]);
 }
 
@@ -209,19 +216,18 @@ export async function deleteForever(ctx: RequestContext, deps: SearchDeps | null
   return { ok: true };
 }
 
-/** Items past their 30 days are deleted for good (on any visit to the Trash, and before a new upload). */
-export async function purgeExpired(ctx: RequestContext, deps: SearchDeps | null, userId: number, now = new Date()) {
-  const old = await ctx.db.select().from(trash).where(and(eq(trash.userId, userId), lt(trash.expiresAt, now.toISOString()))).all();
-  for (const r of old) await destroy(ctx, deps, r, userId, "expired");
+/** At most this many a time: each is a few calls to the file store and the search index. */
+const PURGE_BATCH = 5;
+/** Items past their 30 days are deleted for good, whoever's they are: every upload, delete and visit to the Trash does a
+ *  few in the background (the person who left them may never come back). */
+export async function purgeExpired(ctx: RequestContext, deps: SearchDeps | null, now = new Date()) {
+  const old = await ctx.db.select().from(trash).where(lt(trash.expiresAt, now.toISOString())).orderBy(trash.expiresAt).limit(PURGE_BATCH).all();
+  for (const r of old) await destroy(ctx, deps, r, r.userId, "expired");
   return old.length;
 }
 
 /** An account being deleted: its trashed PDFs' files and vectors too (the rows go with the account). */
 export async function purgeTrashFiles(ctx: RequestContext, deps: SearchDeps | null, userId: number) {
   const rows = await ctx.db.select().from(trash).where(and(eq(trash.userId, userId), eq(trash.kind, "document"))).all();
-  for (const r of rows) {
-    const row = JSON.parse(r.row) as DocumentRow;
-    if (row.chunks > 0 && deps) await deps.vectors.deleteByIds(Array.from({ length: row.chunks }, (_, i) => vectorId(row.id, i)));
-    if (row.pdfStored) await ctx.env.FILES.delete(r2Key(row.userId, row.id));
-  }
+  for (const r of rows) await dropFiles(ctx, deps, JSON.parse(r.row) as DocumentRow);
 }

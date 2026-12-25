@@ -1,4 +1,3 @@
-// Shop: unequip.
 import { requirePlayer } from "@/server/game/player";
 import { unequip } from "@/server/game/shop";
 import { rateLimit, readJson } from "@/server/http";

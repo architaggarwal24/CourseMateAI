@@ -3,7 +3,7 @@
 import { useLayoutEffect } from "react";
 import { lookFonts } from "@/fonts/looks";
 import { useLook } from "@/hooks/useLook";
-import { roomVars } from "@/lib/looks/room";
+import { LAMPLIGHT, roomVars } from "@/lib/looks/room";
 import { useRoom, useSky } from "./useRoom";
 import "./tokens.css";
 import "./skin.css";
@@ -28,7 +28,7 @@ export default function Dress() {
     // the phone browser's own bar takes the wall's colour
     const bars = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')], was = bars.map((m) => m.content);
     const wall = getComputedStyle(h).getPropertyValue("--room-wall").trim();
-    for (const m of bars) m.content = /^#[0-9a-f]{6}$/i.test(wall) ? wall : "#26346b";
+    for (const m of bars) m.content = /^#[0-9a-f]{6}$/i.test(wall) ? wall : LAMPLIGHT.wall;
     return () => {
       bars.forEach((m, i) => { m.content = was[i]; }); for (const k in worn) delete h.dataset[k]; h.classList.remove(...lookFonts); for (const [k] of css) h.style.removeProperty(k);
     };

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import LoreTip from "@/components/fx/LoreTip";
+import { useSecondsSince } from "@/hooks/useClock";
 
 /**
  * Waiting while a fight is prepared: the server writes the whole fight's questions from the PDF before it starts (so
@@ -17,12 +17,7 @@ const STEPS = [
 ];
 
 export default function ForgingWait({ preparing = true }: { preparing?: boolean }) {
-  const [secs, setSecs] = useState(0);
-  useEffect(() => {
-    const start = Date.now();
-    const t = setInterval(() => setSecs(Math.floor((Date.now() - start) / 1000)), 1000);
-    return () => clearInterval(t);
-  }, []);
+  const secs = useSecondsSince();
   const text = preparing ? STEPS.findLast((s) => secs >= s.at)!.text : "The boss is choosing its next question…";
   return (
     <div className="arena-wait" role="status" aria-live="polite">

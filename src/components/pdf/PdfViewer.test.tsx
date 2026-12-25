@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { frame, json, sseBody, urlOf } from "@/test/sse";
+import { frame, json, sseBody } from "@/test/sse";
 
 const sessionUploads = vi.hoisted(() => ({ upload: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { user_id: 1 } }) }));
 vi.mock("@/hooks/useHUD", () => ({ useHUDStore: (sel: (s: unknown) => unknown) => sel({ refreshIfStale: vi.fn(), refresh: vi.fn() }) }));
-vi.mock("@/hooks/useSessions", () => ({
+vi.mock("@/hooks/useDocuments", () => ({
   useDocument: () => ({ document: { id: "d1", filename: "bio.pdf", status: "ready" }, loaded: true }),
-  useSessionStore: (sel: (s: unknown) => unknown) => sel({ uploadDocument: sessionUploads.upload }),
+  useDocumentStore: (sel: (s: unknown) => unknown) => sel({ uploadDocument: sessionUploads.upload }),
 }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<typeof import("@/components/ui/Toast")>()),
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<typeof import("@/lib/toast")>()),
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn() } }));
 const pdfjs = vi.hoisted(() => ({ opened: [] as unknown[] }));
 vi.mock("@/lib/study/pdf", async (orig) => ({
@@ -32,13 +32,13 @@ const CITES = [
 
 function server(file: () => Response) {
   const log: string[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-    const path = new URL(urlOf(input)).pathname;
+  vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+    const path = new URL(req.url).pathname;
     log.push(path);
     if (path.endsWith("/chat/stream")) {
       const b = sseBody();
       b.push(frame("token", { text: "ATP comes from mitochondria [1], bonds from electrons [2]." }));
-      b.push(frame("sources", { mode: "chat", sources: ["bio.pdf, p.4", "chem.pdf, p.2"], citations: CITES, blocked: false,
+      b.push(frame("sources", { mode: "chat", sources: ["bio.pdf, p.4", "chem.pdf, p.2"], citations: CITES,
                                 needs_clarification: false, rewards: null }));
       b.close();
       return new Response(b.stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
@@ -93,7 +93,7 @@ describe("page-linked citations", () => {
   });
 
   it("a plan without the viewer is told so, with the passage", async () => {
-    server(() => json(403, { error: { code: "feature_locked", message: "Sage.", action: null, details: {} } }));
+    server(() => json(403, { error: { code: "feature_locked", message: "Sage.", action: "plans", details: { feature: "pdf_viewer", required_tier_name: "Sage" } } }));
     render(<ChatView documentId="d1" />);
     await ask("ATP?");
     fireEvent.click(screen.getByRole("button", { name: "Source 1" }));
@@ -110,7 +110,7 @@ describe("page-linked citations", () => {
     expect(pdfjs.opened).toEqual([]);
   });
 
-  // audit run 14's note: the server says what kind of file it is (doc_format); the name is only a fallback for
+  // The server says what kind of file it is (doc_format); the name is only a fallback for
   // answers saved before the field existed
   it("goes by the server's format, not by the file's name", async () => {
     const log = server(() => json(500, {}));

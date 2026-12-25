@@ -2,7 +2,7 @@
 
 import { useRef, type ReactNode } from "react";
 import { motion, useMotionValue, useSpring } from "motion/react";
-import { reducedMotion } from "./motion";
+import { reducedMotion } from "../../lib/motion";
 
 /**
  * Pulls its child a little towards the pointer while hovered, then springs back. `strength` is the share of the

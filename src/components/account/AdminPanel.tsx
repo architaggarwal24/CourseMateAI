@@ -1,10 +1,11 @@
 "use client";
 
-// Account -> Admin (Stage 4.1): find any account and give it any plan, for some days or for good; ban and unban;
+// Account -> Admin: find any account and give it any plan, for some days or for good; ban and unban;
 // make admins (the owner only); invite codes that grant a plan. Server rules: src/server/account/admin.ts.
 import { useCallback, useEffect, useState } from "react";
 import { Ban, Crown, Search, ShieldCheck, Ticket, UserCog, Cpu } from "@/components/ui/icons";
-import { Badge, Button, Card, EmptyState, Input, Modal, Select, Skeleton, Textarea, toast } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Input, Modal, Select, Skeleton, Textarea } from "@/components/ui";
+import { toast } from "@/lib/toast";
 import { UpgradeWindow } from "@/components/fx/UpgradeCeremony";
 import { fetchPlans } from "@/lib/account/plans";
 import { previewNotice, type PlanNotice } from "@/lib/account/plan-notice";
@@ -12,7 +13,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useHUDStore } from "@/hooks/useHUD";
 import AiModelsCard from "./AiModels";
 import AiBudgets from "./AiBudgets";
-import { adminApi, shortDate, TIER_OPTIONS, usd, type AdminUser, type AiReport, type Invite, type Tier } from "@/lib/admin/admin-api";
+import { adminApi, shortDate, TIER_OPTIONS, usd, type AdminUser, type AiReport, type Invite } from "@/lib/admin/admin-api";
+import { BAN_REASON_MAX, GRANT_NOTE_MAX } from "@/lib/admin/limits";
+import { NOTE_MAX, type Tier } from "@/lib/account/plan-tiers";
 
 const PAGE = 25;
 
@@ -118,9 +121,9 @@ function UserEditor({ user, isOwnerActor, onClose, onSaved }: {
                   hint="Empty = no end" error={daysError || undefined}
                   onChange={(e) => { setDays(e.currentTarget.value); setDaysError(""); }} />
               </div>
-              <Textarea label="Note for them (optional)" rows={2} maxLength={280} value={note} disabled={tier === "apprentice"}
+              <Textarea label="Note for them (optional)" rows={2} maxLength={NOTE_MAX} value={note} disabled={tier === "apprentice"}
                 placeholder="e.g. Thanks for testing CourseMateAI!"
-                hint={`Shown in their "you've been upgraded" window. ${280 - note.length} characters left.`}
+                hint={`Shown in their "you've been upgraded" window. ${NOTE_MAX - note.length} characters left.`}
                 onChange={(e) => setNote(e.currentTarget.value)} />
               <div className="flex flex-wrap gap-2">
                 <Button variant="primary" onClick={savePlan} loading={busy}>Save plan</Button>
@@ -157,7 +160,7 @@ function UserEditor({ user, isOwnerActor, onClose, onSaved }: {
               ) : (
                 <>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <Input label="Reason (optional)" value={reason} maxLength={200} onChange={(e) => setReason(e.currentTarget.value)} />
+                    <Input label="Reason (optional)" value={reason} maxLength={BAN_REASON_MAX} onChange={(e) => setReason(e.currentTarget.value)} />
                     <Input label="Ban days" inputMode="numeric" value={banDays} hint="Empty = for good" onChange={(e) => setBanDays(e.currentTarget.value)} />
                   </div>
                   <Button variant="danger" onClick={doBan} disabled={busy}><Ban size={14} aria-hidden="true" />Ban and sign out</Button>
@@ -248,7 +251,7 @@ function GrantGame({ user, onSaved }: { user: AdminUser; onSaved: (u: AdminUser)
         <Input label={mode === "set" ? "Coins (new total)" : "Coins"} inputMode="numeric" value={coins} placeholder="0"
           error={error?.field === "coins" ? error.text : undefined} hint={mode === "set" ? change(have.coins, coins) : undefined}
           onChange={(e) => { setCoins(e.currentTarget.value); setError(null); }} />
-        <Input label="Note (optional)" value={note} maxLength={120} onChange={(e) => setNote(e.currentTarget.value)} />
+        <Input label="Note (optional)" value={note} maxLength={GRANT_NOTE_MAX} onChange={(e) => setNote(e.currentTarget.value)} />
         <div className="sm:col-span-3">
           <Button type="submit" variant="primary" loading={busy}>{mode === "set" ? "Save amounts" : "Give"}</Button>
         </div>
@@ -502,9 +505,9 @@ export default function AdminPanel() {
  * Which copy of the app this is (data-loss safety, control 02): on the live site every change here reaches real
  * accounts, so it says so in words, not only colour. Read from the address the page was served from.
  */
-export function EnvironmentLabel({ host }: { host?: string }) {
-  const [where, setWhere] = useState<string | null>(host ?? null);
-  useEffect(() => { if (!host) setWhere(window.location.hostname); }, [host]);
+export function EnvironmentLabel() {
+  const [where, setWhere] = useState<string | null>(null);
+  useEffect(() => { setWhere(window.location.hostname); }, []);
   if (!where) return null;
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(where) || where.endsWith(".localhost") || where.endsWith(".test");
   return (

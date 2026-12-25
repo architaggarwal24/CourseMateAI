@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ToastHost } from "@/components/ui/Toast";
-import { toast } from "@/components/ui/Toast";
+import { toast } from "@/lib/toast";
 import { flushUndoables, undoable, UNDO_MS } from "./undo";
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -40,13 +40,13 @@ describe("undoable", () => {
   it("a failed change is put back and reported; leaving the page sends what is pending", async () => {
     const err = new Error("nope");
     const undo = vi.fn();
-    const onError = vi.fn();
-    act(() => { undoable({ message: "x", commit: async () => { throw err; }, undo, onError }); });
+    render(<ToastHost />);
+    act(() => { undoable({ message: "x", commit: async () => { throw err; }, undo }); });
     const later = vi.fn(async () => {});
     act(() => { undoable({ message: "y", commit: later, undo: () => {} }); });
     await act(async () => { flushUndoables(); await Promise.resolve(); await Promise.resolve(); });
     expect(later).toHaveBeenCalledTimes(1);
     expect(undo).toHaveBeenCalledTimes(1);
-    expect(onError).toHaveBeenCalledWith(err);
+    expect(screen.getByRole("alert")).toBeTruthy();
   });
 });

@@ -1,4 +1,4 @@
-// Calling a model for a user (Stage 4.3): the plan's quota first, then the route's targets in order (the next one
+// Calling a model for a user: the plan's quota first, then the route's targets in order (the next one
 // takes over when one fails - before the first word, for a streamed answer), and every call metered.
 // Money (ai/budget.ts): before each paid model is tried, its worst-case cost is reserved against the user's, the
 // plan's and the global budget; a model a budget refuses is skipped (the free Workers AI one at the end always
@@ -8,15 +8,17 @@
 import * as log from "../log";
 import type { Db } from "../db";
 import { HttpError } from "../http";
-import type { Tier } from "../account/plans";
+import type { CurrentUser, RequestContext } from "../context";
+import { canBuyMana, tierFor } from "../plans";
+import { type Tier } from "@/lib/account/plan-tiers";
 import { route, type Job, type Target } from "./models";
-import { apiLlm, DEFAULT_MAX_OUTPUT, SEES_IMAGES } from "./providers";
+import { apiLlm, SEES_IMAGES } from "./providers";
 import { releaseCall, reserveCall } from "./usage";
 import { loadLimits, meter, release, reserve, userScopes, worstCostMicro, type Hold, type Scope } from "./budget";
 import { aiSettings, overrideTarget, withSlots } from "./config";
 import { leaked, safeLength, withGuard } from "./guard";
 
-/** `images`: pictures with a user message (Files stage 3), base64; only models that can see are given them. */
+/** `images`: pictures with a user message, base64; only models that can see are given them. */
 export interface ChatMessage { role: "system" | "user" | "assistant"; content: string; images?: { mime: string; data: string }[] }
 export interface CallOptions {
   maxOutputTokens?: number; temperature?: number; timeoutMs?: number;
@@ -25,6 +27,11 @@ export interface CallOptions {
 }
 /** `admin`: their own model (ai/config.ts) is tried first on their requests. */
 export interface Caller { id: number; owner: boolean; tier: Tier; admin?: boolean }
+
+/** The signed-in user as the model router and the budgets see them. */
+export async function callerFor(ctx: RequestContext, user: CurrentUser): Promise<Caller> {
+  return { id: user.id, owner: user.owner, admin: user.admin, tier: await tierFor(ctx.db, user) };
+}
 
 export interface Llm {
   generate(messages: ChatMessage[], opts: CallOptions): Promise<{ text: string; tokensIn?: number; tokensOut?: number }>;
@@ -49,13 +56,12 @@ export function workersAiText(r: WorkersAiAnswer | null | undefined): string | n
   return raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 }
 
-export { DEFAULT_MAX_OUTPUT };
 
 /** About four characters a token: for a provider that reports no usage. */
-export const estimateTokens = (text: string) => Math.ceil((text || "").length / 4);
+const estimateTokens = (text: string) => Math.ceil((text || "").length / 4);
 const promptTokens = (messages: ChatMessage[]) => estimateTokens(messages.map((m) => m.content).join("\n"));
 
-function workersAiLlm(ai: AiBinding, t: Target): Llm {
+export function workersAiLlm(ai: AiBinding, t: Target): Llm {
   const run = async (messages: ChatMessage[], o: CallOptions) => {
     const max = Math.min(o.maxOutputTokens ?? 1024, 2048);
     // max_tokens is in every text model's schema (the newer ones also take max_completion_tokens; extra fields are
@@ -82,7 +88,7 @@ export function setLlmFactoryForTests(f: Factory | null): void {
   testFactory = f;
 }
 
-export function llmFor(t: Target, env: { AI?: unknown }): Llm {
+function llmFor(t: Target, env: { AI?: unknown }): Llm {
   if (testFactory) return testFactory(t, env);
   if (t.provider === "workers-ai") {
     if (!env.AI) throw new Error("Workers AI isn't bound");
@@ -96,10 +102,40 @@ export function noModel(): HttpError {
 }
 
 /** An answer that repeated the app's instructions (the canary showed up): withheld, and an alert in the logs. */
-function withheld(caller: Caller, job: Job): HttpError {
-  log.warn(`[coursemate-ai] ALERT canary in an answer: withheld (user ${caller.id}, job ${job})`);
+function withheld(who: string): HttpError {
+  log.warn(`[coursemate-ai] ALERT canary in an answer: withheld (${who})`);
   return new HttpError(502, "answer_withheld", "That answer was withheld because it didn't follow the app's rules. Please ask again, or rephrase.", "retry");
 }
+
+/** The model answered with nothing at all. */
+export class EmptyAnswer extends Error { constructor() { super("empty answer"); } }
+
+/**
+ * One question to one model, on room already reserved for it (`hold`): the only way anything here asks a model for a
+ * whole answer. No answer gives the room back and throws. An answer is paid for by `meter`, whose own failure is logged,
+ * not shown (the reservation then stays held). `who` is for the logs.
+ */
+export async function ask(ctx: Ctx, target: Target, messages: ChatMessage[], opts: CallOptions, hold: Hold,
+  meter: (used: { tokensIn: number; tokensOut: number }) => Promise<void>, who: string): Promise<string> {
+  let r: Awaited<ReturnType<Llm["generate"]>>;
+  try {
+    r = await llmFor(target, ctx.env).generate(messages, opts);
+    if (!r.text?.trim()) throw new EmptyAnswer();
+  } catch (e) {
+    await release(ctx.db, hold).catch(() => {});
+    throw e;
+  }
+  await quietly(() => meter({ tokensIn: r.tokensIn ?? promptTokens(messages), tokensOut: r.tokensOut ?? estimateTokens(r.text) }));
+  if (leaked(r.text)) throw withheld(who);
+  return r.text;
+}
+
+/** A failure to meter is logged, not shown. */
+async function quietly(meter: () => Promise<void>): Promise<void> {
+  try { await meter(); } catch (e) { log.error(`[coursemate-ai] metering failed (${e instanceof Error ? e.message.slice(0, 200) : "error"})`); }
+}
+
+const whoAsks = (caller: Caller, job: Job) => `user ${caller.id}, job ${job}`;
 
 interface Ctx { db: Db; env: { AI?: unknown } }
 
@@ -152,19 +188,10 @@ const hasImages = (messages: ChatMessage[]) => messages.some((m) => m.images?.le
  * can't see): a clear "not today" instead of a wrong answer.
  */
 function imagesNeedBudget(caller: Caller): HttpError {
-  const paid = caller.tier !== "apprentice";
+  const paid = canBuyMana(caller.tier);
   return new HttpError(429, "budget_images",
     `Questions about pictures need the full AI model, and today's AI budget is used up. It comes back at midnight UTC${paid ? ", or top up Mana to keep going" : ", or upgrade for more"}.`,
     "plans", { can_top_up: paid });
-}
-
-/** Meter a call and settle its reservation; a failure here is logged, not shown (the reservation then stays held). */
-async function meterQuietly(ctx: Ctx, call: Parameters<typeof meter>[1], hold: Hold): Promise<void> {
-  try {
-    await meter(ctx.db, call, hold);
-  } catch (e) {
-    log.error(`[coursemate-ai] metering failed (${e instanceof Error ? e.message.slice(0, 200) : "error"})`);
-  }
 }
 
 /**
@@ -177,35 +204,30 @@ export async function generate(ctx: Ctx, caller: Caller, job: Job, raw: ChatMess
   const messages = withGuard(raw);
   const sees = hasImages(messages);
   const { list, reserved, scopes } = await targets(ctx, caller, job, sees, countCall);
-  let lastError: unknown;
+  let failed = false;
   let limited = false;
   for (let i = 0; i < list.length; i++) {
     const t = list[i];
     const { hold, mana } = await holdFor(ctx, caller, scopes, worstCostMicro(t, messages, opts));
     if (!hold) { limited = true; continue; }
-    let r: Awaited<ReturnType<Llm["generate"]>>;
     try {
-      r = await llmFor(t, ctx.env).generate(messages, opts);
-      if (!r.text?.trim()) throw new Error("empty answer");
+      const text = await ask(ctx, t, messages, opts, hold,
+        (used) => meter(ctx.db, { userId: caller.id, target: t, job, ...used, fallback: i > 0, reserved: reserved || !countCall }, hold), whoAsks(caller, job));
+      return { text, target: t, limited: limited && !mana, mana };
     } catch (e) {
-      await release(ctx.db, hold).catch(() => {});
-      lastError = e;
+      if (e instanceof HttpError) throw e;                         // answered (and metered), not shown
+      failed = true;
       log.warn(`[coursemate-ai] ${t.provider}:${t.model} failed (${e instanceof Error ? e.message.slice(0, 200) : "error"})`);
-      continue;
     }
-    await meterQuietly(ctx, { userId: caller.id, target: t, job, tokensIn: r.tokensIn ?? promptTokens(messages), tokensOut: r.tokensOut ?? estimateTokens(r.text), fallback: i > 0, reserved: reserved || !countCall }, hold);
-    if (leaked(r.text)) { lastError = withheld(caller, job); break; }
-    return { text: r.text, target: t, limited: limited && !mana, mana };
   }
-  if (lastError instanceof HttpError && lastError.code === "answer_withheld") throw lastError;   // answered (and metered), not shown
   if (reserved) await releaseCall(ctx.db, caller.id).catch(() => {});      // nobody answered: the call isn't spent
-  if (sees && limited && lastError === undefined) throw imagesNeedBudget(caller);
+  if (sees && limited && !failed) throw imagesNeedBudget(caller);
   throw noModel();
 }
 
 /**
  * A streamed answer. Resolves once the first words have arrived (from whichever target managed it), so a failure
- * before that is an ordinary error. `pieces` then yields the rest; `done` resolves with the whole text (metered).
+ * before that is an ordinary error. `pieces` then yields the rest.
  * A stream that is never read to the end keeps its reservation until the day ends (the safe side).
  */
 export async function stream(ctx: Ctx, caller: Caller, job: Job, raw: ChatMessage[], opts: CallOptions = {}) {
@@ -233,8 +255,6 @@ export async function stream(ctx: Ctx, caller: Caller, job: Job, raw: ChatMessag
     let text = first.value.text ?? "";
     let tokensIn: number | undefined;
     let tokensOut: number | undefined;
-    const { promise: done, resolve: resolveDone, reject: rejectDone } = Promise.withResolvers<{ text: string }>();
-    done.catch(() => {});
     const fallback = i > 0;
     const source = it;
     const held: Hold = hold;
@@ -243,7 +263,7 @@ export async function stream(ctx: Ctx, caller: Caller, job: Job, raw: ChatMessag
       // what it is, so not even part of it goes out
       let sent = 0;
       const out = function* (final: boolean): Generator<string> {
-        if (leaked(text)) throw withheld(caller, job);
+        if (leaked(text)) throw withheld(whoAsks(caller, job));
         const upTo = final ? text.length : safeLength(text);
         if (upTo > sent) { yield text.slice(sent, upTo); sent = upTo; }
       };
@@ -257,16 +277,14 @@ export async function stream(ctx: Ctx, caller: Caller, job: Job, raw: ChatMessag
           if (r.value.tokensOut !== undefined) tokensOut = r.value.tokensOut;
         }
         yield* out(true);
-        await meterQuietly(ctx, { userId: caller.id, target: t, job, tokensIn: tokensIn ?? promptTokens(messages), tokensOut: tokensOut ?? estimateTokens(text), fallback, reserved }, held);
-        resolveDone({ text });
+        await quietly(() => meter(ctx.db, { userId: caller.id, target: t, job, tokensIn: tokensIn ?? promptTokens(messages), tokensOut: tokensOut ?? estimateTokens(text), fallback, reserved }, held));
       } catch (e) {
         // what was said still counts: the provider charges for it
-        await meterQuietly(ctx, { userId: caller.id, target: t, job, tokensIn: promptTokens(messages), tokensOut: estimateTokens(text), fallback, reserved }, held);
-        rejectDone(e);
+        await quietly(() => meter(ctx.db, { userId: caller.id, target: t, job, tokensIn: promptTokens(messages), tokensOut: estimateTokens(text), fallback, reserved }, held));
         throw e;
       }
     }
-    return { target: t, pieces: pieces(), done, limited: limited && !mana, mana };
+    return { target: t, pieces: pieces(), limited: limited && !mana, mana };
   }
   if (reserved) await releaseCall(ctx.db, caller.id).catch(() => {});
   if (sees && limited && !failed) throw imagesNeedBudget(caller);

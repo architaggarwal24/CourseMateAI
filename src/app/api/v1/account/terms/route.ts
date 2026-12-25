@@ -1,4 +1,4 @@
-import { acceptTerms } from "@/server/auth/account";
+import { acceptTerms } from "@/server/account/profile";
 import { requireUser } from "@/server/context";
 import { readJson } from "@/server/http";
 import { api } from "@/server/route";

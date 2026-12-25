@@ -1,7 +1,8 @@
-// Chiptune sound (Stage S1): 8-bit effects and arena music, synthesized with WebAudio (no audio files to download).
+// Chiptune sound: 8-bit effects and arena music, synthesized with WebAudio (no audio files to download).
 // Pulse waves (12.5% / 25% / 50%), a triangle bass and filtered noise, like an old handheld. Two switches, kept in
 // this browser: sound on/off (everything) and music on/off. Off by default for people who asked for reduced motion.
 // Nothing plays before the first tap or key press (browsers block audio until then) or while the tab is hidden.
+import { reducedMotion } from "../motion";
 import { create } from "zustand";
 
 type Wave = "pulse12" | "pulse25" | "square" | "triangle" | "saw" | "noise";
@@ -11,7 +12,7 @@ export interface Note { t: number; f: number; to?: number; d: number; w: Wave; v
 export type Sfx =
   | "swing" | "hit" | "crit" | "block" | "hurt" | "cast" | "heal" | "shield" | "rage" | "taunt" | "ko" | "fight" | "ult" | "dodge"
   | "win" | "lose" | "coin" | "chest" | "buy" | "levelup" | "quest" | "achievement" | "click" | "select" | "emote"
-  // the two worlds: crossing into the Hero world (a rising whoosh) and back to Study (a falling one)
+  // crossing into the Hero world (a rising whoosh) and back to Study (a falling one)
   | "portal" | "portalBack";
 
 const NOTE_INDEX: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -76,7 +77,7 @@ export const TRACKS = {
       bar("A2", "A3", "E3"), bar("F2", "F3", "C3"), bar("G2", "G3", "D3"), bar("E2", "E3", "B2")].join(" "),
     drums: "k.h.s.hkk.h.s.h.".repeat(7) + "k.h.s.hks.s.ssss",
   },
-  // the Hero world's lobby (two worlds, Stage 4): slow, warm, a tavern by the arena at night
+  // the Hero world's lobby: slow, warm, a tavern by the arena at night
   lobby: {
     bpm: 92,
     lead: [
@@ -100,10 +101,6 @@ interface SoundState {
   setOn: (on: boolean) => void;
   setMusic: (music: boolean) => void;
 }
-function prefersQuiet(): boolean {
-  if (typeof window === "undefined") return true;
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true || document.documentElement.classList.contains("reduce-animations");
-}
 function save(s: { on: boolean; music: boolean }) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } }
 
 export const useSound = create<SoundState>((set, get) => ({
@@ -114,11 +111,12 @@ export const useSound = create<SoundState>((set, get) => ({
     if (get().loaded || typeof window === "undefined") return;
     let saved: Partial<{ on: boolean; music: boolean }> = {};
     try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { /* */ }
-    const quiet = prefersQuiet();
+    const quiet = reducedMotion();
     set({ loaded: true, on: typeof saved.on === "boolean" ? saved.on : !quiet, music: typeof saved.music === "boolean" ? saved.music : !quiet });
   },
   setOn: (on) => { get().load(); set({ on }); save({ on, music: get().music }); if (on) sfx("select"); },
-  setMusic: (music) => { get().load(); set({ music }); save({ on: get().on, music }); },
+  /** Turning the music on turns the sound on: it is part of it. */
+  setMusic: (music) => { get().load(); const on = get().on || music; set({ on, music }); save({ on, music }); },
 }));
 
 // ── engine ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -203,7 +201,7 @@ function voice(e: Engine, bus: AudioNode, note: Note, t0: number, gain = 1) {
 }
 
 const lastPlayed = new Map<Sfx, number>();
-/** Who hears every effect, sound on or off (the Hero panel's champion reacts to them: the two worlds, Stage 3). */
+/** Who hears every effect, sound on or off (the Hero panel's champion reacts to them). */
 const sfxListeners = new Set<(name: Sfx) => void>();
 export function onSfx(fn: (name: Sfx) => void): () => void { sfxListeners.add(fn); return () => { sfxListeners.delete(fn); }; }
 /** Play an effect (if sound is on). The same effect twice within 40 ms plays once. */

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type RefObject } from "react";
+import { reducedMotion } from "@/lib/motion";
 
 export interface SectionLink { id: string; label: string }
 
@@ -49,7 +50,7 @@ export default function SectionIndex({ items, scroller, label }: {
              const el = document.getElementById(it.id);
              if (!el) return;
              e.preventDefault();
-             el.scrollIntoView({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || document.documentElement.classList.contains("reduce-animations") ? "auto" : "smooth", block: "start" });
+             el.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
              setActive(it.id);
              history.replaceState(null, "", `#${it.id}`);
            }}>

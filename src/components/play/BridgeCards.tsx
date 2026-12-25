@@ -1,37 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Repeat, Skull } from "@/components/ui/icons";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
-import { portalClick } from "@/components/shell/PortalLink";
+import PixelSprite from "@/components/pixel/PixelSprite";
+import { portalClick } from "@/components/common/PortalLink";
 import { dueBadge, useReview } from "@/hooks/useReview";
-import { useCourses } from "@/hooks/useCourses";
-import { fetchInvasion } from "@/lib/arena/api";
-import type { InvasionInfo } from "@/lib/arena/types";
+import { useBridgeDocument, useInvasion } from "@/hooks/useHeroEvents";
 import { ROUTES } from "@/lib/routes";
 import { markInvasionIntent } from "@/lib/arena/invasion-intent";
 
-/** The document (or course) the bridges look at: your latest course. */
-function useBridgeDocument(): string | null {
-  const { courses, loaded, load } = useCourses();
-  useEffect(() => { if (!loaded) load().catch(() => {}); }, [loaded, load]);
-  return courses[0]?.id ?? null;
-}
-
-/** This week's invasion on a document (null until it's known). */
-function useInvasion(sessionId: string | null): InvasionInfo | null {
-  const [info, setInfo] = useState<InvasionInfo | null>(null);
-  useEffect(() => {
-    let alive = true;
-    fetchInvasion(sessionId).then((r) => { if (alive) setInfo(r); }).catch(() => {});
-    return () => { alive = false; };
-  }, [sessionId]);
-  return info;
-}
-
 /**
- * The light bridge (two worlds, Stage 5): reviews due in Study show up in the Hero world as a quest scroll. Answering
+ * The light bridge: reviews due in Study show up in the Hero world as a quest scroll. Answering
  * the call crosses the portal straight to Review.
  */
 export function ReviewScroll() {
@@ -72,19 +51,5 @@ export function InvasionCard() {
         <Link href={`${ROUTES.heroArena}?invasion=1&doc=${encodeURIComponent(doc)}`} className="bridge-card__go" onClick={() => markInvasionIntent()}><Skull size={14} aria-hidden="true" />Face the invasion</Link>
       )}
     </section>
-  );
-}
-
-/** Today's hint of the invasion (Study side): something stirs in the Hero world. */
-export function InvasionTeaser() {
-  const doc = useBridgeDocument();
-  const info = useInvasion(doc);
-  if (!info || !info.ready || info.repelled) return null;
-  return (
-    <p className="bridge-teaser" role="note">
-      <Skull size={16} aria-hidden="true" />
-      <span>Something stirs in the Hero world… a {info.name} comes for what you studied this week.</span>
-      <Link href={ROUTES.heroQuests} onClick={portalClick("hero", ROUTES.heroQuests)}>See it</Link>
-    </p>
   );
 }

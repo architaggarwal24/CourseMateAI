@@ -1,7 +1,7 @@
 /** @vitest-environment node */
-// The arena on the Worker (Stage 4.5b): battles decided by the server, creature mechanics, champion kits,
+// The arena on the Worker: battles decided by the server, creature mechanics, champion kits,
 // leaderboards and expeditions, with scripted models.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import * as battles from "@/app/api/v1/arena/battles/route";
 import * as battleActive from "@/app/api/v1/arena/battles/active/route";
 import * as battleOne from "@/app/api/v1/arena/battles/[id]/route";
@@ -10,6 +10,7 @@ import * as answerRoute from "@/app/api/v1/arena/battles/[id]/answer/route";
 import * as items from "@/app/api/v1/arena/battles/[id]/items/route";
 import * as spells from "@/app/api/v1/arena/battles/[id]/spells/route";
 import * as ultimate from "@/app/api/v1/arena/battles/[id]/ultimate/route";
+import * as tauntRoute from "@/app/api/v1/arena/battles/[id]/taunt/route";
 import * as forfeit from "@/app/api/v1/arena/battles/[id]/forfeit/route";
 import * as continueRoute from "@/app/api/v1/arena/battles/[id]/continue/route";
 import * as prepareRoute from "@/app/api/v1/arena/battles/[id]/prepare/route";
@@ -33,70 +34,37 @@ import * as runs from "@/app/api/v1/arena/runs/route";
 import * as runActive from "@/app/api/v1/arena/runs/active/route";
 import * as travel from "@/app/api/v1/arena/runs/[id]/travel/route";
 import * as abandon from "@/app/api/v1/arena/runs/[id]/abandon/route";
+import * as profileRoute from "@/app/api/v1/profile/route";
 import * as champion from "@/app/api/v1/avatar/champion/route";
-import { setMailerForTests } from "../context";
-import { setEnvForTests, settleBackground, trackBackgroundForTests } from "../env";
-import { setSearchForTests } from "../search";
-import { setLlmFactoryForTests, type ChatMessage } from "../ai/run";
-import { Browser, fakeMailer, json, SETTINGS } from "../test/auth-helpers";
-import { localPlatform, type LocalPlatform } from "../test/platform";
-import { fakeEmbedder, fakeVectors } from "../test/search-fakes";
-import { AI_ENV, fakeLlms } from "../test/ai-fakes";
+import * as heroBuild from "@/app/api/v1/hero/build/route";
+import { settleBackground } from "../env";
+import { setLlmFactoryForTests } from "../ai/run";
+import { Browser, fakeMailer, json } from "../test/auth-helpers";
+import { type LocalPlatform } from "../test/platform";
+import { fakeLlms } from "../test/ai-fakes";
 import { params, person, uploadPdf } from "../test/flows";
-import { CREATURES, pickSpecies, summon } from "./bestiary";
+import { CREATURES, summon } from "./bestiary";
+import { UNIQUE } from "./effects";
 import { openSpecies } from "./tome";
 import { playerHit, rollIntent } from "./boss";
-import { buildMap } from "./expedition";
+import { buildMap } from "./expedition-run";
+import { STARTER_BUILD } from "./build";
 import * as kits from "./kits";
 import { MECHANICS, Turn } from "./mechanics";
+import { BIO, gameScript, serverTest, startFight } from "../test/server";
 
 let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
 let llm: ReturnType<typeof fakeLlms>;
-let n = 0;
 
-const BIO = [
-  { page: 1, text: "Cell biology basics. The cell membrane controls what enters and leaves the cell. Membrane proteins move ions across the membrane." },
-  { page: 2, text: "Mitochondria make ATP through cellular respiration. Respiration uses glucose and oxygen and releases carbon dioxide and water." },
-];
-const TIERS = ["easy", "medium", "hard"];
-function script(m: ChatMessage[]) {
-  const all = m.map((x) => x.content).join("\n");
-  if (all.includes("battle game")) {
-    const asked = Number(/Questions to generate: (\d+)/.exec(all)?.[1] ?? 6);
-    return JSON.stringify({ questions: Array.from({ length: asked }, (_, i) => {
-      n++;
-      return { question: `Battle question ${n}?`, options: ["ATP", "DNA", "RNA", "Fat"], correct_answer: "ATP", explanation: "Energy.", concept: `concept ${n}`, difficulty: TIERS[i % 3] };
-    }) });
-  }
-  if (all.includes("boss dialogue")) return JSON.stringify({ title: "Lord of Respiration", attack_names: ["ATP Burst", "Krebs Cycle"], hit_taunts: ["Ow."] });
-  if (all.includes("level designer")) return JSON.stringify({ acts: [{ title: "Cells", topic: "cell membrane" }, { title: "Energy", topic: "mitochondria ATP" }] });
-  return "ok";
-}
-
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  mail = fakeMailer(true);
-  setMailerForTests(mail);
-  setSearchForTests({ embedder: fakeEmbedder(), vectors: fakeVectors() });
-  trackBackgroundForTests(true);
-  for (const [k, v] of Object.entries({ ...SETTINGS, ...AI_ENV })) vi.stubEnv(k, v as string);
-  llm = fakeLlms({ "*": script });
-  setLlmFactoryForTests(llm.factory);
-}, 60_000);
-afterEach(async () => {
-  await settleBackground();
-  trackBackgroundForTests(false);
-  setEnvForTests(null); setMailerForTests(null); setSearchForTests(null); setLlmFactoryForTests(null);
-  vi.unstubAllEnvs();
-  await p?.dispose();
-});
+const script = gameScript();
+const world = serverTest({ script });
+beforeEach(() => { ({ p, mail, llm } = world); });
 
 const post = (b: Browser, path: string, body: unknown = {}) => b.request(path, { body });
 const db = () => p.env.DB;
 async function start(b: Browser, id: string, body: Record<string, unknown> = {}) {
-  return json(await battles.POST(post(b, "/api/v1/arena/battles", { session_id: id, topic: "mitochondria", difficulty: "easy", ...body })));
+  return startFight(b, { session_id: id, topic: "mitochondria", difficulty: "easy", ...body });
 }
 const ask = async (b: Browser, battle: string, move?: string) =>
   json(await question.GET(b.request(`/api/v1/arena/battles/${battle}/question${move ? `?move=${move}` : ""}`), params({ id: battle })));
@@ -104,10 +72,10 @@ const reply = async (b: Browser, battle: string, qid: number, answer: string) =>
   json(await answerRoute.POST(post(b, `/api/v1/arena/battles/${battle}/answer`, { question_id: qid, answer }), params({ id: battle })));
 
 describe("the rules", () => {
-  it("a topic always summons the same creature; words pick it; a Nemesis is Ammit", async () => {
+  const pickSpecies = async (topic: string) => (await summon(topic, null)).species;
+  it("a topic always summons the same creature; words pick it", async () => {
     expect(await pickSpecies("cell biology")).toBe("hydra");
     expect(await pickSpecies("graph algorithms")).toBe("minotaur");
-    expect(await pickSpecies("Nemesis: x, y")).toBe("ammit");
     expect(await pickSpecies("zzz qqq")).toBe(await pickSpecies("zzz qqq"));
     expect(Object.keys(CREATURES)).toHaveLength(13);
   });
@@ -152,7 +120,7 @@ describe("a fight is prepared before it starts (no waiting for the model mid-fig
     const id = await uploadPdf(b, "Bio.pdf", BIO);
     const s = await start(b, id);
     expect(s.ok).toBe(true);
-    expect(s.boss.prepared).toBe(true);
+    expect(s.battle.prepared).toBe(true);
     expect(await pool(s.battle_id, 1)).toBeGreaterThanOrEqual(10);
     expect(await pool(s.battle_id, 2)).toBeGreaterThanOrEqual(6);
     // side by side: the phase-1 batches read different passages (the second searches with extra words)
@@ -188,18 +156,16 @@ describe("a fight is prepared before it starts (no waiting for the model mid-fig
     const b = await person(mail, "prep3@example.com", "free");
     const id = await uploadPdf(b, "Bio.pdf", BIO);
     setLlmFactoryForTests(fakeLlms({ "*": (m) => (m.some((x) => x.content.includes("battle game")) ? "not json" : script(m)) }).factory);
-    const failed = await battles.POST(post(b, "/api/v1/arena/battles", { session_id: id, topic: "mitochondria", difficulty: "easy" }));
-    expect(failed.status).toBe(503);
-    expect((await json(failed)).error.code).toBe("battle_generation_failed");
+    expect((await start(b, id)).error.code).toBe("battle_generation_failed");
     setLlmFactoryForTests(llm.factory);
     const s = await start(b, id);
     expect(s).toMatchObject({ ok: true, resumed: true });
-    expect(s.boss.prepared).toBe(true);
+    expect(s.battle.prepared).toBe(true);
     expect(await pool(s.battle_id, 1)).toBeGreaterThan(0);
   });
 });
 
-describe("boss effects and the enraged form (Stage 3)", () => {
+describe("boss effects and the enraged form", () => {
   const setIntent = (battle: string, intent: object) =>
     db().prepare("UPDATE arena_battles SET intent_json = ? WHERE id = ?").bind(JSON.stringify(intent), battle).run();
   const bigBoss = (battle: string) => db().prepare("UPDATE arena_battles SET boss_json = json_set(boss_json, '$.current_hp', 999, '$.max_hp', 999), boss_hp = 999, boss_max_hp = 999 WHERE id = ?").bind(battle).run();
@@ -209,7 +175,6 @@ describe("boss effects and the enraged form (Stage 3)", () => {
     const b = await person(mail, "fx@example.com", "free");
     const id = await uploadPdf(b, "Bio.pdf", BIO);
     const s = await start(b, id);
-    expect(s.boss.effects.pool.length).toBeGreaterThanOrEqual(2);
     await bigBoss(s.battle_id);
     // a right answer: nothing lands
     await setIntent(s.battle_id, blow("freeze"));
@@ -280,12 +245,72 @@ describe("boss effects and the enraged form (Stage 3)", () => {
     const r = await reply(b, s.battle_id, q.question.id, "ATP");           // the 5th answer: turn 6 comes next
     const species = s.boss.species as string;
     expect(r.next_intent).toMatchObject({ kind: "fury", special: true });
-    expect(s.boss.effects.unique).toContain(r.next_intent.effect.id);
-    expect(species).toBeTruthy();
+    expect(UNIQUE[species].map((e) => e.id)).toContain(r.next_intent.effect.id);
   });
 });
 
-describe("seasonal events (two worlds, Stage 7)", () => {
+describe("what a fight promises", () => {
+  /** A fight against a big boss with this kit, its next blow a plain one. */
+  async function fight(name: string, kit: kits.KitState, more: Record<string, unknown> = {}) {
+    const b = await person(mail, `${name}@example.com`, name);
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    const s = await start(b, id);
+    const boss = JSON.stringify({ current_hp: 999, max_hp: 999, kit, ...more });
+    await db().prepare("UPDATE arena_battles SET boss_json = json_patch(json_remove(boss_json, '$.kit'), ?), boss_hp = 999, boss_max_hp = 999, focus = 5, player_hp = 9, player_max_hp = 10, intent_json = ? WHERE id = ?")
+      .bind(boss, JSON.stringify({ kind: "attack", name: "Bite", value: 2, description: "2." }), s.battle_id).run();
+    return { b, id: s.battle_id as string };
+  }
+  const hero = (o: Partial<Parameters<typeof kits.initHeroKit>[0]>) => kits.initHeroKit({ name: "H", style: "apprentice", passive: "second_wind", ultimate: "rally", perks: [], weaknesses: [], tree: {}, ...o } as never);
+
+  it("a flying mount gives its 3 seconds to the first question, and the clock on screen says so", async () => {
+    const { b, id } = await fight("flyer", kits.initKit("kaien"), { mount: "bird" });
+    const first = await ask(b, id, "strike");
+    expect(first.question.seconds_left).toBeGreaterThan(first.question.time_limit - 2);
+    await reply(b, id, first.question.id, "ATP");
+    const second = await ask(b, id, "strike");
+    expect(first.question.time_limit - second.question.time_limit).toBe(3);
+  });
+
+  it("taunting the boss with a question open doesn't change that question's clock", async () => {
+    const { b, id } = await fight("taunter", kits.initKit("kaien"));
+    const q = await ask(b, id, "strike");
+    await tauntRoute.POST(post(b, `/api/v1/arena/battles/${id}/taunt`), params({ id }));
+    expect((await ask(b, id, "strike")).question.time_limit).toBe(q.question.time_limit);
+    await reply(b, id, q.question.id, "ATP");
+    expect((await ask(b, id, "strike")).question.time_limit).toBeLessThan(q.question.time_limit);          // (the next one feels the rage)
+  });
+
+  it("Clarity casts Insight and no Timewarp; Arcane Library casts both", async () => {
+    const cast = async (name: string, kit: kits.KitState) => {
+      const { b, id } = await fight(name, { ...kit, meter: 100 });
+      const q = await ask(b, id, "strike");
+      const u = await json(await ultimate.POST(post(b, `/api/v1/arena/battles/${id}/ultimate`), params({ id })));
+      return { options: u.question.options.length, more: u.question.time_limit - q.question.time_limit };
+    };
+    expect(await cast("clear", hero({ ultimate: "clarity" }))).toEqual({ options: 2, more: 0 });
+    expect(await cast("library", kits.initKit("mira"))).toEqual({ options: 2, more: 15 });
+  });
+
+  it("an Aegis covers the first miss whole, the heart Glass Edge costs too; Thick Skin does the same", async () => {
+    for (const [name, kit, more] of [["aegis", kits.initKit("kaien"), { mods: { relics: ["aegis"] } }], ["thick", hero({ passive: "thick_skin", style: "katana" }), {}]] as const) {
+      const { b, id } = await fight(name, kit, more);
+      const heavy = async () => { const q = await ask(b, id, "heavy"); return (await reply(b, id, q.question.id, "DNA")).battle.player.hp; };
+      expect(await heavy(), name).toBe(9);
+      await db().prepare("UPDATE arena_battles SET focus = 5, boss_json = json_set(boss_json, '$.player_effects', json('[]')), intent_json = ? WHERE id = ?").bind(JSON.stringify({ kind: "shield", name: "Wall", value: 1, description: "" }), id).run();
+      expect(await heavy(), name).toBeLessThan(9);                                                           // the second miss costs what it says
+    }
+  });
+
+  it("a burn ends with the boss: it never takes the last heart from a fight that is won", async () => {
+    const { b, id } = await fight("burning", kits.initKit("asha"), { current_hp: 1, player_effects: [{ id: "burn", name: "Burn", kind: "dot", power: 1, turns: 2, text: "" }] });
+    await db().prepare("UPDATE arena_battles SET player_hp = 1, boss_hp = 1 WHERE id = ?").bind(id).run();
+    const q = await ask(b, id, "strike");
+    const r = await reply(b, id, q.question.id, "ATP");
+    expect(r.battle).toMatchObject({ status: "won", player: { hp: 1 } });
+  });
+});
+
+describe("seasonal events", () => {
   it("a season's limited boss: made of this month's concepts, on its own stage, its bonus once a season; admins can preview one", async () => {
     const b = await person(mail, "season-admin@example.com", "free");
     const plain = await json(await seasonRoute.GET(b.request("/api/v1/arena/season?preview=finals")));
@@ -314,7 +339,7 @@ describe("seasonal events (two worlds, Stage 7)", () => {
   });
 });
 
-describe("Study's focus mode charges Insight (two worlds, Stage 6)", () => {
+describe("Study's focus mode charges Insight", () => {
   it("each finished focus session: +20 Insight and a little XP, four a day", async () => {
     const b = await person(mail, "focus@example.com", "free");
     const done = async () => json(await focusRoute.POST(post(b, "/api/v1/focus-session")));
@@ -325,7 +350,7 @@ describe("Study's focus mode charges Insight (two worlds, Stage 6)", () => {
   });
 });
 
-describe("the bridges between the worlds (two worlds, Stage 5)", () => {
+describe("the bridges between the worlds", () => {
   const userOf = async (battle: string) => (await db().prepare("SELECT user_id AS u, doc_hash AS h FROM arena_battles WHERE id = ?").bind(battle).first<{ u: number; h: string }>())!;
   const winNow = async (b: Browser, battle: string) => {
     await db().prepare("UPDATE arena_battles SET boss_json = json_set(boss_json, '$.current_hp', 1), boss_hp = 1, shield = 0, intent_json = ? WHERE id = ?")
@@ -385,7 +410,7 @@ describe("the bridges between the worlds (two worlds, Stage 5)", () => {
   });
 });
 
-describe("the pause menu pauses a fight (two worlds, Stage 3)", () => {
+describe("the pause menu pauses a fight", () => {
   it("an open question's clock stops while paused (no answers meanwhile); resumed, it has the seconds it had, dealt again; 3 a fight", async () => {
     const b = await person(mail, "pause@example.com", "free");
     const id = await uploadPdf(b, "Bio.pdf", BIO);
@@ -421,7 +446,7 @@ describe("the pause menu pauses a fight (two worlds, Stage 3)", () => {
   });
 });
 
-describe("power level, Boss Rush and Survival (Stage 6)", () => {
+describe("power level, Boss Rush and Survival", () => {
   const ready = (b: Browser, battle: string) => prepareRoute.POST(post(b, `/api/v1/arena/battles/${battle}/prepare`), params({ id: battle })).then(json);
   /** Win the fight in one blow: 1 HP left, a calm boss, a right answer. */
   const winIt = async (b: Browser, battle: string) => {
@@ -511,6 +536,43 @@ describe("power level, Boss Rush and Survival (Stage 6)", () => {
     expect((await overview(b)).rush.wins).toBe(1);
   });
 
+  const play = (b: Browser, id: string) => champion.PUT(b.request("/api/v1/avatar/champion", { method: "PUT", body: { champion_id: id } }));
+  const joined = (battle: string, id: string) => db().prepare("INSERT INTO champion_unlocks (user_id, champion_id, source, unlocked_at) VALUES ((SELECT user_id FROM arena_battles WHERE id = ?), ?, 'tier1', '2026-11-08')").bind(battle, id).run();
+
+  it("the champion picked for the first boss fights every boss of the run, whoever the account plays meanwhile", { timeout: 60_000 }, async () => {
+    const b = await person(mail, "same@example.com", "free");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    const s = await json(await begin(b, id, "survival"));
+    const gid = s.gauntlet.gauntlet_id;
+    expect(s.gauntlet.champion).toBe("Kaien");
+    await joined(s.battle_id, "asha"); await joined(s.battle_id, "thorne");
+    // picked on the character select screen, before the first question
+    await play(b, "asha");
+    const armed = await json(await rearmRoute.POST(post(b, `/api/v1/arena/battles/${s.battle_id}/rearm`), params({ id: s.battle_id })));
+    expect(armed.battle.kit.champion).toBe("asha");
+    await winIt(b, s.battle_id);
+    await play(b, "thorne");
+    const n = await json(await gauntletNext.POST(post(b, `/api/v1/arena/gauntlets/${gid}/next`), params({ id: gid })));
+    expect(n.gauntlet.champion).toBe("Asha");
+    expect(n.battle.kit).toMatchObject({ champion: "asha", meter: 0 });
+    const r = await winIt(b, n.battle_id);
+    expect(r.battle.result.champion.id).toBe("asha");                          // and the XP is hers
+    // a single fight is the account's champion again
+    await gauntletAbandon.POST(post(b, `/api/v1/arena/gauntlets/${gid}/abandon`), params({ id: gid }));
+    expect((await start(b, id)).battle.kit.champion).toBe("thorne");
+  });
+
+  it("an expedition is fought by the champion who set out", async () => {
+    const b = await person(mail, "setout@example.com", "free");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    const s = await json(await runs.POST(post(b, "/api/v1/arena/runs", { session_id: id, difficulty: "easy" })));
+    expect(s.run.champion).toBe("Kaien");
+    await play(b, "hero");
+    const t = await json(await travel.POST(post(b, `/api/v1/arena/runs/${s.run.run_id}/travel`, { node_id: s.run.reachable[0] }), params({ id: s.run.run_id })));
+    expect(t.battle.kit.champion).toBe("kaien");
+    expect(t.battle.player.max_hp).toBe(s.run.max_hearts);
+  });
+
   it("giving up ends the run and loses the fight in progress", async () => {
     const b = await person(mail, "giveup@example.com", "free");
     const id = await uploadPdf(b, "Bio.pdf", BIO);
@@ -523,11 +585,11 @@ describe("power level, Boss Rush and Survival (Stage 6)", () => {
   });
 });
 
-describe("character select while the questions are written (Stage 5)", () => {
-  it("a deferred start makes the battle at once; .../prepare writes its questions; .../rearm fights as the champion picked, until the first question", async () => {
+describe("character select while the questions are written", () => {
+  it("a start makes the battle at once; .../prepare writes its questions; .../rearm fights as the champion picked, until the first question", async () => {
     const b = await person(mail, "select@example.com", "free");
     const id = await uploadPdf(b, "Bio.pdf", BIO);
-    const s = await start(b, id, { defer: true });
+    const s = await json(await battles.POST(post(b, "/api/v1/arena/battles", { session_id: id, topic: "mitochondria", difficulty: "easy" })));
     expect(s).toMatchObject({ ok: true, resumed: false });
     expect(s.battle).toMatchObject({ prepared: false, answered: 0, kit: { champion: "kaien" } });
     const pool = async () => (await db().prepare("SELECT COUNT(*) AS n FROM arena_questions WHERE battle_id = ?").bind(s.battle_id).first<{ n: number }>())!.n;
@@ -553,9 +615,19 @@ describe("character select while the questions are written (Stage 5)", () => {
     expect(late.status).toBe(409);
     expect((await json(late)).error.code).toBe("battle_started");
   });
+
+  it("a page that died while its questions were being written doesn't leave the fight stuck: the next visit writes them", async () => {
+    const b = await person(mail, "stuck@example.com", "free");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    const s = await json(await battles.POST(post(b, "/api/v1/arena/battles", { session_id: id, topic: "mitochondria", difficulty: "easy" })));
+    // its mark, 89 of its 90 seconds old
+    await db().prepare("UPDATE arena_battles SET boss_json = json_set(boss_json, '$.writing', json_object('0', ?)) WHERE id = ?").bind(new Date(Date.now() - 89_000).toISOString(), s.battle_id).run();
+    const ready = await json(await prepareRoute.POST(post(b, `/api/v1/arena/battles/${s.battle_id}/prepare`), params({ id: s.battle_id })));
+    expect(ready.battle.prepared).toBe(true);
+  });
 });
 
-describe("the combo, the final move, the score card and CONTINUE (Stage 4)", () => {
+describe("the combo, the final move, the score card and CONTINUE", () => {
   const big = (battle: string, hp = 999) => db().prepare("UPDATE arena_battles SET boss_json = json_set(boss_json, '$.current_hp', ?, '$.max_hp', 999), boss_hp = ?, boss_max_hp = 999, shield = 0 WHERE id = ?").bind(hp, hp, battle).run();
   const calm = (battle: string) => db().prepare("UPDATE arena_battles SET intent_json = ? WHERE id = ?").bind(JSON.stringify({ kind: "attack", name: "Bite", value: 1, description: "1." }), battle).run();
   const owner = async (battle: string) => (await db().prepare("SELECT user_id AS u FROM arena_battles WHERE id = ?").bind(battle).first<{ u: number }>())!.u;
@@ -643,8 +715,13 @@ describe("the combo, the final move, the score card and CONTINUE (Stage 4)", () 
     await db().prepare("INSERT INTO user_inventory (user_id, item_id, quantity) VALUES (?, 'potion_health_small', 1) ON CONFLICT DO UPDATE SET quantity = 1").bind(me).run();
     r = await knock();
     expect(r.battle.down.coins).toBe(200);
-    c = await json(await keepGoing(b, s.battle_id, "potion"));
+    // pressed in two tabs at once: one continue, one potion
+    await db().prepare("UPDATE user_inventory SET quantity = 2 WHERE user_id = ? AND item_id = 'potion_health_small'").bind(me).run();
+    const both = await Promise.all([keepGoing(b, s.battle_id, "potion").then(json), keepGoing(b, s.battle_id, "potion").then(json)]);
+    c = both.find((x) => x.ok)!;
     expect(c.continued).toEqual({ by: "potion", continues: 2 });
+    expect(both.filter((x) => x.ok)).toHaveLength(1);
+    expect(await db().prepare("SELECT quantity FROM user_inventory WHERE user_id = ? AND item_id = 'potion_health_small'").bind(me).first("quantity")).toBe(1);
     // the third knock-down: too slow, the countdown runs out and the fight is lost
     r = await knock();
     await db().prepare("UPDATE arena_battles SET boss_json = json_set(boss_json, '$.down.deadline', '2000-01-01T00:00:00.000Z') WHERE id = ?").bind(s.battle_id).run();
@@ -699,6 +776,57 @@ describe("a battle", () => {
     await db().prepare("UPDATE arena_questions SET deadline_at = '2000-01-01T00:00:00.000Z' WHERE battle_id = ? AND seq = ?").bind(s.battle_id, q2.question.id).run();
     const after = await json(await battleOne.GET(b.request(`/api/v1/arena/battles/${s.battle_id}`), params({ id: s.battle_id })));
     expect(after.battle).toMatchObject({ answered: 2, correct: 1, combo: 0, question_issued: false });
+  });
+
+  it("a hint from the gear worn takes one wrong answer; a 50/50 after it leaves two; nothing is spent on a question with two left", async () => {
+    const b = await person(mail, "hint@example.com", "free");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    await profileRoute.GET(b.request("/api/v1/profile"));
+    await db().prepare("UPDATE user_avatar SET owned_json = ?, equipped_json = ?").bind(JSON.stringify(["title_legend"]), JSON.stringify({ title: "title_legend" })).run();
+    const s = await start(b, id);
+    expect(s.battle.hints).toBe(2);
+    const use = async (item: string) => { const r = await items.POST(post(b, `/api/v1/arena/battles/${s.battle_id}/items`, { item }), params({ id: s.battle_id })); return { status: r.status, body: await json(r) }; };
+    expect((await use("hint")).body.error.code).toBe("no_question");
+    await ask(b, s.battle_id);
+    const one = await use("hint");
+    expect(one.body.battle.hints).toBe(1);
+    expect(one.body.question.options).toHaveLength(3);
+    expect(one.body.question).toMatchObject({ fifty_used: false });
+    expect(one.body.question.options).toContain("ATP");
+    await db().prepare("INSERT INTO user_inventory (user_id, item_id, quantity) SELECT user_id, 'fifty_fifty', 1 FROM arena_battles WHERE id = ?").bind(s.battle_id).run();
+    const half = await use("fifty_fifty");
+    expect(half.body.question.options).toHaveLength(2);
+    expect(half.body.question.options).toContain("ATP");
+    expect((await use("hint")).body.error.code).toBe("already_used");
+    expect((await json(await battleOne.GET(b.request(`/api/v1/arena/battles/${s.battle_id}`), params({ id: s.battle_id })))).battle.hints).toBe(1);
+  });
+
+  it("two hints pressed at once take two answers for two hints, and never the right one", async () => {
+    const b = await person(mail, "hints@example.com", "free");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    await profileRoute.GET(b.request("/api/v1/profile"));
+    await db().prepare("UPDATE user_avatar SET owned_json = ?, equipped_json = ?").bind(JSON.stringify(["title_legend"]), JSON.stringify({ title: "title_legend" })).run();
+    const s = await start(b, id);
+    await ask(b, s.battle_id);
+    await Promise.all([1, 2, 3].map(() => items.POST(post(b, `/api/v1/arena/battles/${s.battle_id}/items`, { item: "hint" }), params({ id: s.battle_id }))));
+    const now = await ask(b, s.battle_id);
+    expect(now.battle.hints).toBe(0);
+    expect(now.question.options).toHaveLength(2);
+    expect(now.question.options).toContain("ATP");
+  });
+
+  it("a spell and an ultimate pressed twice at once count once", async () => {
+    const b = await person(mail, "twice@example.com", "free");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    const s = await start(b, id);
+    await db().prepare("UPDATE arena_battles SET focus = 3, boss_json = json_set(boss_json, '$.kit.meter', 100) WHERE id = ?").bind(s.battle_id).run();
+    await ask(b, s.battle_id);
+    const cast = () => spells.POST(post(b, `/api/v1/arena/battles/${s.battle_id}/spells`, { spell: "insight" }), params({ id: s.battle_id }));
+    const press = () => ultimate.POST(post(b, `/api/v1/arena/battles/${s.battle_id}/ultimate`), params({ id: s.battle_id }));
+    const casts = await Promise.all([cast(), cast()]);
+    expect(casts.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await db().prepare("SELECT focus FROM arena_battles WHERE id = ?").bind(s.battle_id).first<{ focus: number }>())!.focus).toBe(2);
+    expect((await Promise.all([press(), press()])).map((r) => r.status).sort()).toEqual([200, 409]);
   });
 
   it("winning pays boss_defeat once, writes the board and levels the champion; retreating loses", async () => {
@@ -785,11 +913,32 @@ describe("a Hunt (the Bestiary's Hunt button)", () => {
 });
 
 describe("an expedition", () => {
+  it("starts with your hero's hearts: Glass Body costs three there too", async () => {
+    const b = await person(mail, "glass@example.com", "glass");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    expect((await champion.PUT(b.request("/api/v1/avatar/champion", { method: "PUT", body: { champion_id: "hero" } }))).status).toBe(200);
+    expect((await heroBuild.PUT(b.request("/api/v1/hero/build", { method: "PUT", body: { build: { ...STARTER_BUILD, weaknesses: ["glass_body"] } } }))).status).toBe(200);
+    const r = await json(await runs.POST(post(b, "/api/v1/arena/runs", { session_id: id, difficulty: "easy" })));
+    expect(r.run).toMatchObject({ hearts: 7, max_hearts: 7 });
+  }, 60_000);
+
+  it("a fight that can't be made leaves you where you were (an act's boss leads nowhere else)", async () => {
+    const b = await person(mail, "stuck@example.com", "stuck");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    const { run } = await json(await runs.POST(post(b, "/api/v1/arena/runs", { session_id: id, difficulty: "easy" })));
+    const go = () => travel.POST(post(b, `/api/v1/arena/runs/${run.run_id}/travel`, { node_id: run.reachable[0] }), params({ id: run.run_id }));
+    await db().prepare("CREATE TRIGGER no_battles BEFORE INSERT ON arena_battles BEGIN SELECT RAISE(ABORT, 'the database is away'); END").run();
+    try { expect((await go()).status).toBe(500); } finally { await db().prepare("DROP TRIGGER no_battles").run(); }
+    const now = (await json(await runActive.GET(b.request("/api/v1/arena/runs/active")))).run;
+    expect(now).toMatchObject({ node_id: null, visited: [], reachable: run.reachable });
+    expect((await go()).status).toBe(200);
+  });
+
   it("draws three acts once; a fight node starts a run battle; abandoning ends both", async () => {
     const b = await person(mail, "free@example.com", "free");
     const id = await uploadPdf(b, "Bio.pdf", BIO);
     const r = await json(await runs.POST(post(b, "/api/v1/arena/runs", { session_id: id, difficulty: "easy" })));
-    expect(r).toMatchObject({ ok: true, resumed: false, run: { act: 1, acts_total: 3, hearts: 10, gold: 0, document_ready: true } });
+    expect(r).toMatchObject({ ok: true, resumed: false, run: { act: 1, acts_total: 3, hearts: 10, gold: 0 } });
     expect(r.run.acts.map((a: any) => a.topic)).toEqual(["cell membrane", "mitochondria ATP", "cell membrane"]);
     expect(r.run.reachable.length).toBeGreaterThanOrEqual(2);
     expect((await json(await runs.POST(post(b, "/api/v1/arena/runs", { session_id: id, difficulty: "hard" })))).error.code).toBe("run_in_progress");

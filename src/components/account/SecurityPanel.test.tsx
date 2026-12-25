@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 const auth = vi.hoisted(() => ({ user: null as null | Record<string, unknown>, refresh: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: auth.user, refresh: auth.refresh }) }));
 const toasts = vi.hoisted(() => ({ success: vi.fn(), apiError: vi.fn(), error: vi.fn() }));
-vi.mock("@/components/ui/Toast", async (orig) => ({ ...(await orig<object>()), toast: toasts }));
+vi.mock("@/lib/toast", async (orig) => ({ ...(await orig<object>()), toast: toasts }));
 
 import SecurityPanel from "./SecurityPanel";
 

@@ -119,7 +119,6 @@ import {
   PawPrint as LPawPrint,
   Save as LSave,
   ScrollText as LScrollText,
-  SearchX as LSearchX,
   Shield as LShield,
   Shirt as LShirt,
   ShieldHalf as LShieldHalf,
@@ -138,8 +137,7 @@ import {
   UserCog as LUserCog,
 } from "lucide-react";
 
-export interface IconProps extends Omit<SVGProps<SVGSVGElement>, "ref"> {
-  /** Width and height in px. */
+interface IconProps extends Omit<SVGProps<SVGSVGElement>, "ref"> {
   size?: number | string;
   strokeWidth?: number | string;
 }
@@ -282,7 +280,6 @@ export const PanelLeft = lucide(LPanelLeft, "PanelLeft");
 export const PawPrint = lucide(LPawPrint, "PawPrint");
 export const Save = lucide(LSave, "Save");
 export const ScrollText = lucide(LScrollText, "ScrollText");
-export const SearchX = lucide(LSearchX, "SearchX");
 export const Shield = lucide(LShield, "Shield");
 export const ShieldHalf = lucide(LShieldHalf, "ShieldHalf");
 export const ShieldPlus = lucide(LShieldPlus, "ShieldPlus");

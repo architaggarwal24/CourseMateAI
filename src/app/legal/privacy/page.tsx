@@ -1,5 +1,7 @@
 import { pageMetadata } from "@/lib/site";
-import { OPERATOR, UPDATED } from "../legal";
+import { OPERATOR } from "../legal";
+import { TERMS_UPDATED as UPDATED } from "@/lib/legal";
+import { MIN_AGE } from "@/lib/legal";
 
 export const metadata = pageMetadata("/legal/privacy");
 
@@ -32,7 +34,7 @@ export default function PrivacyPage() {
       <h2>Cookies</h2>
       <p>We use only the cookies needed to keep you signed in and secure. Your browser also stores small app preferences (such as text size).</p>
       <h2>Children</h2>
-      <p>The service is for students aged 12 and over. Everyone confirms their age when they create an account.</p>
+      <p>The service is for students aged {MIN_AGE} and over. Everyone confirms their age when they create an account.</p>
       <h2>Contact</h2>
       <p>{OPERATOR.name}, <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a></p>
     </>

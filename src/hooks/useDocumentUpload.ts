@@ -1,11 +1,10 @@
 import { useCallback, useRef, useState } from "react";
-import { toast } from "@/components/ui/Toast";
+import { toast } from "@/lib/toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { useSessionStore } from "@/hooks/useSessions";
-import { useCourses } from "@/hooks/useCourses";
+import { useDocumentStore } from "@/hooks/useDocuments";
 import { DOCUMENT_KINDS, formatOf, unsupportedReason } from "@/lib/study/formats";
+import { MAX_FILE_BYTES, MAX_FILE_MB } from "@/lib/study/limits";
 
-const MAX_PDF_BYTES = 50 * 1024 * 1024;
 
 /**
  * Uploading a PDF for the active document: `documentId` replaces (or re-creates) that document, none lets the
@@ -14,7 +13,7 @@ const MAX_PDF_BYTES = 50 * 1024 * 1024;
  */
 export function useDocumentUpload(documentId: string | undefined, courseId?: string, opts: { multiple?: boolean } = {}) {
   const { user } = useAuth();
-  const uploadDocument = useSessionStore((s) => s.uploadDocument);
+  const uploadDocument = useDocumentStore((s) => s.uploadDocument);
   const [uploading, setUploading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   /** New PDFs for a course (or for a course being made: `opts.multiple`) can be picked several at once; a replacement is one file. */
@@ -24,7 +23,7 @@ export function useDocumentUpload(documentId: string | undefined, courseId?: str
   /** One file, no busy state: undefined when it was refused or failed (already said in a toast). */
   const send = useCallback(async (file: File, retry: () => void): Promise<Doc | undefined> => {
     if (!formatOf(file.name)) { toast.error(unsupportedReason(file.name)); return undefined; }
-    if (file.size > MAX_PDF_BYTES) { toast.error(`${file.name} is too large. Maximum size is 50 MB`); return undefined; }
+    if (file.size > MAX_FILE_BYTES) { toast.error(`${file.name} is too large. Maximum size is ${MAX_FILE_MB} MB`); return undefined; }
     try {
       const document = await uploadDocument(documentId, file, courseId);
       if (document.status === "ready") toast.success(`${document.filename} is ready to study`);   // same file as before: reused
@@ -38,7 +37,6 @@ export function useDocumentUpload(documentId: string | undefined, courseId?: str
   const finish = useCallback(() => {
     setUploading(false);
     if (inputRef.current) inputRef.current.value = "";
-    if (courseId) void useCourses.getState().load(true).catch(() => {});            // its PDF list changed
   }, [courseId]);
 
   const upload = useCallback(async (file: File): Promise<Doc | undefined> => {

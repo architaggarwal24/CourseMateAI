@@ -1,101 +1,34 @@
-// Uploading a PDF to the Worker (Stage 4.2). The browser does the reading: pdf.js takes each page's text here, so
-// the Worker never parses PDFs (that would not fit its CPU limit). Then:
-//   POST /upload (lib/api/index.ts uploadPDF)  ->  PUT /documents/{id}/file  ->  POST /documents/{id}/pages, in batches.
-// Word, PowerPoint, Excel and text files (Files stage 2) are read here too (lib/study/convert.ts); only a PDF's file
-// is stored, so for them the PUT is skipped and the pages go straight up.
-// Scanned PDFs and photos (Files stage 4): pages with no text layer are listed in `ocr`; after the text pages, each is
+// Uploading a file to the Worker, once it has been read here (read-file.ts):
+//   POST /upload (startUpload)  ->  PUT /documents/{id}/file  ->  POST /documents/{id}/pages, in batches.
+// Only a PDF's file is stored, so for the other kinds the PUT is skipped and the pages go straight up.
+// Scanned PDFs and photos: pages with no text layer are listed in `ocr`; after the text pages, each is
 // drawn to a JPEG here and sent alone to POST /documents/{id}/ocr, where a model that can see writes out its text.
 import { loadPdfJs } from "@/lib/study/pdf";
-import { API_BASE_URL } from "@/lib/api/client";
-import { ApiError, parseApiError } from "@/lib/api/errors";
-import type { DocumentInfo } from "@/lib/api";
+import { ApiError, api, at } from "@/lib/api";
+import type { UploadResponse } from "@/lib/api/types";
+import type { DocumentInfo } from "./documents";
 import { formatOf } from "./formats";
 import { canvasJpeg, IMAGE_MAX_PX, shrinkImage } from "./images";
+import { readDocument, type ReadPdf } from "./read-file";
 
 export const PAGES_PER_BATCH = 20;
-const NO_TEXT_MESSAGE =
-  "No readable text was found in this PDF. It may be a scanned or image-only document: try a text-based PDF (or run OCR on it first).";
-/** A page with fewer letters than this has no real text layer. */
-const SCANNED_PAGE_CHARS = 20;
-
-export interface ReadPdf {
-  pageCount: number;
-  pages: { page: number; text: string }[];
-  /** SHA-256 of the file, hex. */
-  hash: string;
-  textChars: number;
-  /** Pages with no text layer, for the AI to read from a picture of the page (a scan, a photo). */
-  ocr?: number[];
-}
-
-async function sha256Hex(data: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", data);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 /**
- * Each page's text, in reading order. A scanned PDF (most pages without a text layer) lists those pages in `ocr`, to
- * be read by the AI; a normal PDF's few blank pages are just blank (no AI reading spent on them).
+ * Start an upload (with a document id: replace that document). The browser reads the file first (its pages and
+ * fingerprint); the server checks the plan and answers with the document (queued), or with the document already there
+ * (`reused`). Then `sendUpload` sends the file and the pages.
  */
-export async function readPdf(file: File): Promise<ReadPdf> {
-  const buf = await file.arrayBuffer();
-  const hash = await sha256Hex(buf);
-  const pdfjs = await loadPdfJs();
-  let pdf;
-  try {
-    pdf = await pdfjs.getDocument({ data: new Uint8Array(buf.slice(0)), isEvalSupported: false }).promise;
-  } catch {
-    throw new ApiError(400, { code: "invalid_file", message: "That file doesn't look like a valid PDF.", action: "reupload", details: null });
-  }
-  const pages: ReadPdf["pages"] = [];
-  let textChars = 0;
-  try {
-    for (let n = 1; n <= pdf.numPages; n++) {
-      const page = await pdf.getPage(n);
-      const content = await page.getTextContent();
-      const text = content.items
-        .map((it) => ("str" in it ? it.str + (it.hasEOL ? "\n" : " ") : ""))
-        .join("").replace(/[ \t]+\n/g, "\n").trim();
-      textChars += text.replace(/\s+/g, "").length;
-      pages.push({ page: n, text });
-      page.cleanup();
-    }
-  } finally {
-    void pdf.destroy();
-  }
-  const bare = pages.filter((p) => p.text.replace(/\s+/g, "").length < SCANNED_PAGE_CHARS).map((p) => p.page);
-  if (bare.length * 2 > pages.length) return { pageCount: pages.length, pages, hash, textChars, ocr: bare };
-  if (textChars < 20) {
-    throw new ApiError(400, { code: "no_text", message: NO_TEXT_MESSAGE, action: "reupload", details: null });
-  }
-  return { pageCount: pages.length, pages, hash, textChars };
-}
-
-/** Any file a course can hold, as pages of text with its fingerprint (a PDF through pdf.js, the rest in convert.ts). */
-export async function readDocument(file: File): Promise<ReadPdf> {
-  if (formatOf(file.name) === "pdf" || (!formatOf(file.name) && file.type === "application/pdf")) return readPdf(file);
-  const buf = await file.arrayBuffer();
-  const hash = await sha256Hex(buf);
-  if (formatOf(file.name) === "image") return { pageCount: 1, pages: [{ page: 1, text: "" }], hash, textChars: 0, ocr: [1] };
-  const { readOtherDocument } = await import("./convert");          // loaded only when such a file is added
-  return { ...(await readOtherDocument(file, buf)), hash };
-}
-
-async function call(path: string, init: RequestInit): Promise<DocumentInfo> {
-  let res: Response;
-  try {
-    res = await fetch(new Request(`${API_BASE_URL}${path}`, { credentials: "include", ...init }));
-  } catch {
-    throw new ApiError(0, { code: "network", message: "The upload was interrupted. Check your connection and try again.", action: "retry", details: null });
-  }
-  let body: unknown = null;
-  try { body = await res.json(); } catch { /* not JSON */ }
-  if (!res.ok) throw parseApiError(res.status, body, `Upload failed with status ${res.status}`);
-  return body as DocumentInfo;
+export async function startUpload(file: File, sessionId?: string, courseId?: string): Promise<UploadResponse & { read: ReadPdf }> {
+  const read = await readDocument(file);
+  const started = await api.POST<UploadResponse>("/upload", {
+    body: { filename: file.name, size: file.size, pages: read.pageCount, file_hash: read.hash, session_id: sessionId, course_id: courseId,
+      ...(read.ocr?.length ? { ocr_pages: read.ocr.length } : {}) },
+  });
+  return { ...started, read };
 }
 
 /** Busy or offline (worth another try), as opposed to a refusal (a plan limit, a bad file). */
-const transient = (e: unknown) => e instanceof ApiError && (e.status === 0 || e.status === 503 || (e.status === 429 && e.code === "rate_limited"));
+const transient = (e: unknown) => !(e instanceof ApiError) || e.status === 503 || (e.status === 429 && e.code === "rate_limited");
 
 async function withRetries<T>(send: () => Promise<T>): Promise<T> {
   for (let tries = 1; ; tries++) {
@@ -132,10 +65,9 @@ export function setPageImageForTests(f: typeof pageImageForTests) { pageImageFor
 export async function sendUpload(
   documentId: string, file: File, read: ReadPdf, onDocument: (doc: DocumentInfo) => void,
 ): Promise<DocumentInfo> {
-  const id = encodeURIComponent(documentId);
   let doc: DocumentInfo | null = null;
   if (formatOf(file.name) === "pdf") {                                  // only a PDF's file is kept (for the viewer)
-    doc = await call(`/documents/${id}/file`, { method: "PUT", headers: { "Content-Type": "application/pdf" }, body: file });
+    doc = await api.PUT<DocumentInfo>(at`/documents/${documentId}/file`, { headers: { "content-type": "application/pdf" }, body: file });
     onDocument(doc);
   }
   const ocr = new Set(read.ocr ?? []);
@@ -143,9 +75,7 @@ export async function sendUpload(
   for (let i = 0; i < textPages.length; i += PAGES_PER_BATCH) {
     const batch = textPages.slice(i, i + PAGES_PER_BATCH);
     const done = !ocr.size && i + PAGES_PER_BATCH >= textPages.length;
-    doc = await withRetries(() => call(`/documents/${id}/pages`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pages: batch, done }),
-    }));
+    doc = await withRetries(() => api.POST<DocumentInfo>(at`/documents/${documentId}/pages`, { body: { pages: batch, done } }));
     onDocument(doc);
   }
   if (ocr.size) {
@@ -164,10 +94,7 @@ export async function sendUpload(
           }
           image = await pdfPageImage(pdf!, page);
         }
-        doc = await withRetries(() => call(`/documents/${id}/ocr`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ page, ...image, done: i === order.length - 1 }),
-        }));
+        doc = await withRetries(() => api.POST<DocumentInfo>(at`/documents/${documentId}/ocr`, { body: { page, ...image, done: i === order.length - 1 } }));
         onDocument(doc);
       }
     } finally {

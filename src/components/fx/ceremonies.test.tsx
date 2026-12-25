@@ -7,7 +7,7 @@ import LevelUpCeremony from "./LevelUpCeremony";
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); useCelebrate.setState({ rain: null, banners: [] }); localStorage.clear(); });
 
-// Stage R3: banners for achievements (one at a time), coin showers, the level-up screen.
+// Banners for achievements (one at a time), coin showers, the level-up screen.
 describe("reward ceremonies", () => {
   it("achievements queue up and drop in one at a time; a tap dismisses one", () => {
     render(<AchievementBanner />);

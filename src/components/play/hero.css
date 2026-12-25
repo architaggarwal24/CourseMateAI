@@ -31,7 +31,7 @@
 }
 /* the champion is also the menu button (the pause menu: a phone has no Esc key) */
 .hero-header__menu.ui-btn { position: relative; flex: none; min-width: 2.75rem; min-height: 2.75rem; height: auto; padding: 0; border: 0; background: none; box-shadow: none; }
-.hero-header__menu-glyph { position: absolute; left: -3px; bottom: -3px; display: grid; place-items: center; width: 1rem; height: 1rem; border: 2px solid var(--px-ink); background: var(--color-reward); color: var(--px-ink); }
+.hero-header__menu-glyph { position: absolute; left: -3px; bottom: -3px; display: grid; place-items: center; width: 1rem; height: 1rem; border: 2px solid var(--paint-ink); background: var(--color-reward); color: var(--paint-ink); }
 .hero-header__avatar {
   display: grid;
   place-items: center;
@@ -70,13 +70,13 @@
 }
 
 /* ── Item card (shop + inventory) ────────────────────────────────────────────────────────────────────────────── */
-.hero-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--space-4); }
+.hero-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); gap: var(--space-3); }
 .hero-item {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-4);
+  padding: var(--space-3);
   border: 1px solid color-mix(in srgb, var(--rarity, var(--color-border)) 40%, var(--color-border));
   border-radius: var(--radius-lg);
   background: var(--color-elevated);
@@ -85,17 +85,23 @@
   transition: transform var(--motion-slow) var(--ease-spring), box-shadow var(--motion-slow) var(--ease-out-expo), border-color var(--motion-base) var(--motion-ease);
 }
 .hero-item:hover { transform: translateY(-4px); border-color: var(--rarity, var(--color-border-strong)); box-shadow: inset 0 3px 0 -1px var(--rarity, transparent), var(--shadow-md), 0 0 24px color-mix(in srgb, var(--rarity, transparent) 22%, transparent); }
-.hero-item--preview { outline: 2px solid var(--color-accent-alt-text); outline-offset: 2px; }
+.hero-item--preview { outline: 3px solid var(--color-reward); outline-offset: 2px; }
 .hero-item--equipped { background: color-mix(in srgb, var(--color-success) 8%, var(--color-elevated)); }
 .hero-item--locked { border-style: dashed; }
 .hero-item--locked .hero-item__sprite { opacity: 0.55; filter: grayscale(1); }
-.hero-item__top { display: flex; flex-wrap: wrap; gap: var(--space-1); min-height: 1.5rem; }
+.hero-item__top { display: flex; flex-wrap: wrap; gap: var(--space-1); min-height: 1.25rem; }
+.hero-item__open {
+  display: grid; gap: var(--space-1); justify-items: start; width: 100%; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left;
+}
+button.hero-item__open { cursor: pointer; }
 .hero-item__sprite {
   display: grid;
   place-items: center;
-  align-self: center;
-  padding: var(--space-3);
-  min-width: 6.5rem; min-height: 6.5rem;
+  justify-self: center;
+  width: 100%; height: 6rem;
+  margin-bottom: var(--space-1);
+  padding: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--color-surface-sunken) 70%, transparent);
@@ -105,16 +111,16 @@
 .hero-item:hover .hero-item__sprite { transform: scale(1.05); }
 .hero-item__sprite > * { transition: transform var(--motion-slow) var(--ease-spring); }
 .hero-item:hover .hero-item__sprite > * { transform: translateY(-3px) rotate(-2deg); }
-button.hero-item__sprite { cursor: pointer; }
-button.hero-item__sprite:hover { border-color: var(--color-accent-alt-text); }
-.hero-item__name { margin: 0; color: var(--color-text); font-size: 0.9375rem; font-weight: 700; line-height: 1.3; }
-.hero-item__desc { margin: 0; color: var(--color-muted); font-size: 0.8125rem; line-height: 1.5; }
+button.hero-item__open:hover .hero-item__sprite { border-color: var(--color-reward); }
+.hero-item__name { margin: 0; color: var(--color-text); font-size: 0.875rem; font-weight: 700; line-height: 1.3; }
+.hero-item__desc { margin: 0; display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--color-muted); font-size: 0.75rem; line-height: 1.45; }
+.hero-item__gear { margin: 0; }
 .hero-item__meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: 0.8125rem; }
 .hero-item__price { color: var(--color-reward); font-weight: 600; }
 .hero-item__price[data-muted="true"] { color: var(--color-muted); }
-.hero-item__actions { display: flex; gap: var(--space-2); margin-top: auto; padding-top: var(--space-2); }
-.hero-item__actions > .ui-btn:last-child { flex: 1; }
-.hero-item__note { margin: 0; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-text-secondary); font-size: 0.8125rem; text-align: center; }
+.hero-item__actions { display: flex; flex-direction: column; gap: var(--space-2); margin-top: auto; padding-top: var(--space-2); }
+.hero-item__actions > .ui-btn { width: 100%; }
+.hero-item__note { margin: 0; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-text-secondary); font-size: 0.75rem; text-align: center; }
 
 /* ── Two-column tabs (shop / inventory): a side panel and the item area ─────────────────────────────────────── */
 .hero-split { display: flex; flex-direction: column; min-height: 100%; }
@@ -130,59 +136,7 @@ button.hero-item__sprite:hover { border-color: var(--color-accent-alt-text); }
 .hero-stage__sprite { width: min(100%, 13rem); height: auto; max-height: 13rem; object-fit: contain; object-position: 50% 100%; }
 .hero-stage { display: flex; justify-content: center; padding: var(--space-4) var(--space-3) var(--space-2); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-surface-sunken); box-shadow: none; }
 
-.hero-cat {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 2.75rem;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--surface-tint);
-  color: var(--color-text);
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
-}
-.hero-cat:hover { background: var(--color-elevated-hover); transform: translateX(3px); }
-.hero-cat[aria-pressed="true"] { border-color: var(--color-highlight-text); background: color-mix(in srgb, var(--color-highlight) 10%, var(--color-elevated)); }
-.hero-cat[aria-pressed="true"] .hero-cat__name { color: var(--color-highlight-text); }
-.hero-cat[aria-pressed="true"] .hero-cat__hint { color: var(--color-text-secondary); }
-.hero-cat[data-locked="true"] { color: var(--color-muted); }
-.hero-cat__icon { font-size: 1.25rem; }
-.hero-cat__name { display: block; font-size: 0.875rem; font-weight: 600; }
-.hero-cat__hint { display: block; color: var(--color-muted); font-size: 0.75rem; }
-
 .hero-bonus { display: inline-flex; gap: var(--space-2); padding: var(--space-1) var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); font-size: 0.8125rem; }
-
-/* Quests */
-.quest-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.quest-empty { padding: var(--space-6); text-align: center; color: var(--color-muted); font-size: 0.875rem; }
-.quest { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-elevated); box-shadow: none; transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease); }
-/* a ready quest pulses: an outline that fades in and out (opacity only, so the compositor runs it, not the page) */
-.quest[data-state="ready"] { position: relative; border-color: var(--color-highlight-text); background: color-mix(in srgb, var(--color-highlight) 9%, var(--color-elevated)); box-shadow: none; }
-.quest[data-state="ready"]::after { content: ""; position: absolute; inset: -1px; border: 1px solid var(--color-reward); border-radius: inherit; opacity: 0; pointer-events: none; animation: quest-ready 2.4s ease-in-out infinite; }
-@keyframes quest-ready { 50% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .quest[data-state="ready"]::after { animation: none; } }
-.quest[data-state="claimed"] { border-color: color-mix(in srgb, var(--color-success-text) 40%, var(--color-border)); }
-.quest__head { display: flex; align-items: flex-start; gap: var(--space-3); }
-.quest__mark { flex: none; margin-top: 0.125rem; color: var(--color-muted); }
-.quest[data-state="ready"] .quest__mark { color: var(--color-highlight-text); }
-.quest[data-state="claimed"] .quest__mark { color: var(--color-success-text); }
-.quest__text { flex: 1; min-width: 0; }
-.quest__title { margin: 0; color: var(--color-text); font-size: 0.9375rem; font-weight: 600; line-height: 1.4; }
-.quest__reward { margin: 0.125rem 0 0; color: var(--color-muted); font-size: 0.8125rem; }
-.quest__count { flex: none; color: var(--color-text-secondary); font-size: 0.75rem; }
-.quest__bar { height: 0.5rem; overflow: hidden; border-radius: var(--radius-full); background: var(--color-border); }
-.quest__bar > div { height: 100%; border-radius: var(--radius-full); background: var(--color-accent); box-shadow: none; transition: width 900ms var(--ease-out-expo); }
-.quest[data-state="claimed"] .quest__bar > div { background: var(--color-success); }
-.quest__claim, .quest__done { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 2.5rem; border-radius: var(--radius-md); font-size: 0.875rem; font-weight: 700; }
-.quest__claim { width: 100%; border: 0; background: var(--color-reward); color: var(--color-on-reward); cursor: pointer; transition: transform var(--motion-fast) var(--motion-ease), filter var(--motion-fast) var(--motion-ease); }
-.quest__claim:hover { filter: brightness(1.06); transform: translateY(-1px); box-shadow: none; }
-.quest__claim:active { transform: scale(0.97); }
-.quest__claim[data-busy="true"] { cursor: default; opacity: 0.7; }
-.quest__done { border: 1px solid color-mix(in srgb, var(--color-success-text) 40%, transparent); color: var(--color-success-text); }
 
 /* Active buffs */
 .buffs { display: grid; gap: var(--space-2); }
@@ -192,12 +146,6 @@ button.hero-item__sprite:hover { border-color: var(--color-accent-alt-text); }
 .buff[data-urgency="warning"] .buff__time { color: var(--color-warning-text); }
 .buff[data-urgency="urgent"] .buff__time { color: var(--color-danger-text); }
 
-@media (prefers-reduced-motion: reduce) {
-  .hero-header__shine, .hero-header__streak svg, .quest[data-state="ready"] { animation: none !important; }
-}
-
-/* A tab label with its icon (inventory categories). */
-.hero-tablabel { display: inline-flex; align-items: center; gap: 0.4rem; }
 
 /* Phones (after the base rules above, so these win) */
 @media (max-width: 767.98px) {

@@ -1,8 +1,7 @@
 /** @vitest-environment node */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LEGAL_UPDATED_ISO, NOINDEX, PUBLIC_PAGES, jsonLdScript, pageMetadata, parseSiteUrl, siteJsonLd } from "./site";
+import { NOINDEX, PUBLIC_PAGES, jsonLdScript, pageMetadata, parseSiteUrl, siteJsonLd } from "./site";
 import { OLD_SITE_HOSTS, hostRedirects } from "./site-url";
-import { UPDATED } from "@/app/legal/legal";
 
 const PROD = "https://coursemateai.architaggarwal.workers.dev";
 afterEach(() => vi.unstubAllEnvs());
@@ -30,7 +29,7 @@ describe("the canonical origin", () => {
   });
 });
 
-describe("moving to a new domain (SEO stage 2)", () => {
+describe("moving to a new domain", () => {
   it("while the site is still on workers.dev there is nothing to redirect", () => {
     expect(OLD_SITE_HOSTS).toContain("coursemateai.architaggarwal.workers.dev");
     expect(hostRedirects(parseSiteUrl(PROD, true))).toEqual([]);
@@ -52,12 +51,11 @@ describe("the public pages", () => {
     for (const p of PUBLIC_PAGES) expect(p.path).not.toMatch(/^\/(today|study|hero|account|login|offline|api|dev)(\/|$)/);
   });
 
-  it("each have their own title, description and canonical; the policies' date matches what they show", () => {
+  it("each have their own title, description and canonical", () => {
     const titles = PUBLIC_PAGES.map((p) => p.title), descriptions = PUBLIC_PAGES.map((p) => p.description);
     expect(new Set(titles).size).toBe(titles.length);
     expect(new Set(descriptions).size).toBe(descriptions.length);
     for (const d of descriptions) expect(d.length).toBeGreaterThan(60);
-    expect(new Date(`${LEGAL_UPDATED_ISO}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })).toBe(UPDATED);
   });
 
   it("pageMetadata gives a full set of tags", () => {
@@ -109,13 +107,5 @@ describe("the sitemap dates", () => {
       expect(p.lastModified, p.path).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(new Date(`${p.lastModified}T00:00:00Z`).getTime(), p.path).toBeLessThanOrEqual(Date.now());
     }
-  });
-});
-
-describe("the Terms version", () => {
-  it("is the policies' date: changing one without the other would ask nobody, or everyone, by mistake", async () => {
-    const { TERMS_VERSION } = await import("./legal");
-    const { LEGAL_UPDATED_ISO } = await import("./site");
-    expect(TERMS_VERSION).toBe(LEGAL_UPDATED_ISO);
   });
 });

@@ -40,6 +40,17 @@ describe("the look", () => {
         expect(run()).toBeUndefined();
       }
     });
+    it("switching away from Custom and back brings its wall and desk back", () => {
+      localStorage.setItem("cmai_room", JSON.stringify({ paint: ["#102030", "#405060"] }));
+      const wall = () => document.documentElement.style.getPropertyValue("--look-wall");
+      applyLook("custom");
+      expect(wall()).toBe("#102030");
+      applyLook("lamplight");
+      expect(wall()).toBe("");
+      applyLook("custom");
+      expect(wall()).toBe("#102030");
+      applyLook("current");
+    });
     it("only a look that exists gets there, and a room stands in its frame", () => {
       localStorage.setItem("cmai_appearance", JSON.stringify({ look: "x\" onload=", theme: "dark" }));
       expect(run()).toBeUndefined();

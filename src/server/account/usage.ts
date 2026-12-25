@@ -1,11 +1,11 @@
 // Account -> Plan & usage: the plan, its limits and what has been used (documents, courses, AI calls, tokens), today's
 // AI budget and the Mana wallet with the packs on sale.
 import { usageHistory, usageToday, usedThisMonth } from "../ai/usage";
-import { OCR_PAGES_DAY } from "../study/ocr-limits";
+import { OCR_PAGES_DAY } from "@/lib/account/plan-tiers";
 import type { CurrentUser, RequestContext } from "../context";
 import { courseCount } from "../study/courses";
 import { documentCount } from "../study/documents";
-import { usageSummary } from "./plans";
+import { canBuyMana, usageSummary } from "../plans";
 import { allowanceToday } from "../ai/budget";
 import { provider } from "./billing";
 import { PACKS, toMana } from "./wallet";
@@ -24,7 +24,7 @@ export async function accountUsage(ctx: RequestContext, u: CurrentUser) {
     ocr: { used: today.ocr_pages, allowed: u.owner ? null : OCR_PAGES_DAY[summary.tier], resets_at: summary.resets.ai_calls_day },
     mana: {
       balance: toMana(allowance.wallet_micro),
-      can_buy: summary.tier !== "apprentice",
+      can_buy: canBuyMana(summary.tier),
       payments_enabled: !!provider(),
       packs: PACKS.map((p) => ({ id: p.id, name: p.name, inr: p.inr, mana: p.mana })),
     },

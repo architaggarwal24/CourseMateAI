@@ -12,7 +12,7 @@ import { toCanvas } from "./canvas";
 import { BOSS_FIDGETS, BOSS_FPS, BOSS_IMPACT_FRAME, bossAnimFrames, bossById, type BossAnim, type BossDef } from "./bosses";
 import { ANIM_FPS, ANIM_LOOP, FIDGETS, HERO_IMPACT_FRAME, heroAnims, type AnimName, type HeroDef } from "./heroes";
 import { sheetFor, sheetFrame, stageImageFor, type LoadedSheet } from "./sheets";
-import { MOUNT_FRAME, PET_FPS, PET_FRAME, PET_OFFSET, mountFrame, petById, petFrame } from "./pets";
+import { MOUNT_FRAME, PET_FPS, PET_FRAME, PET_OFFSET, mountFrame, petById, petFrame, type Pet } from "./pets";
 import { solve } from "./rig";
 import { bossFrame, heroFrame, HERO_FRAME, type Frame } from "./sprites";
 import { GROUND_Y, STAGES, STAGE_H, STAGE_W, stageBackdrop, type ParticleKind } from "./stages";
@@ -20,10 +20,9 @@ import type { PixelBuffer } from "./buffer";
 import { sfx } from "../sound/chip";
 
 import { BANNER_SFX, BOSS_X, FIDGET_WAIT, HERO_X, HEX_FX, INTENT_COLOR, MECHANIC_FX, RAGE_SCALE, RAGE_SPARKS, easeOut, tweenAt, type Actor, type Beat, type EffectMotion, type EffectSpec, type FightOptions, type Fx, type IntentTint, type Particle, type Tween } from "./fight-beats";
-// the vocabulary is in ./fight-beats.ts; what other modules imported from here still comes from here
-export { FIDGET_WAIT, MECHANIC_FX } from "./fight-beats";
-export type { Beat, BeatKind, EffectMotion, EffectSpec, FightOptions, IntentTint, MechanicEffect } from "./fight-beats";
 
+/** The most of one long frame the scene catches up on, and the slices it plays it in. */
+const MAX_FRAME_MS = 1000, SLICE_MS = 50;
 
 export class FightScene {
   private ctx: CanvasRenderingContext2D;
@@ -31,7 +30,7 @@ export class FightScene {
   private now = 0;
   private last = 0;
   private hero: HeroDef;
-  private pet: string | null = null;
+  private pet: Pet | null = null;
   private mount: string | null = null;
   private boss: BossDef;
   private stageId: string;
@@ -51,7 +50,7 @@ export class FightScene {
   private shield = 0;
   private stormAt = 0;
   private flashSky = 0;
-  // Stage A2 juice: hit-stop (time stands still a moment), slow motion, a white crit flash, a camera punch
+  // Hit-stop (time stands still a moment), slow motion, a white crit flash, a camera punch
   private lastReal = 0;
   private hitstopUntil = 0;
   private slowmoUntil = 0;
@@ -106,10 +105,10 @@ export class FightScene {
     if (changed) this.loadHeroSheet(hero.id);
   }
 
-  setPet(pet: string | null | undefined) { this.pet = pet ?? null; }
+  setPet(pet: Pet | null | undefined) { this.pet = pet ?? null; }
 
   /**
-   * Knocked down (Stage 4): `down` on lays the champion on the floor (quietly: a fight resumed while down); off again
+   * Knocked down: `down` on lays the champion on the floor (quietly: a fight resumed while down); off again
    * after a continue, they spring back up.
    */
   setDown(down: boolean) {
@@ -179,7 +178,7 @@ export class FightScene {
     if (anim === "idle") this.waitToFidget(a);
   }
 
-  // ── Stage 7: idle fidgets ──────────────────────────────────────────────────
+  // ── idle fidgets ──────────────────────────────────────────────────
   /** Back to idle: the next fidget comes after a random wait. */
   private waitToFidget(a: Actor) { a.fidgetAt = this.now + FIDGET_WAIT[0] + Math.random() * (FIDGET_WAIT[1] - FIDGET_WAIT[0]); }
   /**
@@ -232,7 +231,7 @@ export class FightScene {
         this.setAnim(this.h, riding ? "ride" : "dash");
         this.b.flashUntil = this.now + 300;
         this.after(650, () => { this.setAnim(this.h, "idle"); });
-        // no round call (Stage 5: the VS screen opened the fight); a resumed fight says so
+        // no round call (the VS screen opened the fight); a resumed fight says so
         if (beat.text) this.banner(beat.text, "fight");
         this.after(250, () => this.shake(3, 250));
         return 900;
@@ -608,7 +607,7 @@ export class FightScene {
     this.shake(5, 220);
   }
 
-  // ── signature weapon (Stage C1) ────────────────────────────────────────────
+  // ── signature weapon ────────────────────────────────────────────
   /** The extra flourish of a blow struck with the champion's own mastery weapon, in the champion's colours. */
   private signatureStrike(big = false) {
     const accent = this.hero.accent;
@@ -769,11 +768,22 @@ export class FightScene {
   // ── the loop ───────────────────────────────────────────────────────────────
   private loop(t: number) {
     this.raf = requestAnimationFrame(this.loop);
-    const real = Math.min(50, t - (this.last || t));
+    // A device that draws few frames still sees the fight at its real speed (the verdict and the result screen go by the
+    // wall clock): a long frame is played in short slices. After a hidden tab, the scene picks up where it was.
+    let left = Math.min(MAX_FRAME_MS, t - (this.last || t));
     this.last = t;
-    this.lastReal = t;
-    // the scene's own clock: it stops during a hit-stop and crawls in slow motion (everything reads this.now)
-    const dt = t < this.hitstopUntil ? 0 : t < this.slowmoUntil ? real * 0.35 : real;
+    do {
+      const slice = Math.min(SLICE_MS, left);
+      left -= slice;
+      this.advance(slice, t - left);
+    } while (left > 0);
+    this.draw();
+  }
+
+  /** `ms` of real time, ending at `at`: the scene's own clock stops during a hit-stop and crawls in slow motion (everything reads this.now). */
+  private advance(ms: number, at: number) {
+    this.lastReal = at;
+    const dt = at < this.hitstopUntil ? 0 : at < this.slowmoUntil ? ms * 0.35 : ms;
     this.now += dt;
     if (this.timers.length) {
       const due = this.timers.filter((x) => x.at <= this.now);
@@ -782,7 +792,6 @@ export class FightScene {
     }
     this.fidgets();
     this.step(dt / 16.67);
-    this.draw();
   }
 
   /** Freeze the scene for a moment on a big hit (real milliseconds). */
@@ -854,9 +863,9 @@ export class FightScene {
     const hx = Math.round(HERO_X + tweenAt(this.h.dx, now));
     const bxOff = Math.round(tweenAt(this.b.dx, now));
     this.shadow(hx, 18);
-    const pf = this.pet ? petFrame(this.pet, this.reduced ? 0 : Math.floor((now / 1000) * PET_FPS), this.opts.petStage ?? "young") : null;
+    const pf = this.pet ? petFrame(this.pet.id, this.reduced ? 0 : Math.floor((now / 1000) * PET_FPS), this.pet.stage) : null;
     const petX = HERO_X + PET_OFFSET[0];
-    if (pf && !petById(this.pet)?.flies) this.shadow(petX, 9);
+    if (pf && !petById(this.pet?.id)?.flies) this.shadow(petX, 9);
     if (!this.b.hidden) this.shadow(this.bossFront + 55 + bxOff, 60);
 
     // boss

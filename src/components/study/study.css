@@ -29,13 +29,16 @@
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--color-border);
 }
-/* The tool bar (Stage 4): one row. From md up every tool is a button in it (SubNav variant="toolbar"): icon only
+/* The tool bar: one row. From md up every tool is a button in it (SubNav variant="toolbar"): icon only
  * up to 1439px, with a tooltip (from 1024px the open tool also says its name); icon and name from 1440px (where the row has room for all eight names). On a phone the row holds one button instead, the open tool,
  * which brings up the tools in a bottom sheet (ToolSheet). */
 .ws-top__tabs { order: 2; min-width: 0; display: flex; align-items: center; }
 .ws-top__end { order: 3; margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
 .ws-doc { flex: 0 1 auto; }
 @media (max-width: 767px) { .ws-top { flex-wrap: nowrap; } .ws-doc { flex: 1 1 0; } }
+
+/* the words beside the icon of the bar's buttons (Add files, Edit course, Replace): a phone shows the icon alone */
+@media (max-width: 639px) { .ws-act-label { display: none; } }
 
 .ws-toolstrip { display: flex; align-items: center; gap: var(--space-2); }
 .ws-toolstrip__grp { display: flex; align-items: center; }
@@ -160,7 +163,7 @@
 .study-intro h3 { margin: 0 0 0.25rem; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; color: var(--color-text); }
 .study-intro p { margin: 0; color: var(--color-muted); }
 
-/* the setup form of a tool (quiz, notes, flashcards, exam): one flat card on the elevated surface (Stage 6) */
+/* the setup form of a tool (quiz, notes, flashcards, exam): one flat card on the elevated surface */
 .study-card {
   position: relative;
   padding: var(--space-5);
@@ -177,7 +180,7 @@
 .study-count input[type="range"] { background-image: linear-gradient(90deg, var(--color-accent-text) var(--fill, 0%), var(--color-border-strong) var(--fill, 0%)); }
 .study-count__value { min-width: 2.5ch; text-align: center; font-family: var(--font-mono); font-size: 1.35rem; font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
 
-/* a suggestion / prompt tile: the raised surface and an icon chip, like the course page's tool cards (Stage 6). Calm:
+/* a suggestion / prompt tile: the raised surface and an icon chip, like the course page's tool cards. Calm:
  * the surface lightens on hover, nothing jumps. */
 .study-prompt {
   position: relative;
@@ -259,7 +262,6 @@
 
 /* ── Quiz ────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .quiz-opt {
-  --spot-size: 300px;
   position: relative;
   display: flex; align-items: center; gap: var(--space-3); width: 100%;
   padding: 0.85rem var(--space-4); text-align: left;
@@ -362,7 +364,7 @@
   .ws-composer-bar { padding: var(--space-2) var(--space-3) var(--space-3); }
   .ws-composer-bar > p { display: none; }
   .ws-bar { margin: 0 var(--space-4); }
-  /* the intro is a small header on a phone, so the setup form starts above the fold (Stage 6) */
+  /* the intro is a small header on a phone, so the setup form starts above the fold */
   .study-intro { gap: var(--space-3); margin-bottom: var(--space-4); }
   .study-intro h3 { font-size: 1.2rem; }
   .study-intro p { font-size: 0.875rem; }
@@ -385,7 +387,6 @@
 }
 .upgrade-card__title { margin: var(--space-2) 0 var(--space-1); font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; color: var(--color-text); }
 .upgrade-card__desc { margin: 0; color: var(--color-text-secondary); line-height: 1.6; }
-.upgrade-card__note { margin: var(--space-3) 0 0; color: var(--color-muted); font-size: 0.85rem; }
 .upgrade-card__actions { margin-top: var(--space-4); display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* how the tutor teaches (Chat): four toggles above the message box */
@@ -399,13 +400,13 @@
 .chat-ai__budget { margin: var(--space-2) 0 0; font-size: 0.78rem; color: var(--color-text-secondary); }
 .chat-ai__budget a { color: var(--color-accent-text); text-decoration: underline; text-underline-offset: 2px; }
 
-/* Quiz (round 7): where the answer is and what the question tests; what to do after a quiz */
+/* Quiz: where the answer is and what the question tests; what to do after a quiz */
 .quiz-verdict__meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-1) 0 0; font-size: 0.78rem; color: var(--color-text-secondary); }
 .quiz-next { display: grid; gap: var(--space-3); justify-items: start; }
 .quiz-next__line { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; font-size: 0.9rem; color: var(--color-text-secondary); line-height: 1.5; }
 .quiz-next__line svg { flex: none; margin-top: 0.15rem; color: var(--color-accent-text); }
 
-/* ── Notes: the format picker, the export actions, the sources, printing (round 7) ───────────────────────────── */
+/* ── Notes: the format picker, the export actions, the sources, printing ───────────────────────────── */
 .note-formats { border: 0; margin-inline: 0; padding: 0; min-width: 0; }   /* (the form's space-y sets the gap below) */
 .note-formats__legend { margin-bottom: var(--space-2); font-size: 0.875rem; font-weight: 500; color: var(--color-text-secondary); }
 .note-formats__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: var(--space-2); }
@@ -465,12 +466,11 @@
 /* a nib drawing a line, over and over */
 .study-writing__pen { position: relative; flex: none; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--color-accent) 16%, transparent); overflow: hidden; }
-.study-writing__pen::after { content: ""; position: absolute; left: 22%; bottom: 32%; height: 2px; width: 0; border-radius: 2px;
+.study-writing__pen::after { content: ""; position: absolute; left: 22%; bottom: 32%; height: 2px; width: 56%; border-radius: 2px;
   background: var(--color-accent-text); animation: study-write 1.4s ease-in-out infinite; }
 @keyframes study-write { 0% { width: 0; opacity: 1; } 70% { width: 56%; opacity: 1; } 100% { width: 56%; opacity: 0; } }
 .study-writing__page { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface-sunken); }
 .study-writing__note { margin: 0; font-size: 0.8rem; color: var(--color-muted); }
-@media (prefers-reduced-motion: reduce) { .study-writing__pen::after { animation: none; width: 56%; } }
 
 /* ── Phones (the mobile pass): the document bar and the tool tabs take less of the screen ─────────────────────── */
 @media (max-width: 639.98px) {
@@ -479,7 +479,7 @@
   .ws-toolbar p { display: none; }
 }
 
-/* "AI-written answer": one quiet line under what the AI wrote (legal and trust pass) */
+/* "AI-written answer": one quiet line under what the AI wrote */
 .ai-label { display: inline-flex; align-items: center; gap: 4px; margin: var(--space-2) 0 0; color: var(--color-muted); font-size: 0.72rem; }
 .chat-ai__actions { align-items: center; flex-wrap: wrap; }
 .chat-ai__actions > .ai-label { margin: 0 0 0 auto; }
@@ -500,7 +500,7 @@
 .desk-object .dk-dot--on { fill: var(--color-text-secondary); }
 .desk-object .dk-hand { fill: none; stroke: var(--color-text-secondary); stroke-width: 1.8; stroke-linecap: round; }
 
-/* Files stage 3: attachment cards above the chat box (like Claude), and what went with a sent question */
+/* Attachment cards above the chat box (like Claude), and what went with a sent question */
 .chat-attach { list-style: none; margin: 0 auto var(--space-2); padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .chat-attach__card {
   display: inline-flex; align-items: center; gap: var(--space-2); max-width: 15rem; min-height: 2.75rem;

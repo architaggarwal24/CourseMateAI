@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { mockApi } from "./fixtures/api";
 
-// Stage B3: the book's pages curl as they turn (a leaf of hinged strips), and choosing a creature in the contents
+// The book's pages curl as they turn (a leaf of hinged strips), and choosing a creature in the contents
 // turns every page up to it at once, as a thick stack, instead of jumping.
 test("a page curls over; the contents turn a stack of pages to the creature", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "the two-page spread is a wide-screen view");
@@ -31,7 +31,7 @@ test("a page curls over; the contents turn a stack of pages to the creature", as
   await expect(page.getByRole("group", { name: "Kitsune", exact: true })).toBeVisible();
 });
 
-// Round 7: the Scholar's desk - the book on a desk with the tier map and hunt record, living pages, a Hunt.
+// The Scholar's desk - the book on a desk with the tier map and hunt record, living pages, a Hunt.
 test("the desk: tier map, hunt record, a living page and its Hunt button", async ({ page }, info) => {
   await mockApi(page);
   await page.addInitScript(() => localStorage.setItem("cmai_tome_seen_v1", JSON.stringify({ written: [], tiers: [1] })));
@@ -42,18 +42,15 @@ test("the desk: tier map, hunt record, a living page and its Hunt button", async
   // a page written since the last visit: fresh ink, and its ritual plays when it opens
   const fresh = page.getByRole("button", { name: "Minotaur written in full" });
   await expect(fresh).toBeVisible();
-  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/desk-${info.project.name}.png`, fullPage: true });
   await fresh.click();
   if (info.project.name === "desktop") {
     await expect(page.locator(".tome-burn").first()).toBeAttached();
     await page.waitForTimeout(700);
-    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/desk-burn-${info.project.name}.png` });
   }
   await expect(page.getByText("Fresh ink")).toHaveCount(0, { timeout: 6000 });
   const hunt = page.getByRole("link", { name: "Hunt it again" });
   await expect(hunt).toHaveAttribute("href", "/arena?hunt=minotaur");
   await page.getByRole("button", { name: "Provoke the Minotaur" }).click();
-  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/desk-page-${info.project.name}.png` });
   await hunt.click();
   await expect(page.getByRole("heading", { name: "Hunt the Minotaur" })).toBeVisible();
   const sent = page.waitForRequest((r) => r.url().endsWith("/arena/battles") && r.method() === "POST");

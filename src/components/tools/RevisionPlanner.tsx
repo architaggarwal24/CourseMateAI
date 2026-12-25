@@ -1,6 +1,6 @@
 "use client";
 
-// The revision planner (free tool, SEO pass stage 3): exam date + chapters -> a day-by-day plan, worked out in the
+// The revision planner (free tool): exam date + chapters -> a day-by-day plan, worked out in the
 // browser (src/lib/landing/revision-plan.ts). Nothing typed here leaves the page.
 import { useState } from "react";
 import { CalendarClock, Printer } from "@/components/ui/icons";

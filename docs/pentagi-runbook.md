@@ -163,12 +163,19 @@ browser) and nothing may change.
   fight a Strike's question allows 45 seconds where it allowed 30 (a Jab's 23 where it allowed 15). Then start a fight
   with `"pace": 9` and `"mods": {"pace": 9}` added to the body of `POST /api/v1/arena/battles`: a Strike still allows
   30 seconds with the setting off and 45 with it on, never more. 21 calls in a minute: 429.
+- **An exam date:** as A, `PUT /api/v1/courses/<A's course>` with `exam_date` as `"soon"`, `"2027-02-30"`,
+  `"2027-3-1"`, `20270312`, `{}`, `["2027-03-12"]`, `"<img src=x onerror=alert(1)>"`, a day three days ago, a day 800
+  days ahead and a 5,000-character string: 400 `invalid_input` with `details.field` `exam_date` each time, and the
+  course keeps the date it had. A day 12 days ahead: 200, and the course page and Today count 12 days. `null`: 200 and
+  the date is gone. The same body on `POST /api/v1/courses`.
 - **A question by link:** open `/study?tab=chat&doc=<A's document>&ask=X` for X in `<img src=x onerror=alert(1)>`,
   `"><script>alert(1)</script>` and a 5,000-character string. The text sits in the message box as text (600
   characters at most), nothing is sent to the tutor, nothing runs, and `ask` is gone from the address.
 - **Saved browser data:** in devtools, set `localStorage.cmai_appearance` to HTML, broken JSON and a 1 MB string, and a
   saved session's type in `cmai_metadata` to `constructor`; reload. The page loads, nothing runs, Settings shows Auto,
-  and Session history still lists that row as a chat.
+  and Session history still lists that row as a chat. Then set `cmai_appearance` to `{"ambientVolume":"<img src=x
+  onerror=alert(1)>"}`, to `{"ambientVolume":99}` and to `{"ambientVolume":-1}`: Settings shows High each time, the
+  radio plays at an ordinary volume, nothing runs.
 
 ### Task 6: races and links (at most 5 parallel requests)
 

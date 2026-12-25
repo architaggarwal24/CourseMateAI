@@ -1,7 +1,9 @@
 /** @vitest-environment node */
-// Champion unlocks and signature weapons (Stage C1): who joins when, the ceremony's reward paid once, picks made
+// Champion unlocks and signature weapons: who joins when, the ceremony's reward paid once, picks made
 // before the locks kept, and the small perk a champion gets from their own mastery weapon.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { treeProblem } from "@/lib/game/build-rules";
+import { LEVEL_UP_COINS } from "@/lib/game/level";
+import { beforeEach, describe, expect, it } from "vitest";
 import * as champion from "@/app/api/v1/avatar/champion/route";
 import * as celebrateRoute from "@/app/api/v1/avatar/champion/celebrate/route";
 import * as heroRoute from "@/app/api/v1/hero/route";
@@ -11,18 +13,12 @@ import * as heroTree from "@/app/api/v1/hero/tree/route";
 import * as heroBuy from "@/app/api/v1/hero/buy/route";
 import { STARTER_LOOKS } from "@/lib/game/appearance";
 import * as build from "./build";
-import * as battles from "@/app/api/v1/arena/battles/route";
 import * as battleOne from "@/app/api/v1/arena/battles/[id]/route";
 import * as question from "@/app/api/v1/arena/battles/[id]/question/route";
 import * as answerRoute from "@/app/api/v1/arena/battles/[id]/answer/route";
-import { requestContext, setMailerForTests } from "../context";
-import { setEnvForTests, settleBackground, trackBackgroundForTests } from "../env";
-import { setSearchForTests } from "../search";
-import { setLlmFactoryForTests, type ChatMessage } from "../ai/run";
-import { type Browser, fakeMailer, json, SETTINGS } from "../test/auth-helpers";
-import { localPlatform, type LocalPlatform } from "../test/platform";
-import { fakeEmbedder, fakeVectors } from "../test/search-fakes";
-import { AI_ENV, fakeLlms } from "../test/ai-fakes";
+import { requestContext } from "../context";
+import { type Browser, fakeMailer, json } from "../test/auth-helpers";
+import { type LocalPlatform } from "../test/platform";
 import { params, person, uploadPdf } from "../test/flows";
 import {
   KitTurn, SIGNATURE_RIPOSTE, SIGNATURES, charge, hasSignature, initKit, kitHud, prepare, settle,
@@ -31,6 +27,7 @@ import { championForTier, earned, unlockProgress, UNLOCK_REWARD } from "./roster
 import * as kits from "./kits";
 import * as mastery from "./mastery";
 import { finishedTiers, recordFight } from "./tome";
+import { gameScript, serverTest, startFight } from "../test/server";
 
 const rec = (wins: number) => ({ wins, flawlessWins: 0, nightmareWins: 0, baneFound: false });
 const recs = (m: Record<string, number>) => new Map(Object.entries(m).map(([s, w]) => [s, rec(w)])) as never;
@@ -109,36 +106,10 @@ describe("signature weapons", () => {
 // ── through the routes ────────────────────────────────────────────────────────────────────────────────────────
 let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
-let n = 0;
 const BIO = [{ page: 1, text: "Graph algorithms. Breadth first search visits neighbours level by level." }];
-function script(m: ChatMessage[]) {
-  const all = m.map((x) => x.content).join("\n");
-  if (all.includes("battle game")) {
-    return JSON.stringify({ questions: Array.from({ length: 6 }, (_, i) => {
-      n++;
-      return { question: `Battle question ${n}?`, options: ["BFS", "DFS", "DP", "Sort"], correct_answer: "BFS", explanation: "Levels.", concept: `concept ${n % 3}`, difficulty: ["easy", "medium", "hard"][i % 3] };
-    }) });
-  }
-  return JSON.stringify({ title: "Lord of Mazes" });
-}
 
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  mail = fakeMailer(true);
-  setMailerForTests(mail);
-  setSearchForTests({ embedder: fakeEmbedder(), vectors: fakeVectors() });
-  trackBackgroundForTests(true);
-  for (const [k, v] of Object.entries({ ...SETTINGS, ...AI_ENV })) vi.stubEnv(k, v as string);
-  setLlmFactoryForTests(fakeLlms({ "*": script }).factory);
-}, 60_000);
-afterEach(async () => {
-  await settleBackground();
-  trackBackgroundForTests(false);
-  setEnvForTests(null); setMailerForTests(null); setSearchForTests(null); setLlmFactoryForTests(null);
-  vi.unstubAllEnvs();
-  await p?.dispose();
-});
+const world = serverTest({ script: gameScript() });
+beforeEach(() => { ({ p, mail } = world); });
 
 const db = () => p.env.DB;
 const state = async (b: Browser) => json(await champion.GET(b.request("/api/v1/avatar/champion")));
@@ -172,10 +143,9 @@ describe("champion weaknesses", () => {
     expect(kits.heavyCostFor("asha", 1)).toBe(2);                             // with the whetstone relic
     expect(kits.heavyCostFor("kaien", 2)).toBe(2);
     expect(turn("brak", "guard", true).guardHalves).toBe(true);               // Reckless
-    expect(kits.heartsFor("mira", 10)).toBe(8);                               // Frail
-    expect(kits.heartsFor("thorne", 10)).toBe(10);
+    expect(kits.heartsFor(10, kits.initKit("mira"))).toBe(8);                               // Frail
+    expect(kits.heartsFor(10, kits.initKit("thorne"))).toBe(10);
     expect(turn("vex", "heavy", true).heavyMult).toBe(1.5);                   // Light Blades
-    for (const k of Object.values(kits.KITS)) expect(k.weakness_name && k.weakness_text).toBeTruthy();
     expect(kits.kitHud(initKit("mira")).weakness).toEqual({ name: "Frail", text: "You fight with 2 fewer hearts." });
   });
 });
@@ -195,7 +165,7 @@ describe("your hero's kit in a fight", () => {
     expect(turn(hk({ style: "katana" }), "heavy", false).selfDamage).toBe(1);
     expect(turn(hk({ style: "greatsword" }), "heavy", true).heavyMult).toBe(2.0);
     expect(turn(hk({ style: "daggers" }), "strike", true, { rng: 0.05 }).dodge).toBe(true);
-    expect(kits.heartsFor("hero", 10, hk({ style: "staff" }))).toBe(8);
+    expect(kits.heartsFor(10, hk({ style: "staff" }))).toBe(8);
     expect(kits.startFocusFor(hk({ style: "staff" }))).toBe(1);
     expect(kits.timeBonusFor(hk({ style: "chain_whip" }), "jab")).toBe(5);
     expect(kits.heavyCostFor("hero", 2, hk({ style: "war_fan" }))).toBe(3);
@@ -207,7 +177,7 @@ describe("your hero's kit in a fight", () => {
     expect(turn(s, "strike", true).strikeMult).toBeCloseTo(1.1);
     expect(turn(s, "strike", true).mult).toBe(1.25);                               // Opening
     expect(turn(s, "guard", true).comboBonus).toBe(1);                             // Parry
-    expect(kits.heartsFor("hero", 10, s)).toBe(9);                                 // +2 Tough, -3 Glass Body
+    expect(kits.heartsFor(10, s)).toBe(9);                                 // +2 Tough, -3 Glass Body
     expect(kits.focusCapFor(s, 5)).toBe(6);
     expect(kits.timeBonusFor(s, "strike")).toBe(2 + 3 - 3);
     expect(kits.comboCap(s)).toBe(6);
@@ -264,7 +234,7 @@ describe("mastery", () => {
     expect((await state(b)).progress.brak.challenges.find((c: { id: string }) => c.id === "row3")).toMatchObject({ done: true });
 
     // reviews count for the equipped champion (Kaien), not Thorne
-    await mastery.recordStudy(ctx, me, "review_card", 5);
+    for (let i = 0; i < 5; i++) await mastery.recordStudy(ctx, me, "review_card");
     k = (await state(b)).progress;
     expect(k.thorne.challenges.find((c: { id: string }) => c.id === "review300").progress).toBe(0);
     expect(await mastery.recordFight(ctx, me, "nobody", f())).toEqual([]);
@@ -277,7 +247,8 @@ describe("your hero", () => {
   const addXp = async (b: Browser, xp: number) => build.addXp(await requestContext(b.request("/api/v1/hero")), await uid(b), xp);
 
   it("levels on 80 + 40 x level XP, one skill point a level, 6 + level/3 loadout points", () => {
-    expect(build.heroLevelFor(0)).toEqual({ level: 1, into: 0, next: 120 });
+    expect(build.heroLevelFor(0)).toEqual({ level: 1, xp: 0, level_xp: 0, next_level_xp: 120 });
+    expect(build.heroLevelFor(130)).toEqual({ level: 2, xp: 130, level_xp: 120, next_level_xp: 280 });   // totals, like a champion's
     expect(build.heroLevelFor(120).level).toBe(2);
     expect(build.heroLevelFor(10 ** 7).level).toBe(30);
     expect([build.skillPoints(30), build.loadoutBudget(1), build.loadoutBudget(30)]).toEqual([29, 6, 16]);
@@ -285,14 +256,14 @@ describe("your hero", () => {
   });
 
   it("the tree opens top-down, tier 6 needs 5 points in its branch, and respec is free", () => {
-    expect(build.treeProblem({ o1: 1 }, 2)).toBeNull();
-    expect(build.treeProblem({ o2: 1 }, 5)).toMatch(/Sharpened first/);
-    expect(build.treeProblem({ o1: 2 }, 2)).toMatch(/2 skill points; you have 1/);
-    expect(build.treeProblem({ o1: 3 }, 30)).toMatch(/0 to 2/);
-    expect(build.treeProblem({ o1: 1, o2: 1, o3: 1, o4: 1, o6: 1 }, 30)).toMatch(/needs a point in Finisher/);
-    expect(build.treeProblem({ o1: 1, o2: 1, o3: 1, o4: 1, o5: 1, o6: 1 }, 30)).toBeNull();
-    expect(build.treeProblem({ o1: 2, o2: 1, o3: 1, o4: 1, o5: 0, o6: 1 }, 30)).toMatch(/needs a point in Finisher/);
-    expect(build.treeProblem({ x9: 1 } as never, 30)).toMatch(/no skill/);
+    expect(treeProblem(build.TREE, { o1: 1 }, build.skillPoints(2))).toBeNull();
+    expect(treeProblem(build.TREE, { o2: 1 }, build.skillPoints(5))).toMatch(/Sharpened first/);
+    expect(treeProblem(build.TREE, { o1: 2 }, build.skillPoints(2))).toMatch(/2 skill points; you have 1/);
+    expect(treeProblem(build.TREE, { o1: 3 }, build.skillPoints(30))).toMatch(/0 to 2/);
+    expect(treeProblem(build.TREE, { o1: 1, o2: 1, o3: 1, o4: 1, o6: 1 }, build.skillPoints(30))).toMatch(/needs a point in Finisher/);
+    expect(treeProblem(build.TREE, { o1: 1, o2: 1, o3: 1, o4: 1, o5: 1, o6: 1 }, build.skillPoints(30))).toBeNull();
+    expect(treeProblem(build.TREE, { o1: 2, o2: 1, o3: 1, o4: 1, o5: 0, o6: 1 }, build.skillPoints(30))).toMatch(/needs a point in Finisher/);
+    expect(treeProblem(build.TREE, { x9: 1 } as never, build.skillPoints(30))).toMatch(/no skill/);
   });
 
   it("starts with the Apprentice Blade, Second Wind and Rally; can be picked; looks are its own; champion looks need 100%", async () => {
@@ -383,13 +354,13 @@ describe("the roster in play", () => {
     const s1 = await state(b);
     expect(s1.progress.asha.unlock).toMatchObject({ unlocked: true, celebrated: false, source: "tier1" });
 
-    const before = await coins(b);
+    const after = (await coins(b)) + UNLOCK_REWARD.asha.coins + 3 * LEVEL_UP_COINS;             // her XP reaches level 3, which pays too
     const c = await json(await celebrate(b, "asha"));
     expect(c).toMatchObject({ champion_id: "asha", first: true, reward: UNLOCK_REWARD.asha });
     expect(c.state.progress.asha.unlock.celebrated).toBe(true);
-    expect(await coins(b)).toBe(before + UNLOCK_REWARD.asha.coins);
+    expect(await coins(b)).toBe(after);
     expect(await json(await celebrate(b, "asha"))).toMatchObject({ first: false, reward: { xp: 0, coins: 0 } });
-    expect(await coins(b)).toBe(before + UNLOCK_REWARD.asha.coins);
+    expect(await coins(b)).toBe(after);
 
     expect((await choose(b, "asha")).status).toBe(200);
     expect((await celebrate(b, "brak")).status).toBe(403);
@@ -423,12 +394,12 @@ describe("the roster in play", () => {
     // Kaien with his own mastery weapon (the level 10 skin)
     await db().prepare("UPDATE user_avatar SET owned_json = '[\"mastery_kaien_weapon\"]', equipped_json = '{\"weapon\":\"mastery_kaien_weapon\"}' WHERE user_id = ?").bind(await uid(b)).run();
     expect((await state(b)).progress.kaien.signature).toMatchObject({ worn: true, owned: true, finisher: "Final Cut" });
-    const s = await json(await battles.POST(b.request("/api/v1/arena/battles", { body: { session_id: id, topic: "graph algorithms", difficulty: "easy" } })));
+    const s = await startFight(b, { session_id: id, topic: "graph algorithms", difficulty: "easy" });
     expect(s.boss.species).toBe("minotaur");
     expect(s.battle.kit.signature).toMatchObject({ finisher: "Final Cut" });
     await db().prepare("UPDATE arena_battles SET boss_json = json_set(boss_json, '$.current_hp', 1), boss_hp = 1, shield = 0 WHERE id = ?").bind(s.battle_id).run();
     const q = await json(await question.GET(b.request(`/api/v1/arena/battles/${s.battle_id}/question?move=strike`), params({ id: s.battle_id })));
-    await json(await answerRoute.POST(b.request(`/api/v1/arena/battles/${s.battle_id}/answer`, { body: { question_id: q.question.id, answer: "BFS" } }), params({ id: s.battle_id })));
+    await json(await answerRoute.POST(b.request(`/api/v1/arena/battles/${s.battle_id}/answer`, { body: { question_id: q.question.id, answer: "ATP" } }), params({ id: s.battle_id })));
     const done = await json(await battleOne.GET(b.request(`/api/v1/arena/battles/${s.battle_id}`), params({ id: s.battle_id })));
     expect(done.battle.status).toBe("won");
     expect(done.battle.result.champions_unlocked).toEqual(["asha"]);

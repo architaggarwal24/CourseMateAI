@@ -17,7 +17,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const menu = () => screen.getByRole("navigation", { name: "Main" });
 
-describe("the Hero panel (the two worlds, Stage 1)", () => {
+describe("the Hero panel", () => {
   it("holds your champion's status, the Hero menu with Champion's screens under it, and the portal back to Study", () => {
     render(<HeroSidebar />);
     const status = screen.getByRole("region", { name: "Hero status" });
@@ -54,6 +54,16 @@ describe("the Hero panel (the two worlds, Stage 1)", () => {
     nav.query = "tab=shop";
     render(<HeroSidebar />);
     expect(current()).toEqual(["Shop"]);
+  });
+
+  it("Ctrl+B folds the panel to a rail and back, except while typing", () => {
+    render(<><HeroSidebar /><input aria-label="note" /></>);
+    fireEvent.keyDown(screen.getByLabelText("note"), { key: "b", ctrlKey: true });
+    expect(document.documentElement.dataset.sidebar).toBe("expanded");
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(document.documentElement.dataset.sidebar).toBe("collapsed");
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(document.documentElement.dataset.sidebar).toBe("expanded");
   });
 
   it("the arrow keys walk the menu like a game's, wrapping around; Home and End jump to its ends", () => {

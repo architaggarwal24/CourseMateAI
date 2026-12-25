@@ -1,4 +1,4 @@
-// The daily chest (Stage R3): is today's chest still closed, and the streak.
+// The daily chest: is today's chest still closed, and the streak.
 import { chestState } from "@/server/game/chest";
 import { requirePlayer } from "@/server/game/player";
 import { api } from "@/server/route";

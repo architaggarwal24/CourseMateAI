@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { mockApi } from "./fixtures/api";
 import { settle } from "./helpers";
 
-// Stage S1: buying asks first (what it costs, what's left), then celebrates with a reveal and confetti.
+// Buying asks first (what it costs, what's left), then celebrates with a reveal and confetti.
 test("buy: a confirm screen, then a reveal with confetti and Equip now", async ({ page }) => {
   await mockApi(page, { buyable: "armor_hoodie_gray" });
   await page.goto("/champion?tab=shop");

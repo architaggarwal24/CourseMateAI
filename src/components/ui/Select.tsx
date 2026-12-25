@@ -5,7 +5,7 @@ import { ChevronDown } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { describedBy, FieldFrame, useFieldIds, type FieldProps } from "./field";
 
-export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "size">, FieldProps {
+interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "size">, FieldProps {
   onInset?: boolean;
   wrapperClassName?: string;
 }

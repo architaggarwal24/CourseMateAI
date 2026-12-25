@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { Check, Crown, Lock, Swords, Zap } from "@/components/ui/icons";
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
-import { xpPct } from "@/components/arena/pixel/Roster";
+import PixelSprite from "@/components/pixel/PixelSprite";
+import LevelBar from "@/components/champion/LevelBar";
+import { levelProgress, MASTERY_XP_SHARE } from "@/lib/game/level";
 import { useMyHeroLook } from "@/components/champion/useChampionLook";
 import { Badge, Button, ButtonLink, EmptyState, Tabs } from "@/components/ui";
 import { isUnlocked, useChampion, type ChampionProgress } from "@/hooks/useChampion";
@@ -12,11 +13,11 @@ import { HERO_FIGHTER_ID, heroFighter } from "@/lib/pixel/appearance";
 import { HEROES, type HeroDef } from "@/lib/pixel/heroes";
 import { ROUTES } from "@/lib/routes";
 import PixelLoader from "./PixelLoader";
-import "@/components/arena/pixel/pixel.css";
+import "@/components/champion/roster.css";
 import "@/components/champion/champion.css";
+import { DEFAULT_STYLE } from "@/lib/arena/rules";
 
 const pctOf = (p?: ChampionProgress) => Math.max(0, Math.min(100, p?.mastery_pct ?? 0));
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** One champion in the roster: portrait, name, and how far its mastery is. */
 function RosterLabel({ name, sprite, meta, pct, locked, mastered }: { name: string; sprite: React.ReactNode; meta: string; pct: number; locked?: boolean; mastered?: boolean }) {
@@ -70,9 +71,7 @@ function ChampionDetail({ h, styleName }: { h: HeroDef; styleName?: string }) {
             {!open && <Badge><Lock size={10} aria-hidden="true" />Locked</Badge>}
           </p>
           <span className="mastery-card__level">
-            <span className="pixel-font">Lv {p.level}</span>
-            <span className="px-hero-card__xp" aria-hidden="true"><span style={{ width: `${xpPct(p)}%` }} /></span>
-            <span className="text-xs text-fg-muted">{p.wins} {p.wins === 1 ? "win" : "wins"}</span>
+            <LevelBar p={p}><span className="text-xs text-fg-muted">{p.wins} {p.wins === 1 ? "win" : "wins"}</span></LevelBar>
           </span>
           {open && !picked && <div><Button size="sm" onClick={() => void choose(h.id)}><Swords size={14} aria-hidden="true" />Fight as {h.name}</Button></div>}
         </div>
@@ -92,7 +91,7 @@ function ChampionDetail({ h, styleName }: { h: HeroDef; styleName?: string }) {
       ) : (
         <div className="mdetail__cols">
           <section aria-label="Challenges" className="mcol">
-            <p className="hero-label">Challenges: {done}/{challenges.length} done, 30% of mastery</p>
+            <p className="hero-label">Challenges: {done}/{challenges.length} done, {100 - MASTERY_XP_SHARE}% of mastery</p>
             <ul className="mchallenges" aria-label={`${h.name}'s mastery challenges`}>
               {challenges.map((c) => (
                 <li key={c.id} className="mchallenge" data-done={c.done || undefined}>
@@ -103,7 +102,7 @@ function ChampionDetail({ h, styleName }: { h: HeroDef; styleName?: string }) {
                 </li>
               ))}
             </ul>
-            <p className="m-0 text-xs text-fg-muted">The other 70% is {h.name}&apos;s level: every fight as {h.name}, and your studying while {h.name} is your champion.</p>
+            <p className="m-0 text-xs text-fg-muted">The other {MASTERY_XP_SHARE}% is {h.name}&apos;s level: every fight as {h.name}, and your studying while {h.name} is your champion.</p>
           </section>
           <section aria-label="Rewards" className="mcol">
             <p className="hero-label">What mastery gives your hero</p>
@@ -133,8 +132,7 @@ function HeroDetail({ v }: { v: HeroView }) {
   const { look, style } = useMyHeroLook();
   const picked = useChampion((s) => s.championId) === HERO_FIGHTER_ID;
   const choose = useChampion((s) => s.choose);
-  const sprite = useMemo(() => heroFighter({ style: style ?? "apprentice", look }), [style, look]);
-  const pct = v.next_level_xp ? Math.round((100 * v.level_xp) / v.next_level_xp) : 100;
+  const sprite = useMemo(() => heroFighter({ style: style ?? DEFAULT_STYLE, look }), [style, look]);
   const free = v.skill_points - v.skill_spent;
   const styles = v.catalog.styles;
   return (
@@ -146,9 +144,7 @@ function HeroDetail({ v }: { v: HeroView }) {
           <p className="mdetail__title">Built by you</p>
           <p className="ipv__tags">{picked && <Badge tone="success">Fighting</Badge>}</p>
           <span className="mastery-card__level">
-            <span className="pixel-font">Lv {v.level}</span>
-            <span className="px-hero-card__xp" role="progressbar" aria-label="Your hero's level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><span style={{ width: `${pct}%` }} /></span>
-            <span className="text-xs text-fg-muted">{v.next_level_xp ? `${v.level_xp}/${v.next_level_xp} XP` : "Max level"}</span>
+            <LevelBar name="Your hero" p={v} />
           </span>
           <div>
             <ButtonLink size="sm" href={ROUTES.heroChampion} onClick={() => { if (!picked) void choose(HERO_FIGHTER_ID); }}>
@@ -200,14 +196,14 @@ export default function MasteryTab() {
   if (!loaded) return <PixelLoader label="Reading the records" />;
   if (!Object.keys(progress).length) return <EmptyState title="No mastery yet" description="Sign in and fight a battle to start mastering champions." />;
   const mastered = HEROES.filter((h) => progress[h.id]?.mastered).length;
-  const styleFor = (h: HeroDef) => v?.catalog.styles.find((s) => s.how.startsWith(cap(h.id)) || s.how.startsWith(h.name))?.name;
+  const styleFor = (h: HeroDef) => v?.catalog.styles.find((s) => s.champion === h.id)?.name;
   const current = sel ?? (championId && (championId === HERO_FIGHTER_ID || progress[championId]) ? championId : HEROES[0].id);
 
   const tabs = [
     ...(v ? [{
       id: HERO_FIGHTER_ID,
-      label: <RosterLabel name="Your hero" sprite={<PixelSprite hero={heroFighter({ style: v.build.style ?? "apprentice", look: v.look })} portrait still className="mroster__sprite" />}
-        meta={`Lv ${v.level}, ${v.catalog.styles.filter((s) => s.owned).length}/${v.catalog.styles.length} styles`} pct={v.next_level_xp ? Math.round((100 * v.level_xp) / v.next_level_xp) : 100} />,
+      label: <RosterLabel name="Your hero" sprite={<PixelSprite hero={heroFighter({ style: v.build.style ?? DEFAULT_STYLE, look: v.look })} portrait still className="mroster__sprite" />}
+        meta={`Lv ${v.level}, ${v.catalog.styles.filter((s) => s.owned).length}/${v.catalog.styles.length} styles`} pct={levelProgress(v).pct} />,
       content: <HeroDetail v={v} />,
     }] : []),
     ...HEROES.map((h) => {
@@ -226,7 +222,7 @@ export default function MasteryTab() {
     <div className="mastery" data-testid="mastery">
       <header className="mastery-top">
         <p className="m-0"><strong className="pixel-font mastery__count">{mastered}/{HEROES.length}</strong> champions mastered</p>
-        <p className="m-0 text-sm text-fg-muted">Mastery is 70% a champion&apos;s level and 30% its challenges. Mastering one teaches your hero its style, ultimate and look.</p>
+        <p className="m-0 text-sm text-fg-muted">Mastery is {MASTERY_XP_SHARE}% a champion&apos;s level and {100 - MASTERY_XP_SHARE}% its challenges. Mastering one teaches your hero its style, ultimate and look.</p>
       </header>
       <Tabs className="mastery-tabs" label="Champions" value={tabs.some((t) => t.id === current) ? current : tabs[0].id} onChange={setSel} tabs={tabs} />
     </div>

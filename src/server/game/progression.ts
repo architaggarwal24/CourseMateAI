@@ -1,23 +1,24 @@
-// XP, coins, levels, streaks, daily quests, achievements and buffs (Stage 4.5; ports of backend/services/progression:
-// reward_service, streak_service, quest_service, achievement_service, buff_service). Every payout is one ledger
+// XP, coins, levels, streaks, daily quests, achievements and buffs. Every payout is one ledger
 // event with a unique key (store.recordRewardEvent), so nothing can be paid twice.
 import { STUDY_SHARE as HERO_STUDY_SHARE, addXp as addHeroXp, xpBoost as heroXpBoost } from "./build";
 import { addInsight } from "./insight";
 import { scrollEvent } from "./scroll-events";
 import { bestiaryStats } from "./tome";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { HttpError } from "../http";
 import type { RequestContext } from "../context";
-import { dailyQuests, userAchievements, userBuffs, userProgress } from "../db/schema";
+import { bestiaryRecords, dailyQuests, rewardEvents, userAchievements, userBuffs, userProgress } from "../db/schema";
 import {
-  ACHIEVEMENTS, ITEMS, REWARD_ACTIONS, dailyQuestPool, rewards as REWARDS, xpProgress, type AchievementDef, type RewardAction,
+  ACHIEVEMENTS, ITEMS, REWARD_ACTIONS, dailyQuestPool, QUESTS, rewards as REWARDS, xpProgress, type AchievementDef, type RewardAction,
 } from "./content";
 import { studyBonuses } from "@/lib/game/bonuses";
+import { ARENA_POTIONS, TIMED_BUFFS, type ArenaPotion } from "@/lib/game/buffs";
 import {
-  getAvatar, getProgress, incrementProgress, localDate, modifyAvatar, nowIso, recordRewardEvent, setProgress, takeDailySlot, type Player,
-  type Progress,
+  consumeInventory, getAvatar, getProgress, incrementProgress, inventory, ledgerHas, localDate, modifyAvatar, noteQuizAccuracy, nowIso, recordRewardEvent, takeDailySlot, type Player,
+  type Avatar, type Progress,
 } from "./store";
 import { canUseItem } from "./items";
+import { postTrials } from "./trials";
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const num = (v: unknown, d: number) => { const n = Number(v); return v === null || v === undefined || !Number.isFinite(n) ? d : n; };
@@ -25,14 +26,19 @@ const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
 // ── streaks ──────────────────────────────────────────────────────────────────────────────────────────────────
-/** Count today as active. Each missed day costs one freeze; every 7th day earns one. The streak. */
-export async function updateStreak(ctx: RequestContext, p: Player): Promise<number> {
-  const prog = await getProgress(ctx, p.id);
+/**
+ * Count today as active. Each missed day costs one freeze; every 7th day earns one, and so does a worn pet that gives
+ * them, every so many days. The streak.
+ */
+export async function updateStreak(ctx: RequestContext, p: Player, progress?: Progress): Promise<number> {
+  const prog = progress ?? await getProgress(ctx, p.id);
   const today = localDate(p.tz);
   const last = prog.lastActiveUtc;
   const streak = prog.streakDays;
-  let freezes = prog.streakFreezes;
-  if (last === today) return streak;
+  if (last && last >= today) return streak;                        // (later than today: the player has flown west)
+  const every = wornBonuses(await getAvatar(ctx, p.id)).streak_freeze_days;
+  const given = every > 0 && (!prog.streakGearOn || daysBetween(prog.streakGearOn, today) >= every);
+  let freezes = prog.streakFreezes + (given ? 1 : 0);
   let next: number;
   if (last === addDays(today, -1)) next = streak + 1;
   else {
@@ -41,7 +47,10 @@ export async function updateStreak(ctx: RequestContext, p: Player): Promise<numb
     if (last && freezes >= missed) { freezes -= missed; next = streak; } else next = 1;
   }
   if (next > streak && next % 7 === 0) freezes += 1;
-  await setProgress(ctx, p.id, { streakDays: next, lastActiveUtc: today, streakFreezes: freezes });
+  // once a day, whatever else of theirs runs at the same moment; a freeze bought meanwhile is not written over
+  await ctx.db.update(userProgress).set({ streakDays: next, lastActiveUtc: today, streakFreezes: sql`max(0, ${userProgress.streakFreezes} + ${freezes - prog.streakFreezes})`,
+    ...(given ? { streakGearOn: today } : {}), updatedAt: nowIso() })
+    .where(and(eq(userProgress.userId, p.id), last ? eq(userProgress.lastActiveUtc, last) : isNull(userProgress.lastActiveUtc)));
   return next;
 }
 
@@ -53,67 +62,60 @@ function sample<T>(list: T[], k: number): T[] {
 }
 
 type QuestRow = typeof dailyQuests.$inferSelect;
-const questView = (q: QuestRow, descriptions: Map<string, string>) => ({
+const questView = (q: QuestRow) => ({
   user_id: String(q.userId), quest_date_utc: q.day, quest_type: q.questType, target_count: q.targetCount, current_count: q.currentCount,
   reward_xp: q.rewardXp, reward_coins: q.rewardCoins, completed: q.completed, claimed: q.claimed,
-  description: descriptions.get(q.questType) ?? q.questType,
+  description: QUESTS.get(q.questType)?.description ?? q.questType, place: QUESTS.get(q.questType)?.place ?? "today",
 });
+
+const claimKey = (userId: number, day: string, questType: string) => `u${userId}:quest:${day}:${questType}`;
 
 /** Today's three quests (picked for the player's level the first time they're asked for today). */
 export async function dailyQuestsFor(ctx: RequestContext, p: Player, progress?: Progress) {
   const prog = progress ?? await getProgress(ctx, p.id);
   const pool = dailyQuestPool(prog.currentLevel);
-  const descriptions = new Map(pool.map((q) => [q.quest_type, q.description]));
   const today = localDate(p.tz);
   const read = () => ctx.db.select().from(dailyQuests).where(and(eq(dailyQuests.userId, p.id), eq(dailyQuests.day, today))).orderBy(dailyQuests.questType).all();
   let rows = await read();
   if (!rows.length) {
-    const chosen = sample(pool, Math.min(3, pool.length));
+    // after a reset, never one already claimed today: its reward is paid
+    const claimed = new Set((await ctx.db.select({ q: rewardEvents.sourceId }).from(rewardEvents)
+      .where(and(eq(rewardEvents.userId, p.id), inArray(rewardEvents.idempotencyKey, pool.map((q) => claimKey(p.id, today, q.quest_type))))).all()).map((r) => r.q));
+    const left = pool.filter((q) => !claimed.has(q.quest_type));
+    const chosen = sample(left, Math.min(3, left.length));
+    // all three or none: two first visits at the same moment (the top bar and Today) can't post three each
     if (chosen.length) {
-      await ctx.db.insert(dailyQuests).values(chosen.map((q) => ({
-        userId: p.id, day: today, questType: q.quest_type, targetCount: q.target_count, rewardXp: q.reward_xp, rewardCoins: q.reward_coins,
-      }))).onConflictDoNothing();
+      await ctx.db.run(sql`INSERT INTO daily_quests (user_id, quest_date, quest_type, target_count, reward_xp, reward_coins)
+        SELECT ${p.id}, ${today}, value ->> 'quest_type', value ->> 'target_count', value ->> 'reward_xp', value ->> 'reward_coins'
+        FROM json_each(${JSON.stringify(chosen)}) WHERE NOT EXISTS (SELECT 1 FROM daily_quests WHERE user_id = ${p.id} AND quest_date = ${today})`);
     }
+    await postTrials(ctx, p);                                       // the day's first deed may be the week's
     rows = await read();
   }
-  return rows.map((q) => questView(q, descriptions));
+  return rows.map(questView);
 }
 
-export async function bumpQuest(ctx: RequestContext, p: Player, questType: string, amount = 1) {
+/** What a daily quest waits for (its `event` in content/quests.json): one done, for every quest today that counts it. */
+export async function moveQuests(ctx: RequestContext, p: Player, event: string, accuracy = 0) {
+  const types = [...QUESTS.values()].filter((q) => q.event === event && accuracy >= (q.min_accuracy ?? 0)).map((q) => q.quest_type);
+  if (!types.length) return;
   await ctx.db.update(dailyQuests).set({
-    currentCount: sql`${dailyQuests.currentCount} + ${amount}`,
-    completed: sql`CASE WHEN ${dailyQuests.currentCount} + ${amount} >= ${dailyQuests.targetCount} THEN 1 ELSE 0 END`,
-  }).where(and(eq(dailyQuests.userId, p.id), eq(dailyQuests.day, localDate(p.tz)), eq(dailyQuests.questType, questType),
+    currentCount: sql`${dailyQuests.currentCount} + 1`,
+    completed: sql`CASE WHEN ${dailyQuests.currentCount} + 1 >= ${dailyQuests.targetCount} THEN 1 ELSE 0 END`,
+  }).where(and(eq(dailyQuests.userId, p.id), eq(dailyQuests.day, localDate(p.tz)), inArray(dailyQuests.questType, types),
     eq(dailyQuests.claimed, 0), eq(dailyQuests.completed, 0)));
 }
 
-/** The quests an action moves on. */
+/** An action done: today's quests and the quest board's scrolls that wait for it. */
 export async function questsOnAction(ctx: RequestContext, p: Player, action: string, accuracy = 0) {
-  const bump = (q: string) => bumpQuest(ctx, p, q);
-  switch (action) {
-    case "quiz_complete":
-      await bump("complete_quizzes");
-      if (accuracy >= 1) { await bump("perfect_quiz"); await bump("quiz_perfectionist"); }
-      if (accuracy >= 0.9) await bump("quiz_master");
-      break;
-    case "arena_round_complete": await bump("arena_rounds"); break;
-    case "boss_defeat": await bump("defeat_boss"); await bump("boss_hunter"); break;
-    case "notes_generation": await bump("generate_notes"); await bump("notes_scholar"); break;
-    case "flashcard_complete": await bump("study_flashcards"); break;
-    case "review_card": await bump("review_cards"); break;
-    case "review_complete": await bump("clear_reviews"); break;
-    case "exam_complete": await bump("complete_exams"); break;
-    case "chat_question": await bump("ask_questions"); break;
-  }
-  // the quest board's weekly trials count the same actions (scrolls.ts)
-  if (SCROLL_ACTIONS.has(action)) await scrollEvent(ctx, p.id, [action]);
+  await moveQuests(ctx, p, action, accuracy);
+  await scrollEvent(ctx, p.id, [action]);
 }
-const SCROLL_ACTIONS = new Set(["quiz_complete", "boss_defeat", "notes_generation", "flashcard_complete", "review_card", "exam_complete"]);
 
 /** Being active today (the "keep your streak" quest), with today's quests made first. */
 export async function markActive(ctx: RequestContext, p: Player, progress?: Progress) {
   await dailyQuestsFor(ctx, p, progress);
-  await bumpQuest(ctx, p, "maintain_streak");
+  await moveQuests(ctx, p, "active");
 }
 
 // ── achievements ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -134,10 +136,14 @@ function statValue(p: Progress, type: string, extra: Record<string, number> = {}
 export async function checkAchievements(ctx: RequestContext, userId: number) {
   const newly: { id: string; name: string; description: string; tier: string; reward_xp: number; reward_coins: number; reward_cosmetic_id: string | null }[] = [];
   for (let pass = 0; pass < 5; pass++) {
-    const p = await getProgress(ctx, userId);
-    const have = new Set((await ctx.db.select({ id: userAchievements.achievementId }).from(userAchievements).where(eq(userAchievements.userId, userId)).all()).map((r) => r.id));
-    // Bestiary achievements count banes found alone and creatures beaten (read only when one is still open)
-    const extra = ACHIEVEMENTS.some((a: AchievementDef) => !have.has(a.id) && a.unlock_type.startsWith("bestiary_")) ? await bestiaryStats(ctx, userId) : {};
+    // (the Bestiary's achievements count banes found alone and creatures beaten)
+    const [[p], got, fought] = await ctx.db.batch([
+      ctx.db.select().from(userProgress).where(eq(userProgress.userId, userId)),
+      ctx.db.select({ id: userAchievements.achievementId }).from(userAchievements).where(eq(userAchievements.userId, userId)),
+      ctx.db.select().from(bestiaryRecords).where(eq(bestiaryRecords.userId, userId)),
+    ]);
+    if (!p) break;
+    const have = new Set(got.map((r) => r.id)), extra = bestiaryStats(fought);
     const due = ACHIEVEMENTS.filter((a: AchievementDef) => !have.has(a.id) && statValue(p, a.unlock_type, extra) >= a.threshold);
     if (!due.length) break;
     const cosmetics: string[] = [];
@@ -156,8 +162,6 @@ export async function checkAchievements(ctx: RequestContext, userId: number) {
 
 // ── buffs (potions) ──────────────────────────────────────────────────────────────────────────────────────────
 type Buff = { effect: string; count?: number; expires_at: number; applied_at?: string; expires_iso?: string; duration_seconds?: number };
-export const BUFF_DURATION: Record<string, number> = { xp_boost_1h: 3600, xp_boost_2h: 7200, coin_boost_1h: 3600 };
-const ARENA_MAX: Record<string, number> = { heal_1: 3, fifty_fifty: 2 };
 const ARENA_EXPIRY_DAYS = 30;
 
 /** The stored buffs row (raw JSON, or null when there is none) and its live buffs. */
@@ -181,7 +185,7 @@ async function writeBuffs(ctx: RequestContext, userId: number, raw: string | nul
 }
 
 /**
- * Change the buffs atomically (security audit run 1): read, change, and write only if nobody wrote in between,
+ * Change the buffs atomically: read, change, and write only if nobody wrote in between,
  * else try again. `change` returns its result and whether it changed anything. Before, a read-modify-write let one
  * queued arena charge be spent by several parallel uses.
  */
@@ -205,62 +209,61 @@ export async function activeBuffs(ctx: RequestContext, userId: number): Promise<
   return live;
 }
 
-async function xpMultiplier(ctx: RequestContext, userId: number) {
-  const b = await activeBuffs(ctx, userId);
-  return "xp_boost_2h" in b ? 2 : "xp_boost_1h" in b ? 1.5 : 1;
-}
-async function coinMultiplier(ctx: RequestContext, userId: number) {
-  return "coin_boost_1h" in (await activeBuffs(ctx, userId)) ? 1.5 : 1;
+const xpMultiplier = (b: Record<string, Buff>) => ("xp_boost_2h" in b ? 2 : "xp_boost_1h" in b ? 1.5 : 1);
+const coinMultiplier = (b: Record<string, Buff>) => ("coin_boost_1h" in b ? 1.5 : 1);
+
+/** The arena's potions a player holds: in the bag, and drunk already but not spent. */
+export async function heldPotions(ctx: RequestContext, userId: number): Promise<Record<ArenaPotion, number>> {
+  const [bag, buffs] = await Promise.all([inventory(ctx, userId), activeBuffs(ctx, userId)]);
+  const held = (p: ArenaPotion) => (bag[ARENA_POTIONS[p].item] ?? 0) + Number(buffs[ARENA_POTIONS[p].effect]?.count ?? 0);
+  return { heal: held("heal"), fifty_fifty: held("fifty_fifty") };
 }
 
-/** Use up one arena charge (heal_1, fifty_fifty, hint_charges). The count left, or -1 if there was none. */
-export async function consumeCharge(ctx: RequestContext, userId: number, key: "heal_1" | "fifty_fifty" | "hint_charges"): Promise<number> {
+/** Use up one arena potion: one drunk already first, then one from the bag. False when there is none. */
+export async function consumePotion(ctx: RequestContext, userId: number, potion: ArenaPotion): Promise<boolean> {
+  return await consumeCharge(ctx, userId, ARENA_POTIONS[potion].effect) || consumeInventory(ctx, userId, ARENA_POTIONS[potion].item);
+}
+async function consumeCharge(ctx: RequestContext, userId: number, key: string): Promise<boolean> {
   return modifyBuffs(ctx, userId, (buffs) => {
     const n = Number(buffs[key]?.count ?? 0);
     if (n <= 0) {
-      if (!buffs[key]) return { result: -1, changed: false };
+      if (!buffs[key]) return { result: false, changed: false };
       delete buffs[key];
-      return { result: -1, changed: true };
+      return { result: false, changed: true };
     }
     if (n <= 1) delete buffs[key]; else buffs[key] = { ...buffs[key], count: n - 1 };
-    return { result: n - 1, changed: true };
+    return { result: true, changed: true };
   });
 }
 
 export async function applyBuff(ctx: RequestContext, p: Player, effect: string): Promise<{ ok: boolean; reason?: string; [k: string]: unknown }> {
   const buffs = await activeBuffs(ctx, p.id);
   const arenaExpiry = Date.now() / 1000 + ARENA_EXPIRY_DAYS * 86_400;
-  if (effect === "heal_1" || effect === "fifty_fifty") {
+  const potion = Object.values(ARENA_POTIONS).find((x) => x.effect === effect);
+  if (potion) {
     const total = await modifyBuffs(ctx, p.id, (b) => {
       const cur = Number(b[effect]?.count ?? 0);
-      if (cur >= ARENA_MAX[effect]) return { result: -1, changed: false };
+      if (cur >= potion.max) return { result: -1, changed: false };
       b[effect] = { effect, count: cur + 1, expires_at: arenaExpiry, applied_at: nowIso() };
       return { result: cur + 1, changed: true };
     });
     if (total < 0) {
-      return { ok: false, reason: effect === "heal_1" ? `Max ${ARENA_MAX.heal_1} heals already queued for arena` : `Max ${ARENA_MAX.fifty_fifty} Veil charges already queued for arena` };
+      return { ok: false, reason: effect === "heal_1" ? `Max ${potion.max} heals already queued for arena` : `Max ${potion.max} Veil charges already queued for arena` };
     }
     return effect === "heal_1"
       ? { ok: true, effect, count: total, message: `Crimson Vial ready! You have ${total} heal${total > 1 ? "s" : ""} for the Arena.` }
       : { ok: true, effect, count: total, message: `Veil of Duality ready! You have ${total} charge(s) for the Arena.` };
   }
-  if (effect === "hint_charge") {
-    const total = await modifyBuffs(ctx, p.id, (b) => {
-      const cur = Number(b.hint_charges?.count ?? 0);
-      b.hint_charges = { effect, count: cur + 1, expires_at: arenaExpiry, applied_at: nowIso() };
-      return { result: cur + 1, changed: true };
-    });
-    return { ok: true, effect, count: total, message: `Hint ready! You now have ${total} hint(s) for the Arena.` };
-  }
-  if (effect in BUFF_DURATION) {
+  const timed = TIMED_BUFFS[effect];
+  if (timed) {
     if (buffs[effect]) {
       const remaining = Math.trunc(buffs[effect].expires_at - Date.now() / 1000);
       return { ok: false, reason: `Buff already active (${remaining}s remaining)`, remaining_seconds: remaining };
     }
-    const expires = new Date(Date.now() + BUFF_DURATION[effect] * 1000);
+    const expires = new Date(Date.now() + timed.seconds * 1000);
     const started = await modifyBuffs(ctx, p.id, (b) => {
       if (b[effect]) return { result: false, changed: false };
-      b[effect] = { effect, expires_at: expires.getTime() / 1000, expires_iso: expires.toISOString(), applied_at: nowIso(), duration_seconds: BUFF_DURATION[effect] };
+      b[effect] = { effect, expires_at: expires.getTime() / 1000, expires_iso: expires.toISOString(), applied_at: nowIso(), duration_seconds: timed.seconds };
       return { result: true, changed: true };
     });
     if (!started) return { ok: false, reason: "Buff already active" };
@@ -282,8 +285,7 @@ export async function applyBuff(ctx: RequestContext, p: Player, effect: string):
 
 // ── equipment bonuses ────────────────────────────────────────────────────────────────────────────────────────
 /** The passive bonuses of what the player wears (owned items only): the best item for each stat (lib/game/bonuses). */
-export async function equipmentBonuses(ctx: RequestContext, userId: number) {
-  const a = await getAvatar(ctx, userId);
+export function wornBonuses(a: Avatar) {
   const worn = Object.values(a.equipped)
     .filter((id): id is string => typeof id === "string" && canUseItem(id, a.owned))
     .map((id) => ({ id, name: ITEMS.get(id)?.name ?? id, bonus: ITEMS.get(id)?.bonus ?? {} }));
@@ -317,61 +319,61 @@ async function totalsView(ctx: RequestContext, userId: number) {
 }
 
 const COUNTERS: Partial<Record<RewardAction, Parameters<typeof incrementProgress>[2]>> = {
-  arena_round_complete: "totalArenaRounds", boss_defeat: "totalBossesDefeated", quiz_complete: "totalQuizzesCompleted",
+  arena_round_complete: "totalArenaRounds", quiz_complete: "totalQuizzesCompleted",
   chat_bundle_5: "totalChatBundles", notes_generation: "totalNotesGenerated", flashcard_complete: "totalFlashcardsStudied",
 };
 
 /**
  * Reward a finished activity, once. `sourceId` names it (a quiz id, `exam:<id>`): its ledger key is built from it,
  * so the same thing can't be paid twice; without one, the key is the day's cap slot. Daily caps are per local day.
+ * `replay`: made before and only shown again (saved notes): past the cap it isn't a new deed, nor is a source paid already.
  */
-export async function award(ctx: RequestContext, p: Player, action: RewardAction, opts: { accuracy?: number; difficulty?: number; combo?: number; sourceId?: string } = {}) {
+export async function award(ctx: RequestContext, p: Player, action: RewardAction, opts: { accuracy?: number; difficulty?: number; combo?: number; sourceId?: string; replay?: boolean } = {}) {
   if (!(REWARD_ACTIONS as readonly string[]).includes(action)) throw new Error(`Unknown action_type: ${action}`);
   const accuracy = clamp(num(opts.accuracy, 1), 0, 1);
   const difficulty = clamp(num(opts.difficulty, 1), 0, 3);
   const combo = Math.trunc(clamp(num(opts.combo, 1), 1, 100));
   const progress = await getProgress(ctx, p.id);
-  const streakDays = await updateStreak(ctx, p);
+  const streakDays = await updateStreak(ctx, p, progress);
   await markActive(ctx, p, progress);
   const day = localDate(p.tz);
   const capped = { ok: false, capped: true, reason: "Daily cap reached", action_type: action, xp_gained: 0, coins_gained: 0 };
+  // done is done, whatever today still pays: the totals, today's quests and the scrolls count it past the cap too
+  // (a won fight counts where it ends: battle-end.ts)
+  const count = async () => {
+    const counter = COUNTERS[action];
+    if (counter) await incrementProgress(ctx, p.id, counter);
+    if (action === "quiz_complete") await noteQuizAccuracy(ctx, p.id, Math.round(accuracy * 100));
+    if (action !== "boss_defeat") await questsOnAction(ctx, p, action, accuracy);
+  };
   const slot = await takeDailySlot(ctx, p.id, day, action, REWARDS.actions[action].daily_cap || undefined);
-  if (slot === null) return capped;
+  if (slot === null) {
+    if (!opts.replay && !(opts.sourceId && await ledgerHas(ctx, `u${p.id}:award:${action}:${opts.sourceId}`))) await count();
+    const newly = await checkAchievements(ctx, p.id);
+    return { ...capped, ...(newly.length ? { new_achievements: newly } : {}) };
+  }
   const oldLevel = progress.currentLevel;
   let { xp, coins, breakdown } = calculateRewards(action, oldLevel, accuracy, difficulty, streakDays, combo);
-  const xm = await xpMultiplier(ctx, p.id), cm = await coinMultiplier(ctx, p.id);
+  const buffs = await activeBuffs(ctx, p.id), xm = xpMultiplier(buffs), cm = coinMultiplier(buffs);
   if (xm !== 1) { xp = Math.trunc(xp * xm); breakdown.xp_buff_mult = xm; }
   if (cm !== 1) { coins = Math.trunc(coins * cm); breakdown.coin_buff_mult = cm; }
-  const eq = await equipmentBonuses(ctx, p.id);
-  if (eq.xp_pct > 0) { xp = Math.trunc(xp * (1 + eq.xp_pct)); breakdown.xp_equip_pct = eq.xp_pct; }
-  if (eq.coin_pct > 0) { coins = Math.trunc(coins * (1 + eq.coin_pct)); breakdown.coin_equip_pct = eq.coin_pct; }
-  if (eq.combo_xp_pct > 0 && combo >= 3) { const bonus = Math.trunc(xp * eq.combo_xp_pct); xp += bonus; breakdown.xp_combo_equip_bonus = bonus; }
+  const worn = wornBonuses(await getAvatar(ctx, p.id));
+  if (worn.xp_pct > 0) { xp = Math.trunc(xp * (1 + worn.xp_pct)); breakdown.xp_equip_pct = worn.xp_pct; }
+  if (worn.coin_pct > 0) { coins = Math.trunc(coins * (1 + worn.coin_pct)); breakdown.coin_equip_pct = worn.coin_pct; }
+  if (worn.combo_xp_pct > 0 && combo >= 3) { const bonus = Math.trunc(xp * worn.combo_xp_pct); xp += bonus; breakdown.xp_combo_equip_bonus = bonus; }
   const source = opts.sourceId ?? `${day}:${slot}`;
   const t = await recordRewardEvent(ctx, p.id, action, xp, coins, source, `u${p.id}:award:${action}:${source}`);
   if (!t.applied) return capped;
-  const counter = COUNTERS[action];
-  if (counter) await incrementProgress(ctx, p.id, counter);
-  // two worlds, Stage 5: studying fills Insight (an edge in your next fight)
+  await count();
+  // studying fills Insight (an edge in your next fight)
   await addInsight(ctx, p.id, action);
   // your hero grows from everything you do: a share of every payout's XP (build.ts)
   if (xp > 0) {
     const boost = await heroXpBoost(ctx, p.id, action === "review_complete");
     await addHeroXp(ctx, p.id, xp * HERO_STUDY_SHARE * boost);
   }
-  if (action === "quiz_complete") {
-    const pct = Math.round(accuracy * 100);
-    if (pct > progress.bestQuizAccuracy) await setProgress(ctx, p.id, { bestQuizAccuracy: pct });
-  }
-  if (action === "boss_defeat" && difficulty >= 2.5) await incrementProgress(ctx, p.id, "nightmareBossesDefeated");
-  let levelUp: { from: number; to: number; bonus_coins: number; shop_unlocked: boolean } | null = null;
-  if (t.level > oldLevel) {
-    const bonus = REWARDS.level_up_bonus_coins_per_level * t.level;
-    await recordRewardEvent(ctx, p.id, "level_up_bonus", 0, bonus, String(t.level), `u${p.id}:level_up:${t.level}`);
-    levelUp = { from: oldLevel, to: t.level, bonus_coins: bonus, shop_unlocked: oldLevel < 5 && 5 <= t.level };
-  }
-  await questsOnAction(ctx, p, action, accuracy);
   const newly = await checkAchievements(ctx, p.id);
-  return { ok: true, action_type: action, xp_gained: xp, coins_gained: coins, breakdown, streak_days: streakDays, level_up: levelUp,
+  return { ok: true, action_type: action, xp_gained: xp, coins_gained: coins, breakdown, streak_days: streakDays, level_up: t.level > oldLevel ? { from: oldLevel, to: t.level } : null,
            totals: await totalsView(ctx, p.id), new_achievements: newly };
 }
 
@@ -379,7 +381,7 @@ export async function award(ctx: RequestContext, p: Player, action: RewardAction
 async function applyBonus(ctx: RequestContext, userId: number, xp: number, coins: number, source: string, key: string, kind = "bonus", sourceId?: string) {
   const old = (await getProgress(ctx, userId)).currentLevel;
   const t = await recordRewardEvent(ctx, userId, kind, xp, coins, sourceId ?? source, key);
-  if (!t.applied) return { ok: false as const, reason: "Already claimed" };
+  if (!t.applied) return { ok: false as const, reason: "Already claimed", already: true };
   const newly = await checkAchievements(ctx, userId);
   const totals = await totalsView(ctx, userId);
   return { source, xp_gained: xp, coins_gained: coins, totals, level_up: totals.level > old ? { from: old, to: totals.level } : null, new_achievements: newly };
@@ -389,13 +391,13 @@ export async function claimQuest(ctx: RequestContext, p: Player, questType: stri
   const today = localDate(p.tz);
   const q = await ctx.db.select().from(dailyQuests).where(and(eq(dailyQuests.userId, p.id), eq(dailyQuests.day, today), eq(dailyQuests.questType, String(questType)))).get();
   if (!q) return { ok: false, reason: "Quest not found" };
-  if (q.claimed === 1) return { ok: false, reason: "Already claimed" };
+  if (q.claimed === 1) return { ok: false, reason: "Already claimed", already: true };
   if (q.completed !== 1) return { ok: false, reason: "Quest not completed" };
   const won = await ctx.db.update(dailyQuests).set({ claimed: 1 })
     .where(and(eq(dailyQuests.userId, p.id), eq(dailyQuests.day, today), eq(dailyQuests.questType, q.questType), eq(dailyQuests.completed, 1), eq(dailyQuests.claimed, 0)))
     .returning({ t: dailyQuests.questType }).all();
-  if (!won.length) return { ok: false, reason: "Already claimed" };
-  const bonus = await applyBonus(ctx, p.id, q.rewardXp, q.rewardCoins, `daily_quest:${q.questType}`, `u${p.id}:quest:${today}:${q.questType}`, "quest_claim", q.questType);
+  if (!won.length) return { ok: false, reason: "Already claimed", already: true };
+  const bonus = await applyBonus(ctx, p.id, q.rewardXp, q.rewardCoins, `daily_quest:${q.questType}`, claimKey(p.id, today, q.questType), "quest_claim", q.questType);
   if ("ok" in bonus && bonus.ok === false) return bonus;
   return { ok: true, ...bonus };
 }

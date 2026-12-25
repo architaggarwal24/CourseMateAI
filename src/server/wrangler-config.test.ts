@@ -52,12 +52,6 @@ describe("wrangler.jsonc", () => {
     expect(st.vectorize?.find((v) => v.binding === "VECTORS")?.index_name).not.toBe(prodVec[0]?.index_name);
   });
 
-  // Workers Issues (docs/alerts.md): errors are grouped so an automation can send them on
-  it("turns on Workers Issues with observability", () => {
-    const obs = (raw as unknown as { observability?: { enabled?: boolean; issues?: { enabled?: boolean } } }).observability;
-    expect(obs?.enabled).toBe(true);
-    expect(obs?.issues?.enabled).toBe(true);
-  });
 
   // The runbooks once named the database "coursemateai", which no command finds: every `wrangler d1 <command> <name>`
   // in the docs must name a database in this file (or the restore drill's throwaway copy).

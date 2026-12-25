@@ -50,6 +50,5 @@
  "tier_multiplier": {
   "levels_per_tier": 5,
   "bonus_per_tier": 0.3
- },
- "level_up_bonus_coins_per_level": 50
+ }
 }

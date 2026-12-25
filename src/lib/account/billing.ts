@@ -1,40 +1,36 @@
 // Subscriptions (server/account/billing.ts; docs/payments.md): Razorpay Checkout, or the test stub.
 import { api } from "@/lib/api/client";
 import { idempotencyKey } from "@/lib/api/idempotency";
-import type { components } from "@/lib/api/generated/schema";
+import type * as Api from "@/lib/api/types";
 
-export type BillingStatus = components["schemas"]["BillingStatus"];
-export type Checkout = components["schemas"]["CheckoutResponse"];
-export type Subscription = components["schemas"]["SubscriptionOut"];
+export type BillingStatus = Api.BillingStatus;
+export type Checkout = Api.CheckoutResponse;
+export type Subscription = Api.SubscriptionOut;
 export type Period = "month" | "year";
 
 export async function fetchBilling(): Promise<BillingStatus> {
-  const { data } = await api.GET("/billing");
-  return data as BillingStatus;
+  return api.GET<BillingStatus>("/billing");
 }
 
 export async function startCheckout(tier: string, period: Period): Promise<Checkout> {
   const once = idempotencyKey("billing-checkout", { tier, period });
-  const { data } = await api.POST("/billing/checkout", { body: { tier, period }, headers: once.headers });
+  const checkout = await api.POST<Checkout>("/billing/checkout", { body: { tier, period }, headers: once.headers });
   once.done();
-  return data as Checkout;
+  return checkout;
 }
 
 export interface RazorpaySuccess { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string }
 
 export async function verifyPayment(r: RazorpaySuccess): Promise<Subscription> {
-  const { data } = await api.POST("/billing/verify", { body: r });
-  return data as Subscription;
+  return api.POST<Subscription>("/billing/verify", { body: r });
 }
 
 export async function completeStub(subscriptionId: string): Promise<Subscription> {
-  const { data } = await api.POST("/billing/stub/complete", { body: { subscription_id: subscriptionId } });
-  return data as Subscription;
+  return api.POST<Subscription>("/billing/stub/complete", { body: { subscription_id: subscriptionId } });
 }
 
 export async function cancelSubscription(): Promise<Subscription> {
-  const { data } = await api.POST("/billing/cancel");
-  return data as Subscription;
+  return api.POST<Subscription>("/billing/cancel");
 }
 
 export const CHECKOUT_SRC = "https://checkout.razorpay.com/v1/checkout.js";

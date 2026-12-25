@@ -1,4 +1,4 @@
-// The free tools (SEO pass, stage 3): public pages that do one study job right on the page, no account. Each answers
+// The free tools: public pages that do one study job right on the page, no account. Each answers
 // a search people make when they want a tool ("AI flashcard maker", "quiz generator from notes"), so each must really
 // work: three run on pasted notes (src/server/tools/free-tools.ts, a few runs a day), and the revision planner runs
 // entirely in the browser. Every page has its own words: what it does, how, tips and questions.
@@ -20,6 +20,9 @@ export interface ToolPage {
   faq: { q: string; a: string }[];
 }
 
+/** How much text the free tools take: enough to make something from, at most about a page. */
+export const FREE_TOOL_MIN_CHARS = 150;
+export const FREE_TOOL_MAX_CHARS = 4000;
 /** Notes to try a tool with, one click (a short, accurate passage on a school topic). */
 export const SAMPLE_NOTES = `Photosynthesis is the process by which green plants make their own food. It takes place mainly in the leaves, inside chloroplasts, which contain the green pigment chlorophyll. Chlorophyll absorbs light energy, mostly from sunlight. Using this energy, the plant combines carbon dioxide from the air with water from the soil to make glucose. Oxygen is released as a by-product. Carbon dioxide enters the leaf through tiny pores called stomata, which also let water vapour out. The overall equation is: carbon dioxide + water, in the presence of light and chlorophyll, gives glucose + oxygen. The glucose is used for energy in respiration or stored as starch. Without photosynthesis there would be no oxygen in the air for animals to breathe.`;
 

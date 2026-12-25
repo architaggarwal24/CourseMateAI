@@ -1,8 +1,8 @@
-// What the model must answer as data, and the checks on what came back (port of backend/core_brains/llm_schemas.py).
+// What the model must answer as data, and the checks on what came back.
 // A bad item is dropped, never patched up with made-up values; an answer with no usable item at all is rejected.
 import { normalizeCorrectAnswer, questionKey, stripOptionPrefixes } from "./text";
+import { BadAnswer } from "../ai/structured";
 
-export class BadAnswer extends Error {}
 
 const DIFFICULTIES = ["easy", "medium", "hard"] as const;
 type Difficulty = (typeof DIFFICULTIES)[number];

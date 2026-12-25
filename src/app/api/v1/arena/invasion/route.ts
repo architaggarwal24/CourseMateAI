@@ -1,4 +1,4 @@
-// Two worlds, Stage 5: this week's invasion on a document (?session_id=): ready, the invader, its concepts, repelled.
+// This week's invasion on a document (?session_id=): ready, the invader, its concepts, repelled.
 import { requireUser } from "@/server/context";
 import { api } from "@/server/route";
 import * as A from "@/server/game/arena-api";

@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { mockApi } from "./fixtures/api";
 import { settle } from "./helpers";
 
-// Files stage 3: files attached to a tutor question, like Claude. In a real browser the picture is shrunk on a
+// Files attached to a tutor question, like Claude. In a real browser the picture is shrunk on a
 // canvas to JPEG before it goes, and the cards pass axe.
 
 test("a picture attached to a question is shrunk to JPEG in the browser and sent with that question only", async ({ page }) => {

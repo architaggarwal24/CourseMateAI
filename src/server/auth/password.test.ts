@@ -1,6 +1,6 @@
 /** @vitest-environment node */
 import { describe, expect, it } from "vitest";
-import { hashPassword, needsRehash, verifyPassword } from "./password";
+import { hashPassword, verifyPassword } from "./password";
 
 describe("password hashing (PBKDF2-SHA256 through Web Crypto: fits the Workers CPU limit)", () => {
   it("verifies the right password and refuses a wrong one", async () => {
@@ -17,8 +17,7 @@ describe("password hashing (PBKDF2-SHA256 through Web Crypto: fits the Workers C
   it("keeps the iteration count in the hash, so it can be raised later", async () => {
     const old = await hashPassword("pw-12345678", 1000);
     expect(await verifyPassword({ hash: old, password: "pw-12345678" })).toBe(true);
-    expect(needsRehash(old, 20_000)).toBe(true);
-    expect(needsRehash(await hashPassword("pw-12345678", 20_000), 20_000)).toBe(false);
+    expect(old.split("$")[1]).toBe("1000");
   });
 
   it("caps the work at what Cloudflare allows and refuses junk", async () => {

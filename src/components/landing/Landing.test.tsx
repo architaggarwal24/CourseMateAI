@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LandingPlan } from "./Landing";
 
 const PLANS: LandingPlan[] = [
-  { tier: "free", name: "Apprentice", tagline: "Try it", price_month: 0, limits: { documents: 3, ai_calls_day: 25, courses: 1, pdf_mb: 10 }, highlights: [] },
-  { tier: "scholar", name: "Scholar", tagline: "More", price_month: 149, limits: { documents: 15, ai_calls_day: 150, courses: 3, pdf_mb: 25 }, highlights: [] },
-  { tier: "archmage", name: "Archmage", tagline: "Most", price_month: 599, limits: { documents: 150, ai_calls_day: 1200, courses: 30, pdf_mb: 50 }, highlights: [] },
+  { tier: "free", name: "Apprentice", tagline: "Try it", price_month: 0, limits: { documents: 3, ai_calls_day: 25, pdf_mb: 10 } },
+  { tier: "scholar", name: "Scholar", tagline: "More", price_month: 149, limits: { documents: 15, ai_calls_day: 150, pdf_mb: 25 } },
+  { tier: "archmage", name: "Archmage", tagline: "Most", price_month: 599, limits: { documents: 150, ai_calls_day: 1200, pdf_mb: 50 } },
 ];
 const GAME = { creatures: 13, myths: 6, tiers: 4 };
 
@@ -58,7 +58,7 @@ describe("the landing page", () => {
   });
 });
 
-describe("the dock's swatch colours (audit run 14)", () => {
+describe("the dock's swatch colours", () => {
   it("only a #rrggbb colour reaches the style attribute", async () => {
     const { swatchColour, DOCK_CHAMPIONS } = await import("./HeroStage");
     for (const h of DOCK_CHAMPIONS) expect(swatchColour(h.accent)).toBe(h.accent);

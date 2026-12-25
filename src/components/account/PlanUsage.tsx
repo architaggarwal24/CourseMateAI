@@ -1,16 +1,18 @@
 "use client";
 
-import { showUpgradeNow } from "@/lib/account/upgrade-notice";
-import { useCallback, useEffect, useState } from "react";
-import { Check, CreditCard, FileText, KeyRound, Ticket, Trash2, Award, Zap } from "@/components/ui/icons";
-import { Badge, Button, Card, Input, Meter, Modal, Skeleton, toast, type MeterTone } from "@/components/ui";
+import { showUpgradeNow } from "@/hooks/usePlanChanged";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Check, CreditCard, FileText, Ticket, Trash2, Award, Zap } from "@/components/ui/icons";
+import { Badge, Button, Card, Input, Meter, Modal, Skeleton, type MeterTone } from "@/components/ui";
+import { toast } from "@/lib/toast";
 import { undoable } from "@/lib/undo";
 import { ApiError } from "@/lib/api";
-import { useDocuments, useSessionStore } from "@/hooks/useSessions";
+import { useDocuments, useDocumentStore } from "@/hooks/useDocuments";
 import {
-  deleteDocument, fetchPlans, fetchUsage, fill, formatCount, formatInr, redeemCode, TIERS, untilText,
-  type ManaInfo, type Plan, type PlansInfo, type Tier, type Usage,
+  fetchPlans, fetchUsage, fill, formatCount, formatInr, redeemCode, untilText,
+  type ManaInfo, type Plan, type PlansInfo, type Usage,
 } from "@/lib/account/plans";
+import { TIERS, type Tier } from "@/lib/account/plan-tiers";
 import { completeManaStub, payManaWithRazorpay, startManaCheckout, verifyMana, type ManaCheckout } from "@/lib/account/mana";
 import {
   cancelSubscription, completeStub, fetchBilling, payWithRazorpay, startCheckout, verifyPayment,
@@ -111,13 +113,6 @@ export default function PlanUsage() {
             <p className="pu-plan__src">{sourceText(usage)}</p>
           </div>
         </div>
-        {usage.own_key.active && (
-          <p className="pu-note"><KeyRound size={14} aria-hidden="true" />
-            {usage.own_key.exempt
-              ? `AI runs on your own provider key, so it doesn't use your plan's AI allowance (${usage.own_key.calls_today} calls today).`
-              : "AI runs on your own provider key; it still counts toward your plan here."}
-          </p>
-        )}
         <ul className="pu-meters" aria-label="Usage">
           {meters.map((m) => {
             const f = fill(m.used, m.allowed);
@@ -168,15 +163,20 @@ export default function PlanUsage() {
         )}
       </section>
 
-      <Modal open={!!stub} onClose={() => setStub(null)} title="Test payment"
-             actions={<><Button onClick={() => setStub(null)}>Cancel</Button>
-               <Button variant="primary" onClick={async () => {
-                 const c = stub!; setStub(null);
-                 try { paid(await completeStub(c.subscription_id)); } catch (e) { toast.apiError(e); }
-               }}>Pay {stub ? formatInr(stub.amount) : ""} (test)</Button></>}>
-        <p className="m-0 text-fg-2">This server uses the test payment provider: no money moves. Paying switches you to <b>{stub?.tier_name}</b> ({stub?.period === "year" ? "yearly" : "monthly"}) right away.</p>
-      </Modal>
+      <TestPayment amount={stub?.amount} onClose={() => setStub(null)} onPay={async () => paid(await completeStub(stub!.subscription_id))}>
+        Paying switches you to <b>{stub?.tier_name}</b> ({stub?.period === "year" ? "yearly" : "monthly"}) right away.
+      </TestPayment>
     </div>
+  );
+}
+
+/** What a server with the test provider shows in place of Razorpay's checkout. Open while there is an `amount` to pay. */
+function TestPayment({ amount, onClose, onPay, children }: { amount?: number; onClose(): void; onPay(): Promise<void>; children: ReactNode }) {
+  return (
+    <Modal open={amount !== undefined} onClose={onClose} title="Test payment"
+           actions={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => { onClose(); onPay().catch((e) => toast.apiError(e)); }}>Pay {formatInr(amount ?? 0)} (test)</Button></>}>
+      <p className="m-0 text-fg-2">This server uses the test payment provider: no money moves. {children}</p>
+    </Modal>
   );
 }
 
@@ -210,7 +210,7 @@ function PlanCard({ plan, current, yearly, payments, busy, onUpgrade }: {
           {payments ? `Upgrade to ${plan.name}` : `${plan.name}: coming soon`}
         </Button>
       )}
-      {/* said before you pay, not only in the Terms (legal and trust pass: auto-renewal disclosure) */}
+      {/* said before you pay, not only in the Terms (auto-renewal disclosure) */}
       {higher && price && (
         <p className="pu-card__renew">
           Renews every {yearly ? "year" : "month"} at {formatInr(price)} until you cancel. Cancel any time in Plan &amp; usage: you keep the plan until the paid period ends.
@@ -220,13 +220,13 @@ function PlanCard({ plan, current, yearly, payments, busy, onUpgrade }: {
   );
 }
 
+/** A usage meter's colour follows how full it is (fill() in lib/account/plans.ts). */
+const TONE: Record<"ok" | "near" | "full", MeterTone> = { ok: "accent", near: "warning", full: "danger" };
+
 /**
  * Today's AI budget (server/ai/budget.ts), as a share rather than money. Past it the answers come from a lighter
  * model until it resets, or Mana pays for the full one.
  */
-/** A usage meter's colour follows how full it is (fill() in lib/account/plans.ts). */
-const TONE: Record<"ok" | "near" | "full", MeterTone> = { ok: "accent", near: "warning", full: "danger" };
-
 function BudgetMeter({ share, resetsAt }: { share: number; resetsAt: string }) {
   const pct = Math.round(Math.min(1, Math.max(0, share)) * 100);
   const state = fill(pct, 100).state;
@@ -298,14 +298,9 @@ function ManaBox({ mana, onPaid }: { mana: ManaInfo; onPaid: () => void }) {
           <p className="pu-note"><CreditCard size={14} aria-hidden="true" />A one-time payment by Razorpay. Nothing renews.</p>
         </>
       )}
-      <Modal open={!!stub} onClose={() => setStub(null)} title="Test payment"
-             actions={<><Button onClick={() => setStub(null)}>Cancel</Button>
-               <Button variant="primary" onClick={async () => {
-                 const c = stub!; setStub(null);
-                 try { done(await completeManaStub(c.order_id), c.pack); } catch (e) { toast.apiError(e); }
-               }}>Pay {stub ? formatInr(stub.amount) : ""} (test)</Button></>}>
-        <p className="m-0 text-fg-2">This server uses the test payment provider: no money moves. Paying adds <b>{stub?.mana} Mana</b> right away.</p>
-      </Modal>
+      <TestPayment amount={stub?.amount} onClose={() => setStub(null)} onPay={async () => done(await completeManaStub(stub!.order_id), stub!.pack)}>
+        Paying adds <b>{stub?.mana} Mana</b> right away.
+      </TestPayment>
     </section>
   );
 }
@@ -380,7 +375,7 @@ function RedeemBox({ onRedeemed }: { onRedeemed: (u: Usage) => void }) {
 
 function DocumentsBox({ allowed, onChanged }: { allowed: number; onChanged: () => void }) {
   const { list } = useDocuments();
-  const refreshDocument = useSessionStore((s) => s.refreshDocument);
+  const removeDocument = useDocumentStore((s) => s.removeDocument);
   // Deleted here but still inside their undo window: hidden at once, sent when the window closes.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const shown = list.filter((d) => !hidden.has(d.id));
@@ -395,8 +390,7 @@ function DocumentsBox({ allowed, onChanged }: { allowed: number; onChanged: () =
       message: `${name} deleted`,
       undo: () => show(id, true),
       commit: async () => {
-        await deleteDocument(id);
-        await refreshDocument(id).catch(() => null);                   // gone on the server: gone here too
+        await removeDocument(id);
         show(id, true);                                                 // (the list no longer has it)
         onChanged();
       },

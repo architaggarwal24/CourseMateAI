@@ -2,6 +2,12 @@
   "name": "coursemateai",
   "version": "1.0.0",
   "private": true,
+  "browserslist": [
+    "chrome 111",
+    "edge 111",
+    "firefox 115",
+    "safari 16.4"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build && node scripts/dedupe-chunks.mjs && node scripts/csp.mjs",
@@ -39,7 +45,6 @@
     "lucide-react": "^1.64.0",
     "motion": "^14.8.0",
     "next": "^16.4.6",
-    "openapi-fetch": "^0.17.0",
     "pdfjs-dist": "4.10.38",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",

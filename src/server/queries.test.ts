@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-// Performance pass (Stage P2): D1 round trips per request on the routes every screen calls. On Cloudflare each
+// D1 round trips per request on the routes every screen calls. On Cloudflare each
 // round trip is a network hop from the Worker to the database, so the count is what makes a route slow. The budgets
 // below are today's counts after the pass: a change that adds a query to a hot route fails here and has to say why.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -19,11 +19,11 @@ import * as courses from "@/app/api/v1/courses/route";
 import * as course from "@/app/api/v1/courses/[id]/route";
 import * as courseProgress from "@/app/api/v1/courses/[id]/progress/route";
 import * as conceptMap from "@/app/api/v1/concept-map/route";
-import * as history from "@/app/api/v1/history/route";
 import * as bestiary from "@/app/api/v1/bestiary/route";
 import * as bestiaryPage from "@/app/api/v1/bestiary/[species]/route";
 import * as avatar from "@/app/api/v1/avatar/route";
 import * as champion from "@/app/api/v1/avatar/champion/route";
+import * as exportRoute from "@/app/api/v1/account/export/route";
 import * as questBoard from "@/app/api/v1/quests/route";
 import { currentUser, requestContext, rowFromSessionUser, setMailerForTests } from "./context";
 import { eq } from "drizzle-orm";
@@ -97,14 +97,14 @@ function routes(): Route[] {
     ["GET /courses/:id", () => course.GET(get(`/api/v1/courses/${courseId}`), params({ id: courseId }))],
     ["GET /courses/:id/progress", () => courseProgress.GET(get(`/api/v1/courses/${courseId}/progress`), params({ id: courseId }))],
     ["GET /concept-map (course)", () => conceptMap.GET(get(`/api/v1/concept-map?session_id=${courseId}`))],
-    ["GET /history", () => history.GET(get("/api/v1/history"))],
     ["GET /bestiary", () => bestiary.GET(get("/api/v1/bestiary"))],
     ["GET /bestiary/:species", () => bestiaryPage.GET(get("/api/v1/bestiary/minotaur"), params({ species: "minotaur" }))],
     ["GET /quests", () => questBoard.GET(get("/api/v1/quests"))],
+    ["GET /account/export", () => exportRoute.GET(get("/api/v1/account/export"))],
   ];
 }
 
-/** Round trips per route after the performance pass. Lower is fine (lower the number); higher needs a reason. */
+/** Round trips per route. Lower is fine (lower the number); higher needs a reason. */
 const BUDGET: Record<string, number> = {
   "GET /auth/me": 4,
   "GET /hud": 7, // +1: the "you've been upgraded" notice (one indexed read, alongside the others)
@@ -116,7 +116,7 @@ const BUDGET: Record<string, number> = {
   "GET /daily-quests": 4,
   "GET /shop": 6,
   "GET /profile": 4,
-  "GET /achievements": 5, // +1 Stage B1: the Bestiary counts (banes found, creatures beaten)
+  "GET /achievements": 5, // the Bestiary counts (banes found, creatures beaten)
   "GET /entitlements": 3,
   "GET /account/usage": 9,
   "GET /avatar": 3,
@@ -125,10 +125,10 @@ const BUDGET: Record<string, number> = {
   "GET /courses/:id": 5,
   "GET /courses/:id/progress": 6,
   "GET /concept-map (course)": 7,
-  "GET /history": 3,
   "GET /bestiary": 3,
   "GET /bestiary/:species": 4,
-  "GET /quests": 7,   // Stage Q1: the board (daily quests, avatar, roster batch, scrolls)
+  "GET /account/export": 5, // every table in one batch
+  "GET /quests": 7,   // the board (daily quests, avatar, roster batch, scrolls)
 };
 
 describe("D1 round trips on the hot routes", () => {

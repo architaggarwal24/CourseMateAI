@@ -5,7 +5,7 @@ import { useHeroPrefs } from "@/hooks/useHeroPrefs";
 import { music } from "@/lib/sound/chip";
 
 /**
- * The Hero world's ambience (the two worlds, Stage 4): the lobby music (when switched on: the arena's own track
+ * The Hero world's ambience: the lobby music (when switched on: the arena's own track
  * takes over in a fight and hands back after), and the switches the frame reads (pixel cursor, scanlines) - set as
  * attributes on the frame. Mounted only in the Hero world; leaving it stops the music.
  */

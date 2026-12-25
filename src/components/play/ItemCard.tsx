@@ -23,7 +23,6 @@ export interface ItemCardProps {
   meta?: ReactNode;
   /** Extra lines under the description (an active-buff timer ...). */
   extra?: ReactNode;
-  /** The action buttons. */
   children?: ReactNode;
 }
 

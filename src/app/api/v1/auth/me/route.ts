@@ -1,4 +1,4 @@
-import { me } from "@/server/auth/account";
+import { me } from "@/server/account/profile";
 import { requireUser } from "@/server/context";
 import { api } from "@/server/route";
 

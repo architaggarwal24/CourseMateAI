@@ -3,14 +3,13 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { X } from "@/components/ui/icons";
-import {
-  BUTTONS, DESKS, FONTS, LAMPS, LIGHTS, MAX_STICKERS, onColor, PAPERS, PRESETS, roomCode, roomFromCode, skyOf, STICKERS, THINGS, TIMES, TINTS, WINDOWS, type RoomConfig, type Thing,
-} from "@/lib/looks/room";
+import { BUTTONS, DESKS, FONTS, LAMPS, LIGHTS, MAX_STICKERS, onColor, PAPERS, PRESETS, roomCode, roomFromCode, skyOf, STICKERS, THINGS, TIMES, TINTS, WINDOWS, type RoomConfig, type Thing, DESK_COLOR } from "@/lib/looks/room";
 import { ROUTES } from "@/lib/routes";
 import { deskSound } from "@/lib/sound/desk";
 import { LampHead, Sticker, Window } from "./art";
 import { STUDIO_TABS, useStudio, type StudioTab } from "./studio-store";
 import { useRoom } from "./useRoom";
+import { useBriefly } from "@/hooks/useBriefly";
 import "./studio.css";
 
 const WALLS = ["#26346b", "#5b2d4e", "#1f4a43", "#7c3f2c", "#3a3a42", "#cfd9ea", "#f1c9b5", "#e9e4d6"];
@@ -56,7 +55,8 @@ export default function Studio() {
   const room = useRoom(), { tab, setTab, close, edit, back, undo, chalk, setChalk, picked, pick } = useStudio();
   const router = useRouter(), pathname = usePathname();
   const box = useRef<HTMLElement>(null);
-  const [code, setCode] = useState(""), [note, setNote] = useState("");
+  const [code, setCode] = useState("");
+  const [note, setNote] = useBriefly<string>(4000);
   const desk = room.layout === "desk", sky = skyOf(room.time, new Date());
 
   useEffect(() => {
@@ -67,7 +67,6 @@ export default function Studio() {
   }, []);
   // stickers, things and the window are Today's: show it while they are being changed
   const showToday = () => { if (pathname !== ROUTES.today) router.push(ROUTES.today); };
-  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 4000); return () => clearTimeout(t); }, [note]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !(e.target as Element | null)?.closest?.("input:not([type=range]), textarea, [contenteditable]")) { e.preventDefault(); back(); } };
     window.addEventListener("keydown", onKey);
@@ -77,7 +76,7 @@ export default function Studio() {
   const change = (patch: Partial<RoomConfig>, run?: string) => { edit(patch, run); if (!run) deskSound("tick"); };
   const use = (r: RoomConfig) => { edit({ ...r, moved: {}, stickers: room.stickers, chalk: room.chalk }); pick(null); deskSound("done"); };
   const surprise = () => {
-    const five = [...THINGS].sort(() => Math.random() - 0.5).slice(0, 4);
+    const five = THINGS.toSorted(() => Math.random() - 0.5).slice(0, 4);
     use({ ...room, layout: "desk", desk: any(DESKS), window: any(WINDOWS.slice(0, 4)), time: any(TIMES), lamp: any(LAMPS), light: any(LIGHTS), paper: any(PAPERS), tint: any(TINTS), font: any(FONTS), buttons: any(BUTTONS), wall: any(WALLS), accent: any(ACCENTS), size: 100, things: THINGS.filter((t) => t === "shelf" || five.includes(t)) });
   };
   const copy = async () => { try { await navigator.clipboard.writeText(roomCode(room)); setNote("Code copied"); } catch { setNote("Select the code and copy it"); } };
@@ -92,7 +91,7 @@ export default function Studio() {
   const sticker = picked === null ? null : room.stickers[picked];
   const setSticker = (patch: Partial<NonNullable<typeof sticker>>) => change({ stickers: room.stickers.map((s, i) => (i === picked ? { ...s, ...patch } : s)) });
 
-  const mini = (r: RoomConfig) => <span className="studio__mini" data-desk={r.desk} style={{ "--wall": r.wall, "--tint": r.tint, "--acc": r.accent } as CSSProperties} data-tiles={r.layout === "tiles" || undefined}><i /><b /></span>;
+  const mini = (r: RoomConfig) => <span className="studio__mini" style={{ "--top": DESK_COLOR[r.desk], "--wall": r.wall, "--tint": r.tint, "--acc": r.accent } as CSSProperties} data-tiles={r.layout === "tiles" || undefined}><i /><b /></span>;
   const onlyDesk = <p className="studio__hint">These belong to the desk layout. Choose Desk under Start.</p>;
 
   const panels: Record<StudioTab, ReactNode> = {
@@ -124,7 +123,7 @@ export default function Studio() {
     room: <>
       <Dots title={desk ? "Wall" : "Page"} of={WALLS} value={room.wall} set={(wall) => change({ wall }, "wall")} custom />
       {desk ? <>
-        <Picks<"desk"> title="Desk" of={DESKS} value={room.desk} set={(v) => change({ desk: v })} small={(v) => <span className="studio__mini studio__mini--desk" data-desk={v} />} />
+        <Picks<"desk"> title="Desk" of={DESKS} value={room.desk} set={(v) => change({ desk: v })} small={(v) => <span className="studio__mini studio__mini--desk" style={{ "--top": DESK_COLOR[v] } as CSSProperties} />} />
         <Picks<"window"> title="Window" of={WINDOWS} value={room.window} set={(v) => { showToday(); change({ window: v }); }} small={(v) => <span className="studio__wall" style={{ background: room.wall }}>{v !== "none" && <Window view={v} sky={sky} />}</span>} />
         <Picks<"time"> title="Time of day" of={TIMES} value={room.time} set={(v) => { showToday(); change({ time: v }); }} small={(v) => <span className="studio__sky" data-time={v} />} />
       </> : onlyDesk}

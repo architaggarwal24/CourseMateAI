@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { onSfx, type Sfx } from "@/lib/sound/chip";
 
-/** What the champion in the Hero panel is doing (the two worlds, Stage 3: the living panel). */
+/** What the champion in the Hero panel is doing (the living panel). */
 export type HeroMood = "idle" | "cheer" | "flinch" | "sleep";
 
 /** Good news it celebrates; bad news it flinches at (heard through the game's sound effects, sound on or off). */
 const CHEER: Sfx[] = ["win", "levelup", "quest", "achievement", "chest", "buy", "coin"];
 const FLINCH: Sfx[] = ["lose", "hurt"];
-export const CHEER_MS = 1800, FLINCH_MS = 900;
+export const CHEER_MS = 1800;
+const FLINCH_MS = 900;
 /** No mouse, key or touch in the Hero world for this long: it dozes off (zzz) until you're back. */
 export const SLEEP_AFTER_MS = 60_000;
 /** Activity is checked at most this often (pointermove fires on every mouse twitch). */

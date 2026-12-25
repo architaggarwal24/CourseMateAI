@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { json, urlOf } from "@/test/sse";
+import { json } from "@/test/sse";
 import { idempotencyKey } from "./idempotency";
 import { startExam } from "@/lib/study/exam";
 import { createCourse } from "@/lib/study/courses";
@@ -7,9 +7,6 @@ import { startCheckout } from "@/lib/account/billing";
 import { adminApi } from "@/lib/admin/admin-api";
 
 afterEach(() => vi.unstubAllGlobals());
-
-const keyOf = (input: RequestInfo | URL, init?: RequestInit) =>
-  (input instanceof Request ? input.headers : new Headers(init?.headers)).get("Idempotency-Key");
 
 describe("idempotencyKey", () => {
   it("one key per action: the same until it succeeds (so a retry reuses it), then a new one", () => {
@@ -27,10 +24,10 @@ describe("record-creating calls send an Idempotency-Key", () => {
   it("and a retry after a failure (a timeout, a 5xx) sends the same key; after success the next call gets a new one", async () => {
     const keys: (string | null)[] = [];
     let fail = true;
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      keys.push(keyOf(input, init));
+    vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+      keys.push(req.headers.get("Idempotency-Key"));
       if (fail) { fail = false; return json(503, { error: { code: "busy", message: "busy", action: "retry" } }); }
-      return json(200, urlOf(input).endsWith("/courses") ? { id: 1, name: "Bio" } : { id: "e1" });
+      return json(200, req.url.endsWith("/courses") ? { id: 1, name: "Bio" } : { id: "e1" });
     }));
     vi.spyOn(console, "warn").mockImplementation(() => {});
     await expect(createCourse("Bio", ["d1"])).rejects.toBeTruthy();
@@ -43,8 +40,8 @@ describe("record-creating calls send an Idempotency-Key", () => {
 
   it("on exams, checkout and admin invite codes too", async () => {
     const seen: Record<string, string | null> = {};
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      seen[new URL(urlOf(input), "http://x").pathname] = keyOf(input, init);
+    vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+      seen[new URL(req.url).pathname] = req.headers.get("Idempotency-Key");
       return json(200, {});
     }));
     await startExam("s1", 10, "mixed", []);

@@ -12,12 +12,11 @@
   background: var(--color-surface);
 }
 @media (min-width: 768px) { .app-shell { flex-direction: row; padding-bottom: var(--safe-bottom); } }
-.app-backdrop { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 /* everything in the frame stacks over the backdrop, except the overlays that float above it (fixed) */
-.app-shell > :not(.app-backdrop, .fx-coin-rain, .fx-ach, .portal-fx, .focusbar) { position: relative; z-index: 1; }
+.app-shell > :not(.fx-coin-rain, .fx-ach, .portal-fx, .focusbar) { position: relative; z-index: 1; }
 
 /* ── Sidebar ─────────────────────────────────────────────────────────────────────────────────────────────────── *
- * Study (Stage 4): one 64px icon rail (NavSidebar, .side[data-rail]); labels are kept for screen readers and shown
+ * Study: one 64px icon rail (NavSidebar, .side[data-rail]); labels are kept for screen readers and shown
  * as tooltips on hover and focus. The Hero panel (HeroSidebar) is wide, or the same rail when collapsed
  * (html[data-sidebar="collapsed"], set before first paint). */
 .side {
@@ -65,38 +64,37 @@
 .side__icon { flex: none; color: var(--color-muted); }
 .side__link[aria-current="page"] .side__icon { color: var(--color-accent-text); }
 .side__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side__dot { flex: none; width: 0.5rem; height: 0.5rem; margin: 0 0.3rem; border-radius: 2px; background: var(--color-accent); }
-.side__meta { flex: none; font-size: 0.75rem; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .side__foot { border-top: 1px solid var(--color-border); }
 
-/* the rail: the Study world's sidebar is always one (Stage 4: .side[data-rail], NavSidebar); the Hero panel becomes
+/* the rail: the Study world's sidebar is always one (.side[data-rail], NavSidebar); the Hero panel becomes
  * one when collapsed (html[data-sidebar="collapsed"], Ctrl+B) */
 :is(html[data-sidebar="collapsed"] .side, .side[data-rail]) { width: 4rem; }
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__top { flex-direction: column; padding: var(--space-3) 0 var(--space-1); }
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .brand__word,
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__kbd,
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__meta,
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__heading { display: none; }
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__nav { padding: var(--space-2) 0.625rem; gap: var(--space-3); }
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__group + .side__group { padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__link,
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__search { justify-content: center; width: 2.75rem; min-height: 2.75rem; padding: 0; margin: 0 auto; }
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__search { border-color: transparent; background: none; }
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__link .nav-badge { position: absolute; top: 3px; right: 2px; }
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .umenu { justify-content: center; padding-inline: 0; }
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .umenu__who,
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .umenu__chev { display: none; }
-/* rail tooltips: the label beside the icon, on hover and keyboard focus */
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) [data-tip]:hover::after,
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) [data-tip]:focus-visible::after {
-  content: attr(data-tip); position: absolute; z-index: 50; left: calc(100% + 0.625rem); top: 50%; translate: 0 -50%;
-  padding: 0.3rem 0.55rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
-  background: var(--color-elevated); color: var(--color-text); box-shadow: var(--shadow-md);
-  font: 500 0.78rem var(--font-sans); white-space: nowrap; pointer-events: none;
+:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) {
+  .side__top { flex-direction: column; padding: var(--space-3) 0 var(--space-1); }
+  .brand__word,
+.side__kbd,
+.side__heading { display: none; }
+  .side__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .side__nav { padding: var(--space-2) 0.625rem; gap: var(--space-3); }
+  .side__group + .side__group { padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+  .side__link,
+.side__search { justify-content: center; width: 2.75rem; min-height: 2.75rem; padding: 0; margin: 0 auto; }
+  .side__search { border-color: transparent; background: none; }
+  .side__link .nav-badge { position: absolute; top: 3px; right: 2px; }
+  .umenu { justify-content: center; padding-inline: 0; }
+  .umenu__who,
+.umenu__chev { display: none; }
+  /* rail tooltips: the label beside the icon, on hover and keyboard focus */
+  [data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+    content: attr(data-tip); position: absolute; z-index: 50; left: calc(100% + 0.625rem); top: 50%; translate: 0 -50%;
+    padding: 0.3rem 0.55rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+    background: var(--color-elevated); color: var(--color-text); box-shadow: var(--shadow-md);
+    font: 500 0.78rem var(--font-sans); white-space: nowrap; pointer-events: none;
+  }
+  .side__search { position: relative; }
+  .side__nav { overflow: visible; }
 }
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__search { position: relative; }
-:is(html[data-sidebar="collapsed"] .side, .side[data-rail]) .side__nav { overflow: visible; }
 
 /* ── Phone tab bar ───────────────────────────────────────────────────────────────────────────────────────────── */
 .bottom {
@@ -123,7 +121,7 @@
 /* ── Main + page transition ──────────────────────────────────────────────────────────────────────────────────── */
 .app-main { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 .app-main:focus-visible { outline-offset: -3px; }
-.app-main[data-theme="play"] { background: var(--color-surface); color: var(--color-text); color-scheme: dark; }
+.app-shell[data-world="hero"] > .app-main { background: var(--color-surface); color: var(--color-text); color-scheme: dark; }
 .app-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 /* the loading orb while auth resolves */
@@ -196,7 +194,6 @@ color: var(--color-text);
 .umenu:hover .umenu__face { transform: scale(1.06) rotate(-4deg); }
 .umenu__face--lg { width: 3rem; height: 3rem; }
 .umenu__face--guest { color: var(--color-accent-text); background: var(--surface-tint); }
-.umenu__initial { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--color-accent); color: var(--color-on-accent); font-weight: 700; }
 .umenu__who { flex: 1; min-width: 0; display: grid; gap: 3px; }
 .umenu__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; font-size: 0.9rem; }
 .umenu__handle { display: flex; align-items: center; gap: var(--space-2); font-size: 0.72rem; color: var(--color-muted); }
@@ -258,7 +255,13 @@ color: var(--color-text); font-family: var(--font-sans);
 .app-skeleton .app-skeleton__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-3); background: none; }
 .app-skeleton__grid > span { height: 9rem; }
 @media (max-width: 767px) { .app-skeleton { padding: var(--space-5) var(--space-4); } }
-@media (prefers-reduced-motion: reduce) { .app-skeleton { animation: none; opacity: 1; } }
+
+/* ── Focus mode ───────────────────────────────────────────────────────────────────────────────────────────── */
+.side__focus { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+/* the frame steps aside: no side panel, no tab bar, no hints - the screen and the clock */
+.app-shell[data-focus] :is(.side, .bottom, .bridge-teaser) { display: none !important; }
+.app-shell[data-focus] .app-main { padding-top: 3.25rem; }
+@media (max-width: 640px) { .app-shell[data-focus] .app-main { padding-top: 6.5rem; } }
 
 /* ── The room looks (DESIGN.md) ────────────────────────────────────────────────────────────────────────────────── *
  * A room's own styles load with the room (components/looks/room). Until then these few rules paint its wall and desk

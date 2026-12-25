@@ -8,11 +8,12 @@ import ItemArt from "@/components/champion/ItemArt";
 import PixelConfetti from "@/components/fx/PixelConfetti";
 import { Badge, Button, Modal } from "@/components/ui";
 import { useHUDStore } from "@/hooks/useHUD";
-import { useHeroStore, type ShopItem } from "@/hooks/useHero";
+import { useHeroStore, type ShopItem, isWearable } from "@/hooks/useHero";
 import { RARITY_LABEL, rarityClass, rarityOf } from "@/lib/game/rarity";
 import "./purchase.css";
+import { SLOT_NAME } from "@/lib/game/gear";
 
-type Step = { kind: "confirm"; item: ShopItem } | { kind: "bought"; item: ShopItem; coinsLeft: number };
+type Step = { kind: "confirm"; item: ShopItem } | { kind: "bought"; item: ShopItem };
 
 /** Which item the purchase screen is showing, and at which step (one screen for the whole Hero area). */
 export const usePurchase = create<{ step: Step | null; ask: (item: ShopItem) => void; close: () => void; show: (s: Step) => void }>((set) => ({
@@ -22,7 +23,9 @@ export const usePurchase = create<{ step: Step | null; ask: (item: ShopItem) => 
   show: (step) => set({ step }),
 }));
 
-const SLOT_WORD: Record<string, string> = { emote: "emote",  headgear: "head piece", armor: "outfit", weapon: "weapon finish", pet: "pet", title: "title", potion: "potion", special: "item" };
+const SLOT_WORD: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(SLOT_NAME).map(([slot, name]) => [slot, name.toLowerCase()])), emote: "emote", potion: "potion", special: "item",
+};
 
 function Confirm({ item }: { item: ShopItem }) {
   const coins = useHUDStore((s) => s.coins);
@@ -36,7 +39,7 @@ function Confirm({ item }: { item: ShopItem }) {
 
   const buy = async () => {
     const ok = await purchase(item, { quiet: true });
-    if (ok) show({ kind: "bought", item, coinsLeft: Math.max(0, after) });
+    if (ok) show({ kind: "bought", item });
   };
 
   return (
@@ -66,7 +69,8 @@ function Confirm({ item }: { item: ShopItem }) {
   );
 }
 
-function Bought({ item, coinsLeft }: { item: ShopItem; coinsLeft: number }) {
+function Bought({ item }: { item: ShopItem }) {
+  const coins = useHUDStore((s) => s.coins);
   const close = usePurchase((s) => s.close);
   const equip = useHeroStore((s) => s.equip);
   const useItem = useHeroStore((s) => s.useItem);
@@ -74,7 +78,7 @@ function Bought({ item, coinsLeft }: { item: ShopItem; coinsLeft: number }) {
   const [busy, setBusy] = useState(false);
   const r = rarityOf(item);
   useEffect(() => { sfx("buy"); }, [item.id]);
-  const wearable = !item.consumable && !["potion", "special", "emote"].includes(item.category);
+  const wearable = isWearable(item);
   const act = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); } finally { setBusy(false); close(); } };
 
   return (
@@ -103,7 +107,7 @@ function Bought({ item, coinsLeft }: { item: ShopItem; coinsLeft: number }) {
         <p className="buy-done__new pixel-font" aria-hidden="true">New {SLOT_WORD[item.category] ?? "item"}!</p>
         <p className="buy-done__name">{item.name}</p>
         {item.category === "emote" && <p className="m-0 text-sm text-fg-2">Pick it on the emote wheel after your next win.</p>}
-        <p className="m-0 text-sm text-fg-2" role="status">Bought. You have <span className="pixel-font">{coinsLeft}</span> coins left.</p>
+        <p className="m-0 text-sm text-fg-2" role="status">Bought. You have <span className="pixel-font">{coins}</span> coins left.</p>
       </div>
     </Modal>
   );
@@ -113,5 +117,5 @@ function Bought({ item, coinsLeft }: { item: ShopItem; coinsLeft: number }) {
 export default function PurchaseFlow() {
   const step = usePurchase((s) => s.step);
   if (!step) return null;
-  return step.kind === "confirm" ? <Confirm item={step.item} /> : <Bought item={step.item} coinsLeft={step.coinsLeft} />;
+  return step.kind === "confirm" ? <Confirm item={step.item} /> : <Bought item={step.item} />;
 }

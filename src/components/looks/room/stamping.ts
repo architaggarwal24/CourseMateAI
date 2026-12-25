@@ -1,5 +1,5 @@
 // The rubber stamp's movement, shared by the card on Today's desk (ReviewDeck) and the Review screen (kit.tsx).
-import { reducedMotion } from "@/components/fx/motion";
+import { reducedMotion } from "@/lib/motion";
 import { deskSound } from "@/lib/sound/desk";
 import type { Rating } from "@/lib/study/review";
 

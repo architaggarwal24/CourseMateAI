@@ -1,6 +1,6 @@
 "use client";
 
-import PixelSprite from "@/components/arena/pixel/PixelSprite";
+import PixelSprite from "@/components/pixel/PixelSprite";
 import { useChampionLook } from "@/components/champion/useChampionLook";
 
 /** Your champion standing on the desk, in its skins. The pixel engine loads with it, after the room is up. */

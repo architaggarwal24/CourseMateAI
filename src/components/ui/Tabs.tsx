@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { SPRING } from "@/components/fx/motion";
+import { SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export interface TabItem {
@@ -15,9 +15,8 @@ export interface TabItem {
 
 export interface TabsProps {
   tabs: TabItem[];
-  /** Controlled selection. Without it the component keeps its own (starting at defaultValue or the first enabled tab). */
+  /** Controlled selection. Without it the component keeps its own, starting at the first enabled tab. */
   value?: string;
-  defaultValue?: string;
   onChange?: (id: string) => void;
   /** Accessible name of the tab list. */
   label: string;
@@ -29,10 +28,10 @@ export interface TabsProps {
  * Home/End jump to the first/last, and focusing a tab selects it. Only the selected tab is in the Tab order
  * (roving tabindex), so Tab moves from the list into the panel.
  */
-export default function Tabs({ tabs, value, defaultValue, onChange, label, className }: TabsProps) {
+export default function Tabs({ tabs, value, onChange, label, className }: TabsProps) {
   const base = useId();
   const firstEnabled = tabs.find(t => !t.disabled)?.id ?? tabs[0]?.id;
-  const [inner, setInner] = useState(defaultValue ?? firstEnabled);
+  const [inner, setInner] = useState(firstEnabled);
   const selected = value ?? inner;
   const refs = useRef(new Map<string, HTMLButtonElement>());
 

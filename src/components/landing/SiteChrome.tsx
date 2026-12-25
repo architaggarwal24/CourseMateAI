@@ -7,7 +7,7 @@ import "@/components/looks/room/tokens.css";
 import "./night.css";
 
 /**
- * Speculation rules (UX details, #7): on the public site, a link to another public page starts prerendering when the
+ * Speculation rules: on the public site, a link to another public page starts prerendering when the
  * pointer rests on it or it is pressed ("moderate"), so the next page appears at once. Next's <Link> already prefetches
  * the client-side routes; these cover the plain <a> links (the header's sections) and full-page loads. Only read-only
  * public pages: never the app, the API, the login page (its CAPTCHA) or anything that changes data. Browsers without
@@ -24,14 +24,22 @@ export const SPECULATION_RULES = {
   }],
 } as const;
 
-/** `links`: the header's section links (the landing page jumps within itself; other pages link back to it). */
-export function SiteHeader({ links }: { links: { href: string; label: string }[] }) {
+/** The header's links, in the landing page's own order (there, a `/#` link only scrolls). */
+const SITE_LINKS = [
+  { href: "/#how", label: "How it works" },
+  { href: "/#game", label: "The game" },
+  { href: "/features", label: "Features" },
+  { href: "/tools", label: "Free tools" },
+  { href: "/#plans", label: "Plans" },
+];
+
+export function SiteHeader() {
   return (
     <header className="landing-nav">
       <script type="speculationrules" dangerouslySetInnerHTML={{ __html: JSON.stringify(SPECULATION_RULES) }} />
       <Link href="/" className="landing-nav__brand" aria-label="CourseMateAI home"><Logo size={28} /></Link>
       <nav aria-label="Sections" className="landing-nav__links">
-        {links.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}
+        {SITE_LINKS.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}
       </nav>
       <div className="landing-nav__cta">
         <ButtonLink href={ROUTES.login} variant="ghost" size="sm">Log in</ButtonLink>
@@ -40,15 +48,6 @@ export function SiteHeader({ links }: { links: { href: string; label: string }[]
     </header>
   );
 }
-
-/** Links shown in the header away from the landing page, in the landing page's own order. */
-export const SITE_LINKS = [
-  { href: "/#how", label: "How it works" },
-  { href: "/#game", label: "The game" },
-  { href: "/features", label: "Features" },
-  { href: "/tools", label: "Free tools" },
-  { href: "/#plans", label: "Plans" },
-];
 
 /**
  * The footer: the wordmark set edge to edge, then one line of small links. No link columns: the feature and tool

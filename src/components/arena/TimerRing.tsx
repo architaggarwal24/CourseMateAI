@@ -1,6 +1,6 @@
 "use client";
 
-import { useSecondsLeft } from "@/hooks/useArenaBattle";
+import { useSecondsLeft } from "@/hooks/useClock";
 
 /**
  * The question clock: a ring that empties, with the seconds inside. Warns (amber, then red) as time runs low.

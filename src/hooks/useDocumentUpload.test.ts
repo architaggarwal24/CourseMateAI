@@ -3,9 +3,9 @@ import { act, renderHook } from "@testing-library/react";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn() }));
 const store = vi.hoisted(() => ({ uploadDocument: vi.fn() }));
-vi.mock("@/components/ui/Toast", () => ({ toast: toasts }));
+vi.mock("@/lib/toast", () => ({ toast: toasts }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { user_id: 1 } }) }));
-vi.mock("@/hooks/useSessions", () => ({ useSessionStore: (sel: (s: unknown) => unknown) => sel(store) }));
+vi.mock("@/hooks/useDocuments", () => ({ useDocumentStore: (sel: (s: unknown) => unknown) => sel(store) }));
 vi.mock("@/hooks/useCourses", () => ({ useCourses: { getState: () => ({ load: vi.fn(async () => {}) }) } }));
 
 import { useDocumentUpload } from "./useDocumentUpload";

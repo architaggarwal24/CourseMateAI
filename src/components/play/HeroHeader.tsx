@@ -3,10 +3,10 @@
 import { Coins, Flame, Pause, ShieldPlus, X } from "@/components/ui/icons";
 import { motion } from "motion/react";
 import ChampionAvatar from "@/components/champion/ChampionAvatar";
-import { useChampionLook } from "@/components/champion/useChampionLook";
+import { useHeroStatus } from "@/components/champion/useHeroStatus";
 import { Button } from "@/components/ui";
 import { useHUDStore } from "@/hooks/useHUD";
-import { isWearable, useHeroStore } from "@/hooks/useHero";
+import { useHeroStore } from "@/hooks/useHero";
 import SoundToggle from "@/components/fx/SoundToggle";
 import { usePause } from "@/hooks/usePause";
 
@@ -18,21 +18,12 @@ import { usePause } from "@/hooks/usePause";
 export default function HeroHeader() {
   const level = useHUDStore((s) => s.level);
   const coins = useHUDStore((s) => s.coins);
-  const xpInto = useHUDStore((s) => s.xpInto);
-  const xpToNext = useHUDStore((s) => s.xpToNext);
   const streakDays = useHUDStore((s) => s.streakDays);
   const streakFreezes = useHUDStore((s) => s.streakFreezes);
   const guestMode = useHUDStore((s) => s.guestMode);
 
-  const shop = useHeroStore((s) => s.shop);
-  const previewId = useHeroStore((s) => s.previewId);
   const setPreview = useHeroStore((s) => s.setPreview);
-
-  const { hero, petId } = useChampionLook({ preview: true });
-  const pct = Math.min(100, Math.round((xpInto / Math.max(xpToNext, 1)) * 100));
-  const previewItem = previewId ? shop?.items.find((i) => i.id === previewId && isWearable(i)) : undefined;
-  const petName = petId ? shop?.items.find((i) => i.id === petId)?.name : undefined;
-  const who = `Your champion, ${hero.name}${petName ? `, with ${petName}` : ""}${previewItem ? `, trying on ${previewItem.name}` : ""}`;
+  const { previewItem, xpInto, xpToNext, pct, who } = useHeroStatus();
 
   return (
     <section aria-label="Hero status" className="hero-header" data-testid="hero-header">

@@ -1,5 +1,13 @@
 // What a piece of gear does in the arena, as short labels. The numbers come from the shop (item.battle, which the
-// server also uses in the fight; backend/content/shop.json), so the screens never state a bonus the server ignores.
+// server also uses in the fight; server/game/content/shop.json), so the screens never state a bonus the server ignores.
+
+/** The gear slots (what a champion wears into a fight), in the order they are listed. */
+export const GEAR_SLOTS = ["armor", "headgear", "weapon", "pet"] as const;
+/** What each forge tier past the first adds to a piece of gear's bonus. */
+export const TIER_BONUS = 0.05;
+/** Everything that can be worn: gear, and a title. Emotes play on the victory wheel; potions are used. */
+export const WEAR_SLOTS = [...GEAR_SLOTS, "title"] as const;
+export const SLOT_NAME: Record<string, string> = { armor: "Outfit", headgear: "Head piece", weapon: "Weapon finish", pet: "Pet", title: "Title" };
 
 export interface BattleStats { damage_pct?: number; hp?: number; time_sec?: number; strike?: number }
 export interface GearChip { key: "damage" | "hp" | "time" | "strike"; label: string; value: string; hint: string }

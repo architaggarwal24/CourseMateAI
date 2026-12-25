@@ -1,4 +1,4 @@
-// Paid plans through subscriptions (Stage 4.6; port of backend/services/billing.py). Off unless PAYMENTS_ENABLED=1.
+// Paid plans through subscriptions. Off unless PAYMENTS_ENABLED=1.
 // The provider is Razorpay (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET / RAZORPAY_WEBHOOK_SECRET, plan ids in
 // RAZORPAY_PLAN_IDS_JSON, e.g. {"scholar:month": "plan_..."}) - or, only with PAYMENTS_PROVIDER=stub, a stub that
 // "pays" at once, for trying the whole flow without keys or money.
@@ -12,13 +12,15 @@
 // The plan (user_plans, source 'subscription'): live -> until the period ends + GRACE_DAYS; cancelled /
 // completed -> until the period ends; halted / paused / expired -> back to Free now.
 import * as log from "../log";
-import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { CurrentUser, RequestContext } from "../context";
 import { paymentEvents, subscriptions, userPlans } from "../db/schema";
 import { HttpError } from "../http";
-import { PLANS, TIER_NAMES, forgetTier, type Tier } from "./plans";
+import { PLANS, forgetTier } from "../plans";
+import { TIER_NAMES, type Tier } from "@/lib/account/plan-tiers";
 import { notePlanChange, planState } from "./plan-notices";
 import { creditOrder } from "./wallet";
+import { DAY_MS, stamp } from "../time";
 
 const GRACE_DAYS = 3;
 const PERIOD_DAYS: Record<string, number> = { month: 30, year: 365 };
@@ -31,7 +33,7 @@ const API = "https://api.razorpay.com/v1";
 type Env = Record<string, string | undefined>;
 type Sub = typeof subscriptions.$inferSelect;
 type Entity = { id?: string; status?: string; current_start?: number | null; current_end?: number | null; short_url?: string | null };
-const iso = (d: Date | null) => (d ? d.toISOString().replace(/\.\d{3}Z$/, "Z") : null);
+const iso = (d: Date | null) => (d ? stamp(d) : null);
 const fromUnix = (v: unknown) => (v ? new Date(Number(v) * 1000) : null);
 const env = (e: Env, k: string) => (e[k] ?? "").trim();
 
@@ -174,17 +176,28 @@ export async function verify(ctx: RequestContext, user: CurrentUser, paymentId: 
   return update(ctx, p, row, entity);
 }
 
+interface WebhookBody { event?: string; payload?: { subscription?: { entity?: Entity }; order?: { entity?: { id?: string } }; payment?: { entity?: { id?: string; order_id?: string } } } }
+
 export async function webhook(ctx: RequestContext, body: Uint8Array<ArrayBuffer>, signature: string, eventId: string) {
   const p = provider();
   if (!p || p.name !== "razorpay") throw paymentsOff();
   if (!await p.verifyWebhook(body, signature)) throw new HttpError(400, "webhook_unverified", "Bad signature.");
-  let data: { event?: string; payload?: { subscription?: { entity?: Entity }; order?: { entity?: { id?: string } }; payment?: { entity?: { id?: string; order_id?: string } } } };
+  let data: WebhookBody;
   try { data = JSON.parse(new TextDecoder().decode(body)); } catch { throw new HttpError(400, "invalid_input", "Bad JSON."); }
   const entity = data.payload?.subscription?.entity ?? {};
   const id = eventId || [...new Uint8Array(await crypto.subtle.digest("SHA-256", body))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const took = await ctx.db.insert(paymentEvents).values({ id, provider: "razorpay", event: String(data.event ?? ""), subscriptionId: entity.id ?? null, receivedAt: iso(new Date())! })
     .onConflictDoNothing().returning({ id: paymentEvents.id }).all();
   if (!took.length) return { ok: true, duplicate: true };
+  try {
+    return await handle(ctx, p, data, entity);
+  } catch (e) {
+    await ctx.db.delete(paymentEvents).where(eq(paymentEvents.id, id));      // not done: Razorpay sends it again
+    throw e;
+  }
+}
+
+async function handle(ctx: RequestContext, p: Provider, data: WebhookBody, entity: Entity) {
   // A Mana pack paid for (one-time order): credited once, and only if this app created the order
   if (data.event === "order.paid") {
     const orderId = data.payload?.order?.entity?.id ?? data.payload?.payment?.entity?.order_id;
@@ -219,14 +232,18 @@ async function update(ctx: RequestContext, p: Provider, row: Sub, entity: Entity
   const start = fromUnix(entity.current_start);
   let end = fromUnix(entity.current_end);
   const now = new Date();
-  if (LIVE.includes(status) && !end && !row.currentEnd) end = new Date((start ?? now).getTime() + PERIOD_DAYS[row.period] * 86_400_000);
+  if (LIVE.includes(status) && !end && !row.currentEnd) end = new Date((start ?? now).getTime() + PERIOD_DAYS[row.period] * DAY_MS);
   await ctx.db.update(subscriptions).set({
     status, currentStart: start ? iso(start) : sql`${subscriptions.currentStart}`, currentEnd: end ? iso(end) : sql`${subscriptions.currentEnd}`,
     shortUrl: entity.short_url ?? sql`${subscriptions.shortUrl}`, updatedAt: iso(now)!,
   }).where(eq(subscriptions.id, row.id));
   const fresh = (await subRow(ctx, row.id))!;
-  await syncPlan(ctx, fresh);
-  if (status === "authenticated" || status === "active") await retireOthers(ctx, p, fresh);
+  const live = await ctx.db.select().from(subscriptions).where(and(eq(subscriptions.userId, row.userId), inArray(subscriptions.status, LIVE))).orderBy(desc(subscriptions.createdAt)).all();
+  // News of an older subscription while a newer one is live (it could not be cancelled when the plan changed): the
+  // plan is the newer one's, and the old one is cancelled again.
+  const chosen = live[0] ?? fresh;
+  if (chosen.id === fresh.id || !LIVE.includes(status)) await syncPlan(ctx, fresh);
+  if (["authenticated", "active"].includes(chosen.status)) await retire(ctx, p, live.slice(1));
   return publicSub(fresh);
 }
 
@@ -234,7 +251,7 @@ async function syncPlan(ctx: RequestContext, row: Sub) {
   const now = new Date();
   const end = row.currentEnd ? new Date(row.currentEnd) : null;
   let expires: Date;
-  if (LIVE.includes(row.status)) expires = new Date((end ?? now).getTime() + GRACE_DAYS * 86_400_000);
+  if (LIVE.includes(row.status)) expires = new Date((end ?? now).getTime() + GRACE_DAYS * DAY_MS);
   else if (ENDED_AT_PERIOD_END.includes(row.status)) expires = new Date(Math.max((end ?? now).getTime(), now.getTime()));
   else if (ENDED_NOW.includes(row.status)) expires = now;
   else return;                                                  // created: nothing paid yet
@@ -252,11 +269,13 @@ async function syncPlan(ctx: RequestContext, row: Sub) {
   await notePlanChange(ctx.db, row.userId, before, { source: "subscription" }, now);   // a higher plan: the thank-you window
 }
 
-/** Switching plans: the user's other live subscriptions are cancelled now (best effort). */
-async function retireOthers(ctx: RequestContext, p: Provider, row: Sub) {
-  const others = await ctx.db.select().from(subscriptions).where(and(eq(subscriptions.userId, row.userId), ne(subscriptions.id, row.id), inArray(subscriptions.status, LIVE))).all();
-  for (const o of others) {
-    try { await p.cancel(o.id, false); } catch { log.warn(`[coursemate-billing] could not cancel the previous subscription ${o.id}`); }
-    await ctx.db.update(subscriptions).set({ status: "cancelled", updatedAt: iso(new Date())! }).where(eq(subscriptions.id, o.id));
+/** Switching plans: the user's older subscriptions are cancelled now. One the provider won't cancel stays live here, so
+ *  the next event tries again. */
+async function retire(ctx: RequestContext, p: Provider, older: Sub[]) {
+  for (const o of older) {
+    try {
+      await p.cancel(o.id, false);
+      await ctx.db.update(subscriptions).set({ status: "cancelled", updatedAt: iso(new Date())! }).where(eq(subscriptions.id, o.id));
+    } catch { log.warn(`[coursemate-billing] could not cancel the previous subscription ${o.id}`); }
   }
 }

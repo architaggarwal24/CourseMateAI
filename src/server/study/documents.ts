@@ -1,4 +1,4 @@
-// Documents on the Worker (Stage 4.2). The browser reads the PDF itself (pdf.js: each page's text) and then:
+// Documents on the Worker. The browser reads the PDF itself (pdf.js: each page's text) and then:
 //   1. POST /upload {filename, size, pages, file_hash, session_id?}    the row, with the plan's limits checked
 //   2. PUT  /documents/{id}/file  (the PDF bytes)                      kept in R2 for the page viewer; hash checked
 //   3. POST /documents/{id}/pages {pages: [{page, text}], done}        chunked, embedded, stored; `done` = ready
@@ -8,19 +8,21 @@ import * as log from "../log";
 import { and, count, desc, eq, gte, inArray, like, lt, sql } from "drizzle-orm";
 import type { CurrentUser, RequestContext } from "../context";
 import { conceptMaps, courseDocuments, courses, documentChunks, documents, trash, trashChunks } from "../db/schema";
+import { background } from "../env";
 import { HttpError } from "../http";
-import { limits, nowIso, planLimit, requireFeature, tierFor, type Tier } from "../account/plans";
+import { limits, needFeature, planLimit, tierFor } from "../plans";
+import { type Tier } from "@/lib/account/plan-tiers";
 import { CHUNK_OVERLAP, CHUNK_SIZE, chunkText } from "../search/chunker";
 import { EMBEDDING_MODEL, vectorId, type SearchDeps } from "../search";
-import { purgeExpired, purgeTrashFiles, trashDocument } from "./trash";
+import { dropFiles, purgeExpired, purgeTrashFiles, trashDocument } from "./trash";
 import { MAX_COURSE_DOCUMENTS, r2Key } from "./limits";
 import { DOCUMENT_KINDS, formatOf } from "@/lib/study/formats";
 import { checkOcrRoom } from "./ocr-limits";
+import { stamp } from "../time";
+import { courseHash, ownerHashes } from "./hash";
+import { MAX_FILE_BYTES, MAX_FILE_MB, MAX_PAGES } from "@/lib/study/limits";
 
-export { MAX_COURSE_DOCUMENTS, r2Key };
 
-const MAX_FILE_BYTES = 50 * 1024 * 1024;
-const MAX_PAGES = 3000;
 const MAX_PAGES_PER_BATCH = 40;
 const MAX_PAGE_CHARS = 40_000;
 const STALE_MINUTES = 15;
@@ -50,7 +52,7 @@ const IN_FLIGHT = new Set(["queued", "reading", "indexing"]);
 async function settleStale(ctx: RequestContext, row: DocumentRow, now = new Date()): Promise<DocumentRow> {
   if (!IN_FLIGHT.has(row.status)) return row;
   if (now.getTime() - new Date(row.updatedAt).getTime() < STALE_MINUTES * 60_000) return row;
-  const next = { status: "failed" as const, error: STALE_MESSAGE, updatedAt: nowIso(now) };
+  const next = { status: "failed" as const, error: STALE_MESSAGE, updatedAt: stamp(now) };
   await ctx.db.update(documents).set(next).where(and(eq(documents.id, row.id), eq(documents.updatedAt, row.updatedAt)));
   return { ...row, ...next };
 }
@@ -80,7 +82,7 @@ function courseView(course: typeof courses.$inferSelect, members: DocumentRow[])
   const ready = members.filter((m) => m.status === "ready");
   const status = ready.length ? "ready" : members.some((m) => IN_FLIGHT.has(m.status)) ? "queued" : "failed";
   return {
-    id: course.id, filename: course.name, file_hash: `course:${course.id}`, status,
+    id: course.id, filename: course.name, file_hash: courseHash(course.id), status,
     error: ready.length ? null : "This course has no ready documents yet.",
     chunks: ready.reduce((n, m) => n + m.chunks, 0), embedding_model: null, created_at: course.createdAt,
     last_used_at: course.updatedAt, kind: "course", documents: members.map((m) => m.id),
@@ -95,7 +97,7 @@ export async function courseMembers(ctx: RequestContext, courseId: string): Prom
 }
 
 /** Put a document at the end of a course (no-op if it's already in it). */
-async function joinCourse(ctx: RequestContext, courseId: string, documentId: string, now = nowIso()) {
+async function joinCourse(ctx: RequestContext, courseId: string, documentId: string, now = stamp()) {
   const n = (await ctx.db.select({ n: count() }).from(courseDocuments).where(eq(courseDocuments.courseId, courseId)).get())?.n ?? 0;
   await ctx.db.insert(courseDocuments).values({ courseId, documentId, position: n, addedAt: now }).onConflictDoNothing();
   await ctx.db.update(courses).set({ updatedAt: now }).where(eq(courses.id, courseId));
@@ -122,7 +124,6 @@ export async function resolveDocumentOrCourse(ctx: RequestContext, user: Current
   if (!row) {
     const course = courseRows[0];
     if (course && course.userId === user.id) {
-      requireFeature(await tierFor(ctx.db, user), "courses");
       return { kind: "course", course, members: await courseMembers(ctx, course.id) };
     }
     throw notFound();
@@ -136,28 +137,17 @@ function cleanFilename(name: unknown): string {
   return base || "document.pdf";
 }
 
-/** Everything a document has in Vectorize, R2 and D1 (chunks); the row stays unless `dropRow`. */
-async function purge(ctx: RequestContext, deps: SearchDeps | null, row: DocumentRow, dropRow: boolean) {
-  if (row.chunks > 0 && deps) await deps.vectors.deleteByIds(Array.from({ length: row.chunks }, (_, i) => vectorId(row.id, i)));
-  if (dropRow) {
-    if (row.pdfStored) await ctx.env.FILES.delete(r2Key(row.userId, row.id));
-    await ctx.db.delete(documents).where(eq(documents.id, row.id));
-  } else {
-    await ctx.db.delete(documentChunks).where(eq(documentChunks.documentId, row.id));
-  }
-}
-
-/** PDFs one course holds. */
 
 export interface StartUpload { filename?: unknown; size?: unknown; pages?: unknown; file_hash?: unknown; session_id?: unknown; course_id?: unknown; ocr_pages?: unknown }
 
 export async function startUpload(ctx: RequestContext, deps: SearchDeps | null, user: CurrentUser, body: StartUpload) {
+  background(() => purgeExpired(ctx, deps));
   const filename = cleanFilename(body.filename);
   const size = Number(body.size);
   const pages = Number(body.pages);
   const hash = String(body.file_hash ?? "").toLowerCase();
   const sessionId = typeof body.session_id === "string" && body.session_id.trim() ? body.session_id.trim() : null;
-  // Study works on courses (round 7): a PDF uploaded inside one joins it. Checked before anything is written.
+  // Study works on courses: a PDF uploaded inside one joins it. Checked before anything is written.
   const courseId = typeof body.course_id === "string" && body.course_id.trim() ? body.course_id.trim() : null;
   if (courseId) {
     const c = await ctx.db.select({ userId: courses.userId }).from(courses).where(eq(courses.id, courseId)).get();
@@ -167,17 +157,17 @@ export async function startUpload(ctx: RequestContext, deps: SearchDeps | null, 
       .where(and(eq(courseDocuments.courseId, courseId), eq(courseDocuments.documentId, sessionId))).get() : undefined;
     if (!already && n >= MAX_COURSE_DOCUMENTS) throw new HttpError(400, "course_full", `A course holds at most ${MAX_COURSE_DOCUMENTS} PDFs. Start another course for more.`);
   }
-  // Files stage 2: Word, PowerPoint, Excel and text files too, read in the browser (lib/study/convert.ts); only a
+  // Word, PowerPoint, Excel and text files too, read in the browser (lib/study/convert.ts); only a
   // PDF's own file is stored, so the others go straight to their pages
   const format = formatOf(filename);
   if (!format) throw new HttpError(400, "invalid_file", `That kind of file can't be added: use ${DOCUMENT_KINDS}.`, "reupload");
   if (!Number.isInteger(size) || size <= 0) throw new HttpError(400, "invalid_file", "That file is empty.", "reupload");
-  if (size > MAX_FILE_BYTES) throw new HttpError(400, "invalid_file", "That PDF is over 50 MB. Try a smaller file.", "reupload");
+  if (size > MAX_FILE_BYTES) throw new HttpError(400, "invalid_file", `That PDF is over ${MAX_FILE_MB} MB. Try a smaller file.`, "reupload");
   if (!Number.isInteger(pages) || pages < 1 || pages > MAX_PAGES) {
     throw new HttpError(400, "invalid_file", `That PDF has no pages, or more than ${MAX_PAGES}.`, "reupload");
   }
   if (!/^[0-9a-f]{64}$/.test(hash)) throw new HttpError(400, "invalid_file", "The file's fingerprint is missing.", "reupload");
-  // Files stage 4: scanned pages and photos the AI will read (study/ocr.ts), refused now if today's cap can't take them
+  // Scanned pages and photos the AI will read (study/ocr.ts), refused now if today's cap can't take them
   const ocrPages = body.ocr_pages === undefined ? (format === "image" ? 1 : 0) : Number(body.ocr_pages);
   if (!Number.isInteger(ocrPages) || ocrPages < 0 || ocrPages > pages) throw new HttpError(400, "invalid_input", "The number of scanned pages isn't valid.", "reupload");
 
@@ -195,7 +185,7 @@ export async function startUpload(ctx: RequestContext, deps: SearchDeps | null, 
     // the browser must be a plain UUID (as the app makes them); an existing document keeps the id it has.
     if (!existing && !UUID_RE.test(sessionId)) throw new HttpError(400, "invalid_input", "That document id isn't valid.", "reupload");
     // an id waiting in the Trash (anyone's) can't be reused: deleting that one for good would take the new one's file
-    // and search index with it (audit run 2)
+    // and search index with it
     if (!existing && await ctx.db.select({ id: trash.id }).from(trash).where(eq(trash.id, sessionId)).get()) {
       throw new HttpError(409, "invalid_input", "That document id is taken. Upload it again.", "reupload");
     }
@@ -203,7 +193,7 @@ export async function startUpload(ctx: RequestContext, deps: SearchDeps | null, 
   if (existing && existing.fileHash === hash && (existing.status === "ready" || IN_FLIGHT.has(existing.status))) {
     const settled = await settleStale(ctx, existing);
     if (settled.status !== "failed") {
-      await ctx.db.update(documents).set({ lastUsedAt: nowIso() }).where(eq(documents.id, settled.id));
+      await ctx.db.update(documents).set({ lastUsedAt: stamp() }).where(eq(documents.id, settled.id));
       const message = settled.status === "ready" ? `'${filename}' is already indexed and ready` : `'${filename}' is already being processed`;
       if (courseId) await joinCourse(ctx, courseId, settled.id);
       return { ok: true, message, session_id: settled.id, reused: true, document: publicView(settled), course_id: courseId };
@@ -221,7 +211,7 @@ export async function startUpload(ctx: RequestContext, deps: SearchDeps | null, 
       `Your plan takes PDFs up to ${lim.pdf_mb} MB. Try a smaller file, or upgrade for bigger ones.`);
   }
 
-  const now = nowIso();
+  const now = stamp();
   // a PDF waits for its file (queued); the other formats have no file step, so their pages come next (reading)
   const fields = {
     filename, fileHash: hash, sizeBytes: size, pages, status: (format === "pdf" ? "queued" : "reading") as "queued" | "reading", error: null, chunks: 0, indexedPages: 0,
@@ -230,15 +220,15 @@ export async function startUpload(ctx: RequestContext, deps: SearchDeps | null, 
   let id: string;
   if (existing) {
     // A new file under the same id: the old index goes. Not while a batch of pages is being indexed (it would write
-    // into the new document after the clean-up), and only the row as read here (audit run 3).
+    // into the new document after the clean-up), and only the row as read here.
     if (existing.status === "indexing" && Date.now() - new Date(existing.updatedAt).getTime() < STALE_MINUTES * 60_000) {
       throw new HttpError(409, "upload_state", "This document is still being indexed. Try again in a moment.", "retry");
     }
     const reset = await ctx.db.update(documents).set(fields)
       .where(and(eq(documents.id, existing.id), eq(documents.updatedAt, existing.updatedAt), eq(documents.chunks, existing.chunks))).run();
     if ((reset.meta?.changes ?? 0) === 0) throw new HttpError(409, "upload_state", "This document changed while uploading. Try again.", "retry");
-    await purge(ctx, deps, existing, false);
-    if (existing.pdfStored) await ctx.env.FILES.delete(r2Key(existing.userId, existing.id));
+    await dropFiles(ctx, deps, existing);
+    await ctx.db.delete(documentChunks).where(eq(documentChunks.documentId, existing.id));
     id = existing.id;
   } else {
     id = sessionId ?? crypto.randomUUID();
@@ -314,9 +304,9 @@ export async function putFile(ctx: RequestContext, user: CurrentUser, id: string
     await ctx.env.FILES.delete(key);
     throw new HttpError(400, "not_a_pdf", "That file isn't a PDF. Choose a .pdf file and try again.", "reupload");
   }
-  // marked stored only if the row still names the file just checked (audit run 3: a re-upload during this PUT could
+  // marked stored only if the row still names the file just checked (a re-upload during this PUT could
   // otherwise swap in another hash, and pdf_stored would vouch for bytes nobody checked)
-  const next = { status: "reading" as const, pdfStored: true, updatedAt: nowIso() };
+  const next = { status: "reading" as const, pdfStored: true, updatedAt: stamp() };
   const done = await ctx.db.update(documents).set(next)
     .where(and(eq(documents.id, id), eq(documents.fileHash, got), eq(documents.status, "queued"), eq(documents.updatedAt, row.updatedAt))).run();
   if ((done.meta?.changes ?? 0) === 0) throw new HttpError(409, "upload_state", "This upload was started again. Upload the PDF again.", "reupload");
@@ -326,7 +316,7 @@ export async function putFile(ctx: RequestContext, user: CurrentUser, id: string
 interface PageText { page: number; text: string }
 
 /**
- * How much indexed text one account may keep, live and in the Trash (security audit run 1): chunks per document of
+ * How much indexed text one account may keep, live and in the Trash: chunks per document of
  * the plan, times the plan's documents. 2,000 chunks is about 1.6 million characters, a 400-page book. Without it, a
  * document could take any number of embeddings, vectors and rows (the page numbers sent were only range-checked).
  */
@@ -352,7 +342,7 @@ export async function addPages(ctx: RequestContext, deps: SearchDeps, user: Curr
     seen.add(p.page);
     if (p.text.length > MAX_PAGE_CHARS) p.text = p.text.slice(0, MAX_PAGE_CHARS);
   }
-  // Each page is indexed once (security audit run 1): more pages than the document declared, or a page that already
+  // Each page is indexed once: more pages than the document declared, or a page that already
   // has text in it, is refused before any embedding. (Pages need not come in order: a scan's pages come after its text
   // pages, one by one from the OCR route.)
   const already = pages.length && row.chunks > 0
@@ -382,15 +372,15 @@ export async function addPages(ctx: RequestContext, deps: SearchDeps, user: Curr
         "Your plan's room for document text is full. Empty the Trash or delete a document, or upgrade.");
     }
   }
-  // Claim this batch's place in the index before any embedding (audit run 2). Two batches for one document that
+  // Claim this batch's place in the index before any embedding. Two batches for one document that
   // overlap can't both get the same chunk numbers: the loser is refused here and has written nothing, and whatever the
   // winner writes lies inside the document's counted range, so deleting the document removes all of it.
   const start = row.chunks;
   const chunks = start + pieces.length;
   const indexedPages = row.indexedPages + pages.length;
-  const claim = await ctx.db.update(documents).set({ chunks, indexedPages, status: "indexing", updatedAt: nowIso() })
+  const claim = await ctx.db.update(documents).set({ chunks, indexedPages, status: "indexing", updatedAt: stamp() })
     .where(and(eq(documents.id, id), eq(documents.chunks, start), eq(documents.indexedPages, row.indexedPages),
-      eq(documents.fileHash, row.fileHash), eq(documents.updatedAt, row.updatedAt),   // the same upload as read (audit run 3)
+      eq(documents.fileHash, row.fileHash), eq(documents.updatedAt, row.updatedAt),   // the same upload as read
       inArray(documents.status, ["reading", "indexing"]))).run();
   if ((claim.meta?.changes ?? 0) === 0) throw new HttpError(409, "upload_state", "Two uploads of this document crossed. Upload it again.", "reupload");
 
@@ -399,14 +389,15 @@ export async function addPages(ctx: RequestContext, deps: SearchDeps, user: Curr
     const undo = async () => {
       await deps.vectors.deleteByIds(ids).catch((e) => log.error("[coursemate] search index clean-up failed", e));
       await ctx.db.delete(documentChunks).where(and(eq(documentChunks.documentId, id), gte(documentChunks.idx, start), lt(documentChunks.idx, chunks)));
-      await ctx.db.update(documents).set({ chunks: start, indexedPages: row.indexedPages, updatedAt: nowIso() })
+      await ctx.db.update(documents).set({ chunks: start, indexedPages: row.indexedPages, updatedAt: stamp() })
         .where(and(eq(documents.id, id), eq(documents.chunks, chunks)));
     };
     try {
       let vectors: number[][];
       try {
         vectors = await deps.embedder.embed(pieces.map((c) => c.text));
-      } catch {
+      } catch (e) {
+        log.error("[coursemate] embedding failed", e);
         throw new HttpError(503, "embedding_unavailable", "Couldn't index these pages just now. Please try again in a moment.", "retry");
       }
       try {
@@ -430,7 +421,7 @@ export async function addPages(ctx: RequestContext, deps: SearchDeps, user: Curr
   }
   const done = body.done === true;
   const status = done ? (chunks > 0 ? "ready" as const : "failed" as const) : "indexing" as const;
-  const next = { chunks, indexedPages, status, error: status === "failed" ? NO_TEXT_MESSAGE : null, updatedAt: nowIso() };
+  const next = { chunks, indexedPages, status, error: status === "failed" ? NO_TEXT_MESSAGE : null, updatedAt: stamp() };
   if (status !== "indexing") {
     // `done` finishes the upload only once every earlier batch has landed (none still holds a claim past this one)
     const updated = await ctx.db.update(documents).set({ status, error: next.error, updatedAt: next.updatedAt })
@@ -444,21 +435,22 @@ export async function addPages(ctx: RequestContext, deps: SearchDeps, user: Curr
 export async function deleteDocument(ctx: RequestContext, deps: SearchDeps | null, user: CurrentUser, id: string) {
   const row = await ownedDocument(ctx, user, id);
   await trashDocument(ctx, user, row);
-  await purgeExpired(ctx, deps, user.id);
+  background(() => purgeExpired(ctx, deps));
 }
 
 /** Every document of the user, gone (account deletion). */
 export async function purgeUserFiles(ctx: RequestContext, deps: SearchDeps | null, userId: number) {
   const rows = await ctx.db.select().from(documents).where(eq(documents.userId, userId)).all();
-  for (const r of rows) await purge(ctx, deps, r, true);
+  for (const r of rows) await dropFiles(ctx, deps, r);
+  await ctx.db.delete(documents).where(eq(documents.userId, userId));
   await purgeTrashFiles(ctx, deps, userId);                       // and what waits in the Trash
-  // concept maps have no foreign key (keyed u<userId>:<hash>, see study/concept-map.ts mapKey): remove them by prefix
-  await ctx.db.delete(conceptMaps).where(like(conceptMaps.docHash, `u${userId}:%`));
+  // concept maps have no foreign key: remove every one filed under this owner
+  await ctx.db.delete(conceptMaps).where(like(conceptMaps.docHash, ownerHashes(userId)));
 }
 
 /** The kept PDF for the page viewer (the PDF viewer is a Sage feature), with byte ranges for pdf.js. */
 export async function pdfFile(ctx: RequestContext, user: CurrentUser, id: string, req: Request): Promise<Response> {
-  requireFeature(await tierFor(ctx.db, user), "pdf_viewer");
+  await needFeature(ctx.db, user, "pdf_viewer");
   const row = await ownedDocument(ctx, user, id);
   if (!row.pdfStored) {
     throw new HttpError(404, "pdf_unavailable", "The original PDF isn't stored for this document. Upload it again to open its pages.", "reupload");
@@ -471,7 +463,7 @@ export async function pdfFile(ctx: RequestContext, user: CurrentUser, id: string
   if (!obj) throw new HttpError(404, "pdf_unavailable", "The original PDF isn't stored for this document. Upload it again to open its pages.", "reupload");
   const headers = new Headers({
     "content-type": "application/pdf", "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff",
-    "accept-ranges": "bytes", "content-disposition": `inline; filename="${row.filename.replace(/"/g, "")}"`,
+    "accept-ranges": "bytes", "content-disposition": "inline",
   });
   if (m) {
     const start = Number(m[1]);
@@ -491,7 +483,7 @@ export async function documentCount(ctx: RequestContext, userId: number): Promis
 
 
 /**
- * What a study tool works on for `id`: one ready document, or a course's ready documents (a Sage feature).
+ * What a study tool works on for `id`: one ready document, or a course's ready documents.
  * `hash` names the content (the document's file hash, or "course:<id>") for caches and mastery.
  */
 export async function studyDocs(ctx: RequestContext, user: CurrentUser, id: string) {
@@ -504,12 +496,11 @@ export async function studyDocs(ctx: RequestContext, user: CurrentUser, id: stri
         ? (settled.error || "This document couldn't be processed. Upload it again.")
         : "This document is still being processed. Try again when it's ready.", settled.status === "failed" ? "reupload" : "retry");
     }
-    await ctx.db.update(documents).set({ lastUsedAt: nowIso() }).where(eq(documents.id, id));
+    await ctx.db.update(documents).set({ lastUsedAt: stamp() }).where(eq(documents.id, id));
     return { kind: "document" as const, id, name: row.filename, hash: row.fileHash, docs: [{ id, name: row.filename }] };
   }
   const course = await ctx.db.select().from(courses).where(eq(courses.id, id)).get();
   if (!course || course.userId !== user.id) throw notFound();
-  requireFeature(await tierFor(ctx.db, user), "courses");
   const members = await courseMembers(ctx, id);
   const ready = members.filter((m) => m.status === "ready");
   if (!ready.length) {
@@ -522,5 +513,5 @@ export async function studyDocs(ctx: RequestContext, user: CurrentUser, id: stri
         : "None of this course's PDFs could be read. Open one and press Try again, or add another PDF.",
       working ? "retry" : undefined);
   }
-  return { kind: "course" as const, id, name: course.name, hash: `course:${id}`, docs: ready.map((m) => ({ id: m.id, name: m.filename })) };
+  return { kind: "course" as const, id, name: course.name, hash: courseHash(id), docs: ready.map((m) => ({ id: m.id, name: m.filename })) };
 }

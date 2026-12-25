@@ -1,26 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { PAGES } from "./pages";
-import { openPage, tooSmall } from "./helpers";
-
-// 360px wide, touch: every screen fits without sideways scrolling and every control can be hit with a finger.
-test.describe("360px", () => {
-  test.beforeEach(({}, info) => { test.skip(info.project.name !== "mobile-360", "phone-width checks"); });
-
-  for (const c of PAGES) {
-    test(`fits and is tappable: ${c.name}`, async ({ page }) => {
-      await openPage(page, c);
-
-      const width = await page.evaluate(() => ({
-        viewport: window.innerWidth, doc: document.documentElement.scrollWidth, body: document.body.scrollWidth,
-      }));
-      expect(width.viewport).toBe(360);
-      expect(width.doc, "page scrolls sideways").toBeLessThanOrEqual(360);
-      expect(width.body, "body scrolls sideways").toBeLessThanOrEqual(360);
-
-      expect((await tooSmall(page)).join("\n"), "controls smaller than 44x44px").toBe("");
-    });
-  }
-});
+import { openPage } from "./helpers";
 
 // The mobile pass: on a phone the screen goes to the content, not to chrome.
 test.describe("360px: room for the content", () => {

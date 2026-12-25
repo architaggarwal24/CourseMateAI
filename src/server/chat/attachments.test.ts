@@ -1,4 +1,4 @@
-// Files attached to one tutor question (Files stage 3): checked on the way in, never stored.
+// Files attached to one tutor question: checked on the way in, never stored.
 import { describe, expect, it } from "vitest";
 import { attachmentNames, readAttachments } from "./attachments";
 import { buildChatMessages } from "./prompts";

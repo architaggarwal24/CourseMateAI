@@ -1,24 +1,21 @@
 // /tools: the free study tools (src/lib/landing/tools.ts), public and indexed.
 import Link from "next/link";
 import ButtonLink from "@/components/ui/ButtonLink";
-import { SITE_LINKS, SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
+import { SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import { TOOLS_HUB, TOOL_PAGES, toolPath } from "@/lib/landing/tools";
 import { ROUTES } from "@/lib/routes";
-import { absoluteUrl, jsonLdScript, pageMetadata } from "@/lib/site";
+import { breadcrumbJsonLd, jsonLdScript, pageMetadata } from "@/lib/site";
 import "@/components/landing/landing.css";
 import "@/components/tools/tools.css";
 
 export const metadata = pageMetadata(TOOLS_HUB.path);
 
 export default function ToolsHub() {
-  const crumbs = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
-    { "@type": "ListItem", position: 1, name: "CourseMateAI", item: absoluteUrl("/") },
-    { "@type": "ListItem", position: 2, name: "Free tools", item: absoluteUrl(TOOLS_HUB.path) },
-  ] };
+  const crumbs = breadcrumbJsonLd(["Free tools", TOOLS_HUB.path]);
   return (
     <div className="landing night">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(crumbs) }} />
-      <SiteHeader links={SITE_LINKS} />
+      <SiteHeader />
       <main id="main-content" tabIndex={-1} className="outline-none sheet">
         <section className="landing-section feature-hero" aria-labelledby="tools-h1">
           <h1 id="tools-h1" className="landing-hero__title tool-h1">{TOOLS_HUB.h1}</h1>

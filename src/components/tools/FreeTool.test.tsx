@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import FreeTool from "./FreeTool";
 import RevisionPlanner from "./RevisionPlanner";
 
-const answer = (body: unknown, status = 200) => vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify(body), { status }));
+const answer = (body: unknown, status = 200) => vi.fn(async (_req: Request) => new Response(JSON.stringify(body), { status }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("a free tool", () => {
@@ -16,7 +16,7 @@ describe("a free tool", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try sample notes" }));
     fireEvent.click(make);
     const card = await screen.findByRole("button", { name: /What is chlorophyll\?/ });
-    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toMatchObject({ tool: "flashcards" });
+    expect(await fetcher.mock.calls[0][0].json()).toMatchObject({ tool: "flashcards" });
     fireEvent.click(card);
     expect(card.textContent).toContain("The green pigment that absorbs light.");
     expect(screen.getByRole("link", { name: "Start studying free" }).getAttribute("href")).toBe("/login?mode=register");

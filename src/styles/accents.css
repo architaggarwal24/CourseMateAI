@@ -1,4 +1,4 @@
-/* Study's accent colours (the two worlds, Stage 6), from Settings -> Appearance (data-accent on <html>; Ink, the
+/* Study's accent colours, from Settings -> Appearance (data-accent on <html>; Ink, the
  * default, is tokens.css). Each pair keeps AA contrast: --color-accent-text against the page in that mode, white on
  * --color-accent. The Hero world ([data-theme="play"]) keeps its own palette. */
 :root[data-accent="teal"], :root[data-accent="teal"] [data-theme="study"] { --color-accent: #0f766e; --color-accent-text: #2dd4bf; }
@@ -12,11 +12,11 @@
 
 /* the swatches in Settings */
 .accent-switch__dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--swatch); }
-[data-accent-swatch] { --swatch: #3550c8; }
-[data-accent-swatch="teal"] { --swatch: #0f766e; }
-[data-accent-swatch="plum"] { --swatch: #7e22ce; }
-[data-accent-swatch="forest"] { --swatch: #15803d; }
-[data-accent-swatch="ember"] { --swatch: #c2410c; }
+.accent-switch { --swatch: #3550c8; }
+.accent-switch [data-value="teal"] { --swatch: #0f766e; }
+.accent-switch [data-value="plum"] { --swatch: #7e22ce; }
+.accent-switch [data-value="forest"] { --swatch: #15803d; }
+.accent-switch [data-value="ember"] { --swatch: #c2410c; }
 
 /* Study's calm motif: a faint notebook dot grid behind the Study screens, and a small open book on Today */
 .app-shell[data-world="study"] .app-main {

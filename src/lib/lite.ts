@@ -4,9 +4,10 @@
 // state change still shows; only the ambient decoration goes. "auto" decides from the device (default); Settings ->
 // App can force it on or off. It shows as class="lite" on <html>, set before the first paint by LITE_SCRIPT.
 
+import { APPEARANCE_KEY, readAppearance, saveAppearance } from "./appearance";
+
 export type LitePref = "auto" | "on" | "off";
 
-const KEY = "cmai_appearance";            // the same appearance record as the theme, accent, text size and motion
 export const LITE_EVENT = "cmai:lite";
 
 interface DeviceHints {
@@ -27,15 +28,9 @@ export function weakDevice(nav: DeviceHints = typeof navigator === "undefined" ?
   return mem !== undefined && mem <= 4 && cores !== undefined && cores <= 4;
 }
 
-function readPrefs(): Record<string, unknown> {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) || "{}");
-    return v && typeof v === "object" ? v : {};
-  } catch { return {}; }
-}
 
 export function readLitePref(): LitePref {
-  const v = readPrefs().lite;
+  const v = readAppearance().lite;
   return v === "on" || v === "off" ? v : "auto";
 }
 
@@ -49,7 +44,7 @@ export function applyLite(pref: LitePref = readLitePref()): boolean {
 }
 
 export function setLitePref(pref: LitePref): boolean {
-  try { localStorage.setItem(KEY, JSON.stringify({ ...readPrefs(), lite: pref })); } catch { /* private mode: still applies */ }
+  saveAppearance({ lite: pref });
   const on = applyLite(pref);
   window.dispatchEvent(new CustomEvent(LITE_EVENT, { detail: on }));
   return on;
@@ -59,4 +54,4 @@ export function setLitePref(pref: LitePref): boolean {
 export const liteMode = (): boolean => typeof document !== "undefined" && document.documentElement.classList.contains("lite");
 
 /** Runs in <head> before the first paint, like THEME_SCRIPT: the same rules as weakDevice() and liteFor(). */
-export const LITE_SCRIPT = `(function(){try{var p=JSON.parse(localStorage.getItem('${KEY}')||'{}').lite;var n=navigator,c=n.connection||{},m=n.deviceMemory,k=n.hardwareConcurrency;var w=!!c.saveData||(window.matchMedia&&window.matchMedia('(prefers-reduced-data: reduce)').matches)||/(^|-)(2g|3g)$/.test(c.effectiveType||'')||(m!==undefined&&m<=2)||(m!==undefined&&m<=4&&k!==undefined&&k<=4);if(p==='on'||(p!=='off'&&w))document.documentElement.classList.add('lite');}catch(e){}})();`;
+export const LITE_SCRIPT = `(function(){try{var p=JSON.parse(localStorage.getItem('${APPEARANCE_KEY}')||'{}').lite;var n=navigator,c=n.connection||{},m=n.deviceMemory,k=n.hardwareConcurrency;var w=!!c.saveData||(window.matchMedia&&window.matchMedia('(prefers-reduced-data: reduce)').matches)||/(^|-)(2g|3g)$/.test(c.effectiveType||'')||(m!==undefined&&m<=2)||(m!==undefined&&m<=4&&k!==undefined&&k<=4);if(p==='on'||(p!=='off'&&w))document.documentElement.classList.add('lite');}catch(e){}})();`;

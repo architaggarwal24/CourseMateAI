@@ -7,7 +7,7 @@ import LookEditor, { randomLook } from "./LookEditor";
 import { heroView } from "./hero-fixture";
 
 beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); useChampion.getState().reset(); useMyHero.getState().reset(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); useChampion.setState(useChampion.getInitialState(), true); useMyHero.setState(useMyHero.getInitialState(), true); });
 
 describe("your hero's look", () => {
   it("starts from the default look; nothing saves until Save, and Save stores the draft", async () => {

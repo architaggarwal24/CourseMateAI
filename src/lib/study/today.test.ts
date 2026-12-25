@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { greeting, lastSession, reviewProgress, todaySummary } from "./today";
+import { greeting, reviewProgress, todaySummary } from "./today";
 
 const at = (h: number) => new Date(2026, 10, 6, h, 15);
 
@@ -18,20 +18,18 @@ describe("Today", () => {
     expect(reviewProgress(null)).toMatchObject({ locked: false, due: 0, total: 0 });
   });
 
-  it("continue where you left off: the latest saved session, not an arena one", () => {
-    const meta = {
-      a: { type: "quiz", preview: "cells, 3/5 answered", updated: "2026-11-05T10:00:00Z", title: "bio.pdf" },
-      b: { type: "arena", preview: "boss", updated: "2026-11-06T10:00:00Z" },
-      c: { type: "notes", preview: "key concepts", updated: "2026-11-04T10:00:00Z" },
-    };
-    expect(lastSession(meta)).toEqual({ id: "a", type: "quiz", label: "Quiz", preview: "cells, 3/5 answered", title: "bio.pdf" });
-    expect(lastSession({})).toBeNull();
-  });
-
   it("sums up what's left today in words (one line, so it is quick to read)", () => {
     expect(todaySummary({ due: 3, questsLeft: 2 })).toBe("Two things left today: your review and 2 quests.");
     expect(todaySummary({ due: 3, questsLeft: 0 })).toBe("One thing left today: your review.");
     expect(todaySummary({ due: 0, questsLeft: 1 })).toBe("One thing left today: 1 quest.");
     expect(todaySummary({ due: 0, questsLeft: 0 })).toBe("You're all caught up today.");
+  });
+
+  it("and names an exam that is two weeks away or less", () => {
+    expect(todaySummary({ due: 3, questsLeft: 0, exam: { name: "Biology", days: 6 } })).toBe("One thing left today: your review. Biology exam in 6 days.");
+    expect(todaySummary({ due: 0, questsLeft: 0, exam: { name: "Biology", days: 1 } })).toBe("You're all caught up today. Biology exam tomorrow.");
+    expect(todaySummary({ due: 0, questsLeft: 0, exam: { name: "Biology", days: 0 } })).toBe("You're all caught up today. Biology exam today.");
+    expect(todaySummary({ due: 0, questsLeft: 0, exam: { name: "Biology", days: 15 } })).toBe("You're all caught up today.");
+    expect(todaySummary({ due: 0, questsLeft: 0, exam: null })).toBe("You're all caught up today.");
   });
 });

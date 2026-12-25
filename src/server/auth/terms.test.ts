@@ -1,7 +1,7 @@
 /** @vitest-environment node */
-// The legal and trust pass (BreakingBreach launch checklist, items 03 and 04): the box at sign-up, and a record of
+// The box at sign-up, and a record of
 // which Terms / Privacy Policy version each account accepted, and when.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import * as authRoute from "@/app/api/auth/[...all]/route";
 import * as me from "@/app/api/v1/auth/me/route";
 import * as terms from "@/app/api/v1/account/terms/route";
@@ -9,38 +9,21 @@ import * as exportRoute from "@/app/api/v1/account/export/route";
 import { TERMS_VERSION } from "@/lib/legal";
 import * as courses from "@/app/api/v1/courses/route";
 import * as usage from "@/app/api/v1/account/usage/route";
-import { setMailerForTests, WITHOUT_TERMS } from "../context";
-import { setEnvForTests } from "../env";
-import { Browser, fakeMailer, json, SETTINGS } from "../test/auth-helpers";
-import { localPlatform, type LocalPlatform } from "../test/platform";
+import * as billing from "@/app/api/v1/billing/route";
+import * as cancelPlan from "@/app/api/v1/billing/cancel/route";
+import * as deleteAccount from "@/app/api/v1/auth/delete-account/route";
+import { Browser, fakeMailer, json } from "../test/auth-helpers";
+import { person as signUp } from "../test/flows";
+import { type LocalPlatform } from "../test/platform";
+import { serverTest } from "../test/server";
 
 let p: LocalPlatform;
 let mail: ReturnType<typeof fakeMailer>;
-let ip = 40;
 
-beforeEach(async () => {
-  p = await localPlatform();
-  setEnvForTests(p.env);
-  mail = fakeMailer(true);
-  setMailerForTests(mail);
-  for (const [k, v] of Object.entries(SETTINGS)) vi.stubEnv(k, v as string);
-}, 60_000);
-afterEach(async () => {
-  setEnvForTests(null);
-  setMailerForTests(null);
-  vi.unstubAllEnvs();
-  await p?.dispose();
-});
+const world = serverTest();
+beforeEach(() => { ({ p, mail } = world); });
 
-async function person(email: string, username: string, extra: Record<string, unknown> = {}): Promise<Browser> {
-  const b = new Browser(`198.51.100.${ip++}`);
-  const r = await authRoute.POST(b.request("/api/auth/sign-up/email", { body: { email, password: "correct-horse-1", name: username, username, ...extra } }));
-  expect(r.status).toBe(200);
-  // verifying proves the mailbox only (security audit run 1): then sign in with the password
-  await authRoute.POST(b.request("/api/auth/email-otp/verify-email", { body: { email, otp: mail.lastCode(email), password: "correct-horse-1" } }));
-  b.keep(await authRoute.POST(b.request("/api/auth/sign-in/email", { body: { email, password: "correct-horse-1" } })));
-  return b;
-}
+const person = (email: string, username: string, fields: Record<string, unknown> = {}) => signUp(mail, email, username, fields);
 const stored = (email: string) => p.env.DB.prepare("SELECT terms_version AS v, terms_accepted_at AS at FROM user WHERE email = ?").bind(email).first<{ v: string | null; at: number | null }>();
 
 describe("accepting the Terms and Privacy Policy", () => {
@@ -106,14 +89,15 @@ describe("a copy of your data (launch checklist 13)", () => {
     await refused(usage.GET(b.request("/api/v1/account/usage")));
     // a path that only looks like one that is allowed is still refused
     await refused(courses.GET(b.request("/api/v1/courses?next=/api/v1/account/terms")));
-    // seeing who you are, taking your data out, accepting and leaving
+    // seeing who you are, taking your data out, ending a plan, accepting and leaving
     expect((await me.GET(b.request("/api/v1/auth/me"))).status).toBe(200);
     expect((await exportRoute.GET(b.request("/api/v1/account/export"))).status).toBe(200);
+    expect((await billing.GET(b.request("/api/v1/billing"))).status).toBe(200);
+    for (const res of [await cancelPlan.POST(b.request("/api/v1/billing/cancel", { body: {} })), await deleteAccount.DELETE(b.request("/api/v1/auth/delete-account", { method: "DELETE", body: {} }))]) {
+      expect((await json(res)).error.code).not.toBe("terms_required");
+    }
     expect((await terms.POST(b.request("/api/v1/account/terms", { body: { version: TERMS_VERSION } }))).status).toBe(200);
     expect((await courses.GET(b.request("/api/v1/courses"))).status).toBe(200);
   });
 
-  it("the doors left open are exactly the ones an account needs before it accepts", () => {
-    expect([...WITHOUT_TERMS].sort()).toEqual(["account/export", "account/terms", "auth/delete-account", "auth/logout", "auth/me", "billing", "billing/cancel"]);
-  });
 });

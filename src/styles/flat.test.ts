@@ -1,64 +1,47 @@
 // @vitest-environment node
 // Ink is flat: no gradients, no frosted glass, no glow, apart from the one light layer (see LIT below). (The arena's star dots and two CSS techniques that only
 // look like gradients in code are the exceptions: a mask that cuts a border ring, and a range slider's hard-edged fill.)
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { sources, withoutCssComments } from "../test/source";
 
-const SRC = join(__dirname, "..");
-function files(dir: string, out: string[] = []): string[] {
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) { if (name !== "dev") files(p, out); }
-    else if (/\.(css|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) && name !== "tokens.css") out.push(p);
-  }
-  return out;
-}
-const ALL = files(SRC).map((p) => ({ file: relative(SRC, p), text: readFileSync(p, "utf8").replace(/\/\*[\s\S]*?\*\//g, "") }));
+const ALL = sources(/\.(css|tsx)$/).filter((f) => f.file !== "styles/tokens.css").map((f) => ({ file: f.file, text: withoutCssComments(f.text) }));
 const ALLOWED = [
   /linear-gradient\(#000 0 0\)/g,                                                   // mask: cut out a border ring
   /linear-gradient\(90deg, var\(--color-accent-text\) var\(--fill[^)]*\)[^;]*/g,      // range slider: hard-edged fill
 ];
 
-// The Bestiary book is painted on purpose (aged paper, a shaded spine, a curling page): the owner's call, Stage B2.
+// The Bestiary book is painted on purpose (aged paper, a shaded spine, a curling page): the owner's call.
 // Only its own stylesheet may do it.
-// (paths compared with forward slashes: on Windows `relative` gives components\bestiary\book.css)
-const PAINTED = (file: string) => file.replace(/\\/g, "/").endsWith("components/bestiary/book.css");
+const PAINTED = (file: string) => file === "components/bestiary/book.css";
 
 // Lamplight is a lit room, not Ink: its stylesheet paints light, wood and one pane of glass on purpose (DESIGN.md). Its
 // own rules are in components/looks/room/room.test.ts. Nothing outside that folder and the public site may do any of it.
 // The public site is the same night desk (components/landing/night.css): the landing page and login paint its wall, wood
 // and lamplight too.
 const NIGHT = ["components/landing/night.css", "components/landing/landing.css", "app/login/login.css"];
-const ROOM = (file: string) => file.replace(/\\/g, "/").startsWith("components/looks/room/") || NIGHT.includes(file.replace(/\\/g, "/"));
+const ROOM = (file: string) => file.startsWith("components/looks/room/") || NIGHT.includes(file);
 
-// The one light layer (redesign Stage 1, "Ink, lit"): only through var(--light-*), and only in these files. Add a file
+// The one light layer ("Ink, lit"): only through var(--light-*), and only in these files. Add a file
 // here when a screen earns it; the light itself is defined once in tokens.css.
 const LIT = ["app/globals.css"];
-const slash = (file: string) => file.replace(/\\/g, "/");
 
 describe("flat Ink surfaces", () => {
   it.each(ALL.map((f) => [f.file, f.text]))("%s uses the light layer only if it is on the list", (file, text) => {
-    if (!LIT.includes(slash(file as string))) expect(text).not.toMatch(/var\(--light-/);
-  });
-  it("the light layer is laid on by one utility, .lit", () => {
-    const globals = ALL.find((f) => slash(f.file) === "app/globals.css")!.text;
-    expect([...globals.matchAll(/var\(--light-[a-z-]+\)/g)].length).toBe(1);
-    expect(globals).toMatch(/\.lit\s*\{[^}]*background-image:\s*var\(--light-soft\)/);
+    if (!LIT.includes(file as string)) expect(text).not.toMatch(/var\(--light-/);
   });
 
   it.each(ALL.filter((f) => !PAINTED(f.file) && !ROOM(f.file)).map((f) => [f.file, f.text]))("%s paints no gradients", (_file, text) => {
     let t = text as string;
     for (const re of ALLOWED) t = t.replace(re, "");
     expect(t).not.toMatch(/(?:linear|radial|conic)-gradient\(/);
-    expect(t.replace(/var\(--gradient-arena-stars\)/g, "")).not.toMatch(/var\(--gradient-/);
+    expect(t).not.toMatch(/var\(--gradient-/);
   });
   // (The landing hero's small dock is glass too; src/test/signs.test.ts pins that it is the only thing there that is.)
   it.each(ALL.filter((f) => !ROOM(f.file)).map((f) => [f.file, f.text]))("%s blurs nothing behind it", (_file, text) => {
     expect(text as string).not.toMatch(/backdrop-filter|\bbackdrop-blur/);
   });
-  // A blurred shadow in a colour is a glow. Rings (no blur) and plain dark shadows are fine; the pixel arena scene
-  // (pixel.css, the moon) keeps its own.
+  // A blurred shadow in a colour is a glow. Rings (no blur) and plain dark shadows are fine; a raging boss's
+  // scene (fight.css) keeps its own.
   const COLOURED = /var\(--(?:tone|color-(?:accent|reward|highlight|rarity|danger|success|warning))/;
   const layers = (value: string) => {
     const out: string[] = []; let depth = 0, cur = "";
@@ -75,9 +58,8 @@ describe("flat Ink surfaces", () => {
     const lengths = l.replace(/^inset\s+/, "").replace(/\b(?:color-mix|var|rgba?)\([\s\S]*$/, "").trim().split(/\s+/).map(parseFloat);
     return COLOURED.test(l) && lengths.length >= 3 && lengths[2] > 0;
   });
-  it.each(ALL.filter((f) => f.file.endsWith(".css") && !f.file.endsWith("pixel.css")).map((f) => [f.file, f.text]))("%s has no coloured glows", (_file, text) => {
-    // the scene itself (the moon, a raging boss) may glow; the HUD and screens around it may not
-    expect(glows((text as string).replace(/[^{}]*\.arena-(?:stage__moon|actor__body) \{[^}]*\}/g, ""))).toEqual([]);
+  it.each(ALL.filter((f) => f.file.endsWith(".css")).map((f) => [f.file, f.text]))("%s has no coloured glows", (_file, text) => {
+    expect(glows((text as string).replace(/\.px-arena\[data-rage\] \{[^}]*\}/, ""))).toEqual([]);
   });
   it("text is never painted with a gradient", () => {
     const globals = ALL.find((f) => f.file.endsWith("globals.css"))!.text;

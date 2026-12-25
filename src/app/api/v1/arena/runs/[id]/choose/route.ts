@@ -1,6 +1,6 @@
 // Answer the pending choice: rest (heal | study), shop (buy | leave), relic offer (take | skip).
 import { requireUser } from "@/server/context";
-import { choose } from "@/server/game/expedition";
+import { choose } from "@/server/game/expedition-run";
 import { rateLimit, readJson } from "@/server/http";
 import { api } from "@/server/route";
 

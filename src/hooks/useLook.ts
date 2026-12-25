@@ -2,8 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 import { currentLook, inRoom, LOOK_EVENT, type Look } from "@/lib/look";
+import { onWindow } from "@/lib/appearance";
 
-const subscribe = (on: () => void) => { window.addEventListener(LOOK_EVENT, on); return () => window.removeEventListener(LOOK_EVENT, on); };
+const subscribe = onWindow(LOOK_EVENT);
 
 /** The look the student picked. "current" on the server and during hydration: data-look on <html> already styles the page. */
 export function useLook(): Look {

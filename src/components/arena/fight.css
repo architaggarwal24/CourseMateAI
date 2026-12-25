@@ -1,8 +1,8 @@
-/* The fight as an arcade screen (Stage 2): the HUD and the potions on top, the fighters in the middle (you on the
+/* The fight as an arcade screen: the HUD and the potions on top, the fighters in the middle (you on the
    left, the boss on the right), the move or the question at the bottom. On a phone, upright or sideways, the fight
    takes the whole screen (the app's bars step aside). */
 
-.arena--battle.fight { display: block; max-width: none; padding: 0; height: 100%; }
+.arena.fight { display: block; max-width: none; padding: 0; height: 100%; }
 /* the fight's own HUD says it all: the play header (level, coins) steps aside while it is on */
 .ws:has(.fight) .hero-header { display: none; }
 .fight__frame {
@@ -11,13 +11,6 @@
   height: 100%; min-height: 38rem; max-width: 80rem; margin: 0 auto; padding: var(--space-3) var(--space-4);
 }
 
-/* top: one HUD row - you | the clock and the combo | the boss */
-.fight .fight-hud {
-  flex: none; display: grid; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3);
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "you mid boss";
-}
-.fight .fight-hud .arena-hud__mid { justify-content: center; }
-.fight .fight-hud .ff-hud__side { align-items: center; }
 
 /* middle: the potions and spells along the top of the stage, then the stage as big as fits (16:9) */
 .fight__stage { flex: 1 1 auto; min-height: 12rem; display: flex; flex-direction: column; gap: var(--space-2); }
@@ -40,7 +33,6 @@
 .fight .arena-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .fight .arena-question__text { font-size: 1rem; }
 .fight .arena-option { min-height: 2.75rem; padding-block: 0.35rem; }
-.fight .fight-hud .ff-hud__side--boss { align-items: center; }
 .arena-question__threat { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
 @container (max-width: 640px) {
   .fight .arena-moves__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -58,19 +50,20 @@
   .fight__panel { max-height: 46%; }
 }
 
-/* phones held upright: the fight plays upright too (it used to ask you to turn the phone). Full screen: the app's
+/* phones held upright: the fight plays upright too. Full screen: the app's
    bars step aside; a slim HUD on top, the stage across the full width (16:9), the potions in one row under it, then
    the move or the question filling the rest (it scrolls on its own if it has to). */
 @media (orientation: portrait) and (max-width: 767px) {
   .app-shell:has(.fight) .side, .app-shell:has(.fight) .bottom, .ws:has(.fight) .hero-header { display: none; }
-  .arena--battle.fight { height: 100dvh; }
+  .arena.fight { height: 100dvh; }
   .fight__frame {
     height: 100dvh; min-height: 0; max-width: none; gap: 6px;
     padding: max(6px, env(safe-area-inset-top)) var(--space-2) max(6px, env(safe-area-inset-bottom));
   }
   /* the HUD in two rows: you and the boss side by side, the clock / combo / score / pause under them */
   .fight .fight-hud { padding: 4px var(--space-2); gap: 4px var(--space-2); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "you boss" "mid mid"; }
-  .fight .fight-hud .arena-hud__mid { gap: var(--space-3); }
+  .fight .fight-hud .arena-hud__mid { gap: 6px; }
+  .fight .fight-hud .arena-combo { padding-inline: 6px; }
   .fight .ff-hud__portrait { width: 2rem; height: 2rem; }
   .fight .ff-hud__pet, .fight .arena-hud__tagline, .fight .gear-chips, .fight .arena-hud__bossline .ui-badge,
   .fight .fight-hud .arena-stat__label, .fight-hud__sig { display: none; }
@@ -101,7 +94,7 @@
    aside; the HUD is one slim row, the potions sit as icons over the top of the stage, the question is tight */
 @media (orientation: landscape) and (max-height: 520px) {
   .app-shell:has(.fight) .side, .app-shell:has(.fight) .bottom, .ws:has(.fight) .hero-header { display: none; }
-  .arena--battle.fight { height: 100dvh; }
+  .arena.fight { height: 100dvh; }
   .fight__frame {
     height: 100dvh; min-height: 0; max-width: none; gap: 4px;
     padding: 4px max(var(--space-2), env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(var(--space-2), env(safe-area-inset-left));
@@ -150,7 +143,7 @@
   .fight__panel[data-verdict] .arena-question__threat { display: none; }
 }
 
-/* ── Stage 3: effects on you, the effect a blow carries, the enraged form ───────────────────────────────────── */
+/* ── effects on you, the effect a blow carries, the enraged form ───────────────────────────────────── */
 .arena-effects { display: flex; flex-wrap: wrap; gap: 3px; margin: 0; padding: 0; list-style: none; }
 .arena-effect {
   display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px; border-radius: 3px;
@@ -185,9 +178,8 @@
 /* the enraged boss's HP bar runs red and pulses */
 .fight[data-rage] .ff-hud .arena-bar { border-color: var(--color-danger); animation: fight-rage-bar 1.2s steps(2, end) infinite; }
 @keyframes fight-rage-bar { 50% { opacity: 0.7; } }
-@media (prefers-reduced-motion: reduce) { .fight[data-rage] .ff-hud .arena-bar { animation: none; } }
 
-/* ── Stage 4: the score, the combo's level, the FINAL MOVE, CONTINUE, the score card ─────────────────────────── */
+/* ── the score, the combo's level, the FINAL MOVE, CONTINUE, the score card ─────────────────────────── */
 .arena-score { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-reward); font-size: 0.8rem; }
 .arena-combo__count { font-size: 0.6rem; color: var(--color-text-muted); }
 .arena-combo[data-level="5"] { border-color: var(--color-reward); color: var(--color-reward); }
@@ -208,7 +200,6 @@
 /* the blink swaps colours (both legible), it never fades the text */
 /* a colour blink, not a fade: a faded title would fall below readable contrast half the time (it is short-lived) */
 @keyframes fight-blink { 50% { color: var(--color-text); } }
-@media (prefers-reduced-motion: reduce) { .arena-finale__title, .arena-continue[data-urgent] .arena-continue__count { animation: none; } }
 .arena-score-card {
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); align-items: center; width: 100%; max-width: 30rem;
   padding: var(--space-3) var(--space-4); border: 2px solid var(--color-reward); border-radius: var(--radius-md, 8px); background: var(--color-elevated);
@@ -225,7 +216,7 @@
   .arena-continue, .arena-finale { padding: 4px var(--space-2); gap: 4px; }
 }
 
-/* ── Stage 5: character select and the VS screen ─────────────────────────────────────────────────────────── */
+/* ── character select and the VS screen ─────────────────────────────────────────────────────────── */
 .arena-select {
   display: grid; gap: var(--space-3); padding: var(--space-4); border: 2px solid var(--color-border-strong, var(--color-border));
   border-radius: var(--radius-md, 8px); background: var(--color-elevated);
@@ -283,7 +274,6 @@
 @keyframes arena-vs-in-left { from { transform: translateX(-60%); opacity: 0; } }
 @keyframes arena-vs-in-right { from { transform: translateX(60%); opacity: 0; } }
 @keyframes arena-vs-slam { from { transform: scale(2.6); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .arena-vs__side--hero, .arena-vs__side--boss, .arena-vs__vs { animation: none; } }
 @media (max-width: 720px) {
   .arena-select__body { grid-template-columns: minmax(0, 1fr); }
   .arena-select__sprite { width: 88px; }
@@ -298,7 +288,7 @@
   .app-shell:has(.arena-vs) .side, .app-shell:has(.arena-vs) .bottom, .ws:has(.arena-vs) .hero-header { display: none; }
 }
 
-/* ── Stage 6: power level, Boss Rush and Survival ────────────────────────────────────────────────────────── */
+/* ── power level, Boss Rush and Survival ────────────────────────────────────────────────────────── */
 .arena-hub__power, .arena-gauntlet__power {
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0;
   padding: 4px var(--space-3); border: 2px solid var(--color-reward); border-radius: var(--radius-sm, 4px); color: var(--color-text);
@@ -330,5 +320,68 @@
 .gauntlet-chest__loot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-3); margin: 0; padding: 0; list-style: none; font-size: 0.85rem; }
 .gauntlet-chest__loot li { display: inline-flex; align-items: center; gap: 4px; }
 @keyframes gauntlet-chest-pop { from { transform: scale(0.4); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .gauntlet-chest { animation: none; } }
 @media (max-width: 560px) { .arena-gauntlet__lineup { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* The fight: the pixel stage and the fighter HUD. */
+/* ── fight stage ─────────────────────────────────────────────────────────── */
+.px-arena {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+  border-radius: var(--radius-lg); background: var(--color-surface-sunken);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+.px-arena[data-rage] { box-shadow: 0 0 0 1px var(--color-danger), 0 0 50px -10px var(--color-danger); }
+/* its own compositor layer: the stage redraws 60 times a second, and nothing else on screen should repaint with it */
+.px-arena__canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; will-change: transform; }
+.px-arena__speech {
+  position: absolute; right: 6%; top: 6%; max-width: 46%; margin: 0;
+  padding: 0.45rem 0.7rem; font-size: 0.78rem; line-height: 1.35; color: var(--color-text);
+  background: rgba(8, 6, 20, 0.82); border: 2px solid var(--color-text); border-radius: 2px;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6);
+  animation: px-speech 0.25s steps(3) both;
+}
+@keyframes px-speech { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* the champion's taunt, the announcer, the boss's title card */
+.px-arena__speech--hero { right: auto; left: 6%; top: 18%; border-color: var(--color-reward); color: var(--color-reward); }
+.px-arena__callout {
+  position: absolute; left: 0; right: 0; top: 18%; margin: 0; text-align: center; pointer-events: none; z-index: 5;
+  font-size: clamp(1rem, 4vw, 2rem); color: var(--paint-cream); letter-spacing: 0.04em;
+  text-shadow: 3px 3px 0 var(--paint-black), -2px -2px 0 var(--paint-black), 2px -2px 0 var(--paint-black), -2px 2px 0 var(--paint-black);
+}
+.px-arena__banner {
+  position: absolute; inset: 0; display: grid; place-items: center; margin: 0; pointer-events: none;
+  font-size: clamp(2rem, 8vw, 4.5rem); letter-spacing: 0.06em; color: var(--color-reward);
+  text-shadow: 4px 4px 0 rgba(0, 0, 0, 0.85), -2px -2px 0 rgba(0, 0, 0, 0.85), 0 0 24px rgba(245, 185, 66, 0.55);
+}
+.px-arena__banner[data-tone="rage"], .px-arena__banner[data-tone="lose"] { color: var(--color-danger-text); text-shadow: 4px 4px 0 rgba(0, 0, 0, 0.85), 0 0 24px rgba(239, 68, 68, 0.6); }
+/* a mechanic's call-out (GRABBED, CHAINED...) is smaller and sits high; an ultimate's name glows in the champion's gold */
+.px-arena__banner[data-tone="mech"] { font-size: clamp(1.1rem, 4vw, 2.2rem); place-items: start center; padding-top: 12%; color: var(--color-text); }
+.px-arena__banner[data-tone="ult"] { font-size: clamp(1.4rem, 5.5vw, 3rem); text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.85), 0 0 28px rgba(250, 204, 21, 0.75); }
+.px-arena__floaters { position: absolute; inset: 0; pointer-events: none; }
+/* ── fighter HUD (battle) ────────────────────────────────────────────────── */
+.ff-hud__side { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.ff-hud__side--boss { flex-direction: row-reverse; }
+.ff-hud__bossinfo { display: grid; gap: var(--space-1); min-width: 0; flex: 1; }
+.ff-hud__portrait {
+  flex: none; width: 3.5rem; height: 3.5rem; display: block; position: relative;
+  background: color-mix(in oklab, var(--hero-accent) 18%, var(--color-surface-sunken));
+  border: 2px solid var(--hero-accent); border-radius: 3px;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+.ff-hud__face { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); object-fit: contain; object-position: 50% 100%; }
+/* the pet peeks in at the portrait's lower corner */
+.ff-hud__pet { position: absolute; right: 1px; bottom: 1px; width: 48%; height: 48%; display: grid; place-items: end; pointer-events: none; }
+.ff-hud__pet-sprite { max-width: 100%; max-height: 100%; object-fit: contain; object-position: 100% 100%; }
+.ff-hud__name { font-size: 0.8rem; color: var(--color-text); letter-spacing: 0.04em; }
+.ff-hud .arena-hud__name { font-size: 0.95rem; letter-spacing: 0.03em; }
+.ff-hud .arena-bar { height: 1rem; border-radius: 2px; border: 2px solid var(--color-reward); box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55); }
+.ff-hud .arena-bar > span { border-radius: 0; }
+.ff-hud .arena-hearts { gap: 1px; }
+.arena-result__sprite { width: 100%; height: 12rem; object-fit: contain; object-position: 50% 100%; }
+@media (max-width: 599px) {
+  .ff-hud__portrait { width: 2.75rem; height: 2.75rem; }
+}
+.arena-summon__sprite { width: 100%; height: 12rem; object-fit: contain; object-position: 50% 100%; }
+.arena-summon__name .pixel-font { color: var(--color-reward); }
+/* keep the verdict's buttons clear of the phone's bottom navigation dock when scrolled into view */
+.arena-verdict__actions .ui-btn { scroll-margin-bottom: 7.5rem; }

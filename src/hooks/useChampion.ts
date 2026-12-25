@@ -1,8 +1,10 @@
 "use client";
 
+import { sharedRequest } from "@/lib/api/shared";
 import { create } from "zustand";
+import type { Levelled } from "@/lib/game/level";
 import { persist } from "zustand/middleware";
-import { toast } from "@/components/ui/Toast";
+import { toast } from "@/lib/toast";
 import { parseApiError, rawApi } from "@/lib/api";
 import { DEFAULT_HERO, ROSTER as HEROES } from "@/lib/pixel/roster";
 
@@ -13,8 +15,8 @@ import { DEFAULT_HERO, ROSTER as HEROES } from "@/lib/pixel/roster";
  * a copy only so the right champion shows before the server answers. Skins are the equipped shop items
  * (useHeroStore), shared by every champion.
  *
- * Phase 2 kept the arena pick in this browser only (LEGACY_HERO_KEY). The first load after the upgrade moves it to
- * the account - once, and only if the account has no choice of its own yet.
+ * The pick was once kept in this browser only (LEGACY_HERO_KEY). The first load of such a browser moves it to the
+ * account, once, and only if the account has no choice of its own yet.
  */
 export const CHAMPION_CACHE_KEY = "cmai_champion";
 export const LEGACY_HERO_KEY = "cmai_arena_hero";
@@ -23,8 +25,8 @@ export const LEGACY_HERO_KEY = "cmai_arena_hero";
 const isChampion = (id: unknown): id is string => typeof id === "string" && (id === "hero" || HEROES.some((h) => h.id === id));
 
 /** A champion's progress (XP from battles fought with it), its kit and the mastery skins its levels unlock. */
-export interface ChampionProgress {
-  xp: number; level: number; level_xp: number; next_level_xp: number | null; battles: number; wins: number;
+export interface ChampionProgress extends Levelled {
+  battles: number; wins: number;
   mastery: { id: string; slot: string; level: number }[];
   kit: { passive: { name: string; text: string }; ultimate: { name: string; text: string }; weakness?: { name: string; text: string } };
   /** Champion mastery 0-100% (70% XP, 30% challenges) and its six challenges. Missing from older servers. */
@@ -35,7 +37,7 @@ export interface ChampionProgress {
   mastered?: boolean;
   /** The champion's own mastery weapon (the level 10 skin): its perk, its finisher, and whether it is owned / worn. */
   signature?: { weapon: string; perk: { name: string; text: string }; finisher: string; owned: boolean; worn: boolean };
-  /** Stage C1 locks: how the champion joins, how far along that is, and whether its ceremony was seen. */
+  /** How the champion joins, how far along that is, and whether its ceremony was seen. */
   unlock?: ChampionUnlock;
 }
 
@@ -65,12 +67,11 @@ interface ChampionState {
   choose: (id: string) => Promise<boolean>;
   /** The unlock ceremony was seen: claims its reward (once). Resolves with what was paid, or null. */
   celebrate: (id: string) => Promise<{ xp: number; coins: number } | null>;
-  reset: () => void;
 }
 
 type Answer = { champion_id?: string; chosen?: boolean; progress?: Record<string, ChampionProgress> };
 
-let inflight: Promise<void> | null = null;
+const request = sharedRequest();
 let changeSeq = 0;
 /** A pick made before the app knew who is logged in: saved to the account by the next signed-in load. */
 let pendingChoice: string | null = null;
@@ -111,10 +112,9 @@ export const useChampion = create<ChampionState>()(
             await get().choose(id);
             return;
           }
-          if (inflight) return inflight;
           if (get().loaded && !force) return;
-          const seq = changeSeq;
-          inflight = (async () => {
+          return request.ask(async () => {
+            const seq = changeSeq;
             try {
               const { data, response } = await rawApi.GET("/avatar/champion");
               if (!response.ok || !data) return;
@@ -127,8 +127,7 @@ export const useChampion = create<ChampionState>()(
               } else apply(answer);
               dropLegacy();
             } catch { /* offline: the cached champion stays on screen */ }
-          })().finally(() => { inflight = null; });
-          return inflight;
+          });
         },
 
         choose: async (id) => {
@@ -162,7 +161,7 @@ export const useChampion = create<ChampionState>()(
           set((s) => s.progress[id]?.unlock ? { progress: { ...s.progress, [id]: { ...s.progress[id], unlock: { ...s.progress[id].unlock!, celebrated: true } } } } : s);
           if (!get().signedIn) return null;
           try {
-            const { data, response } = await rawApi.POST("/avatar/champion/celebrate" as never, { body: { champion_id: id } } as never);
+            const { data, response } = await rawApi.POST("/avatar/champion/celebrate", { body: { champion_id: id } });
             if (!response.ok || !data) return null;
             const d = data as { reward?: { xp: number; coins: number }; state?: Answer };
             if (d.state) apply(d.state);
@@ -170,7 +169,6 @@ export const useChampion = create<ChampionState>()(
           } catch { return null; }
         },
 
-        reset: () => { inflight = null; pendingChoice = null; changeSeq++; set({ championId: DEFAULT_HERO, chosen: false, loaded: false, signedIn: null, progress: {} }); },
       };
     },
     {

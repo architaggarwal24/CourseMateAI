@@ -1,4 +1,4 @@
-// Seasonal events (the two worlds, Stage 7): dated windows when the Hero world changes - a banner, a themed stage and
+// Seasonal events: dated windows when the Hero world changes - a banner, a themed stage and
 // a limited boss built from what you studied that month. Shared by the server (the fight) and the client (banners).
 export interface Season {
   id: string;
@@ -45,15 +45,3 @@ export const seasonKey = (s: Season, now = new Date()) => `${s.id}:${now.getFull
 /** How far back "this month" looks for the season boss's concepts. */
 export const SEASON_DAYS = 30;
 export const SEASON_MIN_CONCEPTS = 3;
-
-/**
- * An admin can preview a season out of its dates: ?season-preview=<id> once (on any page), then it's remembered in this
- * browser; ?season-preview= (empty) clears it. The server ignores it for anyone who isn't an admin.
- */
-export function seasonPreview(): string | null {
-  try {
-    const q = new URLSearchParams(window.location.search).get("season-preview");
-    if (q !== null) { if (q) localStorage.setItem("cmai_season_preview", q); else localStorage.removeItem("cmai_season_preview"); }
-    return localStorage.getItem("cmai_season_preview");
-  } catch { return null; }
-}

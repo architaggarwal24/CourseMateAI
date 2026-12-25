@@ -1,11 +1,11 @@
-/* The Bestiary book (Stages B2, B3): the one painted surface in the app, an exception the owner chose; src/styles/
+/* The Bestiary book: the one painted surface in the app, an exception the owner chose; src/styles/
  * flat.test.ts allows it in this file only. An old printed tome: Fell types (src/fonts/tome.ts), red rubrics and drop
  * capitals, ink that bleeds a little, foxed and stained paper with torn edges (the outline is a clip-path from
  * BestiaryBook tornEdge), bound in tooled leather. The same in light and dark mode, like a real book on a dark desk.
  * Pages curl as they turn: a leaf is a row of hinged strips (BestiaryBook CurlLeaf). Reduced motion: pages turn at once. */
 
 .tome {
-  --paper: #e9d7a8; --paper-deep: #d8bf86; --paper-burnt: #8a5a24;
+  --paper: #e9d7a8; --paper-deep: #d8bf86;
   --ink: #26170a; --ink-soft: #4d3519; --ink-faint: #6e5434; --ink-red: #7c1c0e; --gold: #b08a2e; --leather: #3a2010;
   --tome-serif: var(--font-tome), "IM Fell English", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --tome-caps: var(--font-tome-sc), var(--font-tome), "Palatino Linotype", Georgia, serif;
@@ -86,7 +86,7 @@
   position: absolute; top: 0; left: 100%; width: 100%; height: 100%;
   transform-origin: left center; transform-style: preserve-3d; will-change: transform;
 }
-.tome-strip[data-first] { left: 0; width: calc(100% / 10); }
+.tome-strip[data-first] { left: 0; width: calc(100% / var(--strips)); }
 /* each face reaches 1.5px into its neighbour, so no hairline shows between strips */
 .tome-strip__face { position: absolute; inset: 0 -1.5px 0 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 /* light: a strip turned edge-on darkens (a plain overlay: cheaper to move than a filter) */
@@ -194,7 +194,7 @@
   .tome-contents ul { grid-template-columns: 1fr; }
 }
 
-/* ═══ Round 7: the Scholar's desk ══════════════════════════════════════════════════════════════════════════════
+/* ═══ the Scholar's desk ══════════════════════════════════════════════════════════════════════════════
  * The book lies on a dark oak desk lit by a candle; the tier map and the hunt record are parchment cards beside it
  * (below it on smaller screens). Decoration (candle, inkwell, loose page) is aria-hidden and hides on small screens. */
 .tome-desk {
@@ -342,7 +342,7 @@
   background: linear-gradient(170deg, #efe0b6, var(--paper) 40%, var(--paper-deep));
   -webkit-mask-image: radial-gradient(circle at 38% 62%, transparent var(--burn), #000 calc(var(--burn) + 1.5%));
   mask-image: radial-gradient(circle at 38% 62%, transparent var(--burn), #000 calc(var(--burn) + 1.5%));
-  animation: tome-burn 2.2s cubic-bezier(0.55, 0.05, 0.6, 0.95) forwards;
+  animation: tome-burn var(--ms) cubic-bezier(0.55, 0.05, 0.6, 0.95) forwards;
 }
 .tome-burn__edge {
   position: absolute; inset: 0;
@@ -359,8 +359,8 @@
   box-shadow: inset 0 0 0 7px rgb(0 0 0 / 0.16), inset 0 0 0 9px rgb(255 160 140 / 0.15), 0 4px 10px rgb(0 0 0 / 0.45);
 }
 .tome-wax__half::after { content: "✠"; font-size: 3rem; color: rgb(40 5 0 / 0.55); text-shadow: 0 1px 0 rgb(255 150 130 / 0.35); }
-.tome-wax__half[data-half="l"] { clip-path: polygon(0 0, 53% 0, 45% 28%, 57% 52%, 47% 76%, 52% 100%, 0 100%); animation: tome-wax-l 1.6s ease-in forwards; }
-.tome-wax__half[data-half="r"] { clip-path: polygon(53% 0, 100% 0, 100% 100%, 52% 100%, 47% 76%, 57% 52%, 45% 28%); animation: tome-wax-r 1.6s ease-in forwards; }
+.tome-wax__half[data-half="l"] { clip-path: polygon(0 0, 53% 0, 45% 28%, 57% 52%, 47% 76%, 52% 100%, 0 100%); animation: tome-wax-l var(--ms) ease-in forwards; }
+.tome-wax__half[data-half="r"] { clip-path: polygon(53% 0, 100% 0, 100% 100%, 52% 100%, 47% 76%, 57% 52%, 45% 28%); animation: tome-wax-r var(--ms) ease-in forwards; }
 @keyframes tome-wax-l {
   0% { transform: none; } 10% { transform: rotate(-4deg); } 20% { transform: rotate(4deg); } 30% { transform: rotate(-2deg); }
   42% { transform: translateX(-2px); opacity: 1; }
@@ -373,9 +373,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .desk-candle__flame { animation: none; }
   .tome-burn, .tome-wax { display: none; }
-  .tome-art__sketch--live .tome-art__sprite, .tome-hunt { transition: none; }
 }
-html.reduce-animations .desk-candle__flame { animation: none; }
 html.reduce-animations .tome-burn, html.reduce-animations .tome-wax { display: none; }

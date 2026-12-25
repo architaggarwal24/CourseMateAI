@@ -1,6 +1,8 @@
-// The browser's side of accounts (Stage 4.1): Better Auth's endpoints under /api/auth, called with plain fetch, and
+// The browser's side of accounts: Better Auth's endpoints under /api/auth, called with plain fetch, and
 // their refusals turned into a message (and the form field it belongs beside) in CourseMateAI's own words.
-import { CAPTCHA_PATHS, captchaToken } from "./captcha";
+import { timeZone } from "@/lib/api/client";
+import { captchaToken } from "./captcha";
+import { CAPTCHA_PATHS } from "./rules";
 
 export interface AuthFailure {
   message: string;
@@ -74,7 +76,7 @@ export async function failureFrom(res: Response): Promise<AuthFailure> {
 
 async function post<T = unknown>(path: string, body: unknown): Promise<{ ok: true; data: T } | { ok: false; failure: AuthFailure }> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (CAPTCHA_PATHS.has(path)) {
+  if (CAPTCHA_PATHS.includes(path)) {
     try {
       const token = await captchaToken();
       if (token) headers["x-captcha-response"] = token;
@@ -99,10 +101,6 @@ async function post<T = unknown>(path: string, body: unknown): Promise<{ ok: tru
   return { ok: true, data };
 }
 
-function browserTimeZone(): string | undefined {
-  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { return undefined; }
-}
-
 export type SignInResult = { status: "signed-in" } | { status: "two-factor" } | { status: "verify-email" } | { status: "failed"; failure: AuthFailure };
 
 export async function signIn(email: string, password: string): Promise<SignInResult> {
@@ -122,7 +120,7 @@ export interface SignUpForm {
 export async function signUp(form: SignUpForm): Promise<{ ok: true; signedIn: boolean } | { ok: false; failure: AuthFailure }> {
   const r = await post<{ token?: string | null }>("/sign-up/email", {
     email: form.email.trim(), password: form.password, name: form.fullName.trim(), username: form.username.trim(),
-    displayUsername: form.username.trim(), timezone: browserTimeZone(),
+    displayUsername: form.username.trim(), timezone: timeZone || undefined,
     ...(form.termsVersion ? { termsVersion: form.termsVersion } : {}),
   });
   if (!r.ok) return r;
@@ -174,11 +172,13 @@ export type SocialProvider = "google" | "github";
 export const PROVIDER_NAMES: Record<SocialProvider, string> = { google: "Google", github: "GitHub" };
 
 /**
- * Sends the browser to Google or GitHub; it comes back signed in at `callbackURL`. If it doesn't finish,
- * it comes back to /login?sso=<provider>&error=<code> (the login page explains the code).
+ * Sends the browser to Google or GitHub; it comes back signed in at `next` (an app page, safeNext). If it doesn't
+ * finish, it comes back to /login?sso=<provider>&error=<code>, which explains the code and still knows where to go.
  */
-export async function signInWithProvider(provider: SocialProvider, callbackURL = "/study"): Promise<AuthFailure | null> {
-  const r = await post<{ url?: string }>("/sign-in/social", { provider, callbackURL, errorCallbackURL: `/login?sso=${provider}` });
+export async function signInWithProvider(provider: SocialProvider, next: string): Promise<AuthFailure | null> {
+  const r = await post<{ url?: string }>("/sign-in/social", {
+    provider, callbackURL: next, errorCallbackURL: `/login?sso=${provider}&next=${encodeURIComponent(next)}`,
+  });
   if (!r.ok) return r.failure;
   if (r.data?.url) window.location.assign(r.data.url);
   return null;

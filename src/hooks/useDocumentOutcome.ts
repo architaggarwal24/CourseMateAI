@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { toast } from "@/components/ui/Toast";
-import type { DocumentInfo, DocumentStatus } from "@/lib/api";
+import { toast } from "@/lib/toast";
+import type { DocumentInfo, DocumentStatus } from "@/lib/study/documents";
 import { isInFlight } from "@/lib/study/documents";
 
 /** Says how a document we watched being processed turned out (not one that was already finished on load). */

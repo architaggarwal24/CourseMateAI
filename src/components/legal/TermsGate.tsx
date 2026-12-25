@@ -1,32 +1,26 @@
 "use client";
 
-// The Terms / Privacy Policy box inside the app (legal and trust pass): shown once to anyone whose account hasn't
+// The Terms / Privacy Policy box inside the app: shown once to anyone whose account hasn't
 // accepted the current version - a Google or GitHub sign-up, an account from before the box, or everyone after the
 // documents change. Nothing else can be used until it is ticked; the server records the version and the time.
 import { useState } from "react";
-import { Button, Checkbox, Modal, toast } from "@/components/ui";
+import { Button, Checkbox, Modal } from "@/components/ui";
+import { toast } from "@/lib/toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { API_BASE_URL, throwForResponse } from "@/lib/api/client";
-import { AGREE_LABEL, TERMS_VERSION } from "@/lib/legal";
-
-async function acceptTerms(version = TERMS_VERSION) {
-  const res = await fetch(`${API_BASE_URL}/account/terms`, {
-    method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ version }),
-  });
-  if (!res.ok) await throwForResponse(res);
-}
+import { api } from "@/lib/api/client";
+import { MIN_AGE, TERMS_VERSION, needsTerms } from "@/lib/legal";
+import AgreeLabel from "./AgreeLabel";
 
 export default function TermsGate() {
   const { user, refresh, logout } = useAuth();
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
-  // an account the server reports (terms_version is null or an older date); never for a user object without it
-  if (!user || user.terms_version === undefined || user.terms_version === TERMS_VERSION) return null;
+  if (!user || !needsTerms(user)) return null;
   const updated = !!user.terms_version;
 
   async function accept() {
     setBusy(true);
-    try { await acceptTerms(); await refresh(); }
+    try { await api.POST("/account/terms", { body: { version: TERMS_VERSION } }); await refresh(); }
     catch (e) { toast.apiError(e); }
     setBusy(false);
   }
@@ -40,10 +34,10 @@ export default function TermsGate() {
       <p className="m-0 mb-3 text-fg-2">
         {updated
           ? "The Terms of Service or Privacy Policy changed. Please read them and accept to keep using CourseMateAI."
-          : "CourseMateAI is for students aged 12 and up. Please read the Terms of Service and Privacy Policy, then accept them to continue."}
+          : `CourseMateAI is for students aged ${MIN_AGE} and up. Please read the Terms of Service and Privacy Policy, then accept them to continue.`}
       </p>
       <Checkbox name="agree-terms" checked={agreed} onChange={(e) => setAgreed(e.currentTarget.checked)}
-        label={<>{AGREE_LABEL.replace(/Terms of Service and Privacy Policy$/, "")}<a href="/legal/terms" target="_blank" rel="noopener" className="underline">Terms of Service</a> and <a href="/legal/privacy" target="_blank" rel="noopener" className="underline">Privacy Policy</a></>} />
+        label={<AgreeLabel />} />
     </Modal>
   );
 }
