@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import { Clock, Trash2, Search, X, RotateCcw } from "@/components/ui/icons";
 import { Button, EmptyState, Input, Tabs } from "@/components/ui";
-import { loadMetadata, loadSession, deleteSession } from "@/lib/study/sessions";
-import { SessionMeta } from "@/types";
+import { loadSession } from "@/lib/study/sessions";
 import { MODE_META, formatWhen, modeMeta } from "./session-meta";
-import { undoable } from "@/lib/undo";
+import { useSavedSessions } from "@/hooks/useSavedSessions";
 
 type AnyMode = "chat" | "quiz" | "flashcards" | "notes";
 
@@ -31,38 +30,14 @@ type ViewTab = typeof TABS[number];
 
 export default function HistoryView({ onNavigate }: HistoryViewProps) {
   const [tab, setTab] = useState<ViewTab>("all");
-  const [sessions, setSessions] = useState<[string, SessionMeta & { title?: string }][]>([]);
   const [search, setSearch] = useState("");
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());     // deleted, inside the undo window
-
-  const reload = useCallback(() => {
-    const meta = loadMetadata();
-    const entries = (Object.entries(meta) as [string, SessionMeta & { title?: string }][])
-      .filter(([, m]) => m.type !== "arena" && m.type !== "battle");
-    setSessions(entries.sort((a, b) => new Date(b[1].updated).getTime() - new Date(a[1].updated).getTime()));
-  }, []);
-
-  useEffect(() => { reload(); }, [reload]);
-
-  const visible = sessions.filter(([id]) => !hidden.has(id));
+  const { sessions: visible, remove: handleDelete, reload } = useSavedSessions();
   const filtered = visible.filter(([, m]) => {
     const typeMatch = tab === "all" || m.type === tab;
     const q = search.toLowerCase();
     const textMatch = !q || (m.preview || "").toLowerCase().includes(q) || (m.title || "").toLowerCase().includes(q);
     return typeMatch && textMatch;
   });
-
-  const toggleHidden = (id: string, on: boolean) =>
-    setHidden((h) => { const next = new Set(h); if (on) next.add(id); else next.delete(id); return next; });
-  // Gone at once, with Undo; removed from storage when the undo window closes.
-  const handleDelete = (id: string) => {
-    toggleHidden(id, true);
-    undoable({
-      message: "Session deleted",
-      undo: () => toggleHidden(id, false),
-      commit: async () => { deleteSession(id); reload(); toggleHidden(id, false); },
-    });
-  };
 
   const handleOpen = (id: string, type: string) => {
     onNavigate?.(((type as AnyMode) || "chat"), id);

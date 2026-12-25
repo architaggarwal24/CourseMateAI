@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { Settings, Swords, UserCircle, Zap } from "@/components/ui/icons";
 import GearChips from "@/components/champion/GearChips";
 import { ButtonLink } from "@/components/ui";
-import { PREF_LABELS, Switch } from "@/components/shell/PauseMenu";
+import { PREF_LABELS, RelaxedClockRow, Switch } from "@/components/shell/PauseMenu";
 import { WEAR_SLOTS, useHeroStore, type ShopItem } from "@/hooks/useHero";
 import { useHeroPrefs } from "@/hooks/useHeroPrefs";
 import { studyBonuses } from "@/lib/game/bonuses";
@@ -52,6 +52,7 @@ function HeroSettings() {
     <section className="profile-box profile-box--settings" aria-labelledby="pf-settings">
       <h2 id="pf-settings" className="hero-label"><Settings size={12} aria-hidden="true" />Hero settings</h2>
       <div className="pf-settings">
+        <RelaxedClockRow labelClass="block text-fg" />
         {rows.map((r) => (
           <div key={r.key} className="pause__row">
             <span><span className="block text-fg">{r.label}</span><span className="pause__row-hint">{r.hint}</span></span>

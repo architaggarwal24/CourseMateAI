@@ -70,7 +70,7 @@ export async function notePlanChange(db: Db, userId: number, before: PlanState,
 const GAIN_KEYS = ["documents", "courses", "ai_calls_day", "pdf_mb"] as const;
 
 /** The window's content: what the plan is now, what's new, who it's from. */
-export function noticeView(n: typeof planNotices.$inferSelect, fromName: string | null) {
+function noticeView(n: typeof planNotices.$inferSelect, fromName: string | null) {
   const before = limits(n.fromTier), after = limits(n.tier);
   const unlocked = (Object.keys(FEATURES) as Feature[])
     .filter((f) => has(n.tier, f) && !has(n.fromTier, f))

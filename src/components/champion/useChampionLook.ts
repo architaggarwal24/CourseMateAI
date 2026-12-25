@@ -27,7 +27,7 @@ export interface ChampionLook {
 }
 
 /** The skins worn (plus the item being tried on, when `previewId` is given). */
-export function loadoutFrom(shop: ShopState | null, previewId: string | null = null): Loadout {
+function loadoutFrom(shop: ShopState | null, previewId: string | null = null): Loadout {
   const eq = previewEquipped(shop, previewId);
   return { armor: eq.armor || null, headgear: eq.headgear || null, weapon: eq.weapon || null, pet: eq.pet || null };
 }

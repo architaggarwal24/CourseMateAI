@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/csp.mjs",
+    "build": "next build && node scripts/dedupe-chunks.mjs && node scripts/csp.mjs",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

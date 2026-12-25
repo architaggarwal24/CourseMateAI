@@ -15,6 +15,8 @@ interface HUDState {
   lastActiveUtc?: string | null;
   /** Insight 0-100 (two worlds, Stage 5): studying fills it; full, your next fight starts with an edge. */
   insight?: number;
+  /** Accessibility: the arena's answer clocks run half again as long (Hero settings; kept with the account). */
+  relaxedClock: boolean;
   quests: any[];
   shop: any;
   buffs: Record<string, any>;
@@ -48,7 +50,7 @@ interface HUDState {
 const GUEST = {
   level: 1, xp: 0, coins: 0, xpInto: 0, xpToNext: 100, streakDays: 0, streakFreezes: 0,
   quests: [] as any[], shop: { shop_unlocked: false, items: [] }, buffs: {}, consumableInventory: {}, guestMode: true,
-  planNotice: null as PlanNotice | null,
+  planNotice: null as PlanNotice | null, relaxedClock: false,
 };
 
 /** A load() within this long of the last answer reuses it. */
@@ -76,6 +78,7 @@ export const useHUDStore = create<HUDState>((set, get) => ({
   xpToNext: 100,
   streakDays: 0,
   streakFreezes: 0,
+  relaxedClock: false,
   quests: [],
   shop: { shop_unlocked: false, items: [] },
   buffs: {},
@@ -159,6 +162,7 @@ async function fetchInto(seq: number, epoch: number): Promise<void> {
         streakFreezes: progress.streak_freezes || 0,
         lastActiveUtc: progress.last_active_utc ?? null,
         insight: Number(progress.insight ?? 0),
+        relaxedClock: !!(progress as { relaxed_clock?: boolean }).relaxed_clock,
         quests: data.quests || [],
         shop: data.shop || { shop_unlocked: false, items: [] },
         buffs: data.buffs || {},

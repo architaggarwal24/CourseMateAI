@@ -16,6 +16,7 @@ import NotFoundCard from "./NotFoundCard";
 import SourceChips from "./SourceChips";
 import CitationList from "./CitationList";
 import { citedFirst, type Citation } from "@/lib/study/citations";
+import { useOpenCitation } from "@/hooks/useOpenCitation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useChatAttachments } from "@/hooks/useChatAttachments";
@@ -30,7 +31,7 @@ import { useDocument } from "@/hooks/useSessions";
 import { useHUDStore } from "@/hooks/useHUD";
 import { useStickToBottom } from "@/hooks/useStickToBottom";
 import { saveSession, loadSession } from "@/lib/study/sessions";
-import { forgetSession, rememberSession, useDraft } from "@/lib/study/memory";
+import { forgetSession, loadDraft, rememberSession, useDraft } from "@/lib/study/memory";
 import { chatWatched, liveChat, setLiveChat, useLiveChat } from "@/lib/study/background";
 import { toast } from "@/components/ui/Toast";
 
@@ -54,13 +55,13 @@ interface Message {
 }
 
 /** When the day's AI budgets come back: midnight UTC, in the reader's own time ("5:30 am"). */
-export function budgetResetText(now = new Date()): string {
+function budgetResetText(now = new Date()): string {
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
   return next.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 }
 
 /** The note under an answer that a budget changed. Plain text with one link; never an error. */
-export function BudgetNote({ budget }: { budget: NonNullable<Message["budget"]> }) {
+function BudgetNote({ budget }: { budget: NonNullable<Message["budget"]> }) {
   if (budget.state === "mana") return <p className="chat-ai__budget">Answered with your Mana.</p>;
   return (
     <p className="chat-ai__budget">
@@ -127,7 +128,7 @@ function rememberAttached(files: File[]): string {
   return id;
 }
 
-export default function ChatView({ documentId, restoreSessionId }: { documentId?: string; restoreSessionId?: string }) {
+export default function ChatView({ documentId, restoreSessionId, initialQuestion }: { documentId?: string; restoreSessionId?: string; initialQuestion?: string }) {
   const enter = useEnter();
   const [chatId, setChatId] = useState(() => restoreSessionId || crypto.randomUUID());
   const sessionId = documentId ?? chatId;
@@ -145,7 +146,10 @@ export default function ChatView({ documentId, restoreSessionId }: { documentId?
   });
   const { document: pdf } = useDocument(documentId);
   const uploadedFile = pdf?.status === "ready" ? pdf.filename : null;   // what the server says is usable
-  const [input, setInput] = useDraft("chat", documentId);          // typed but not sent: kept (lib/study/memory.ts)
+  // typed but not sent: kept (lib/study/memory.ts). A question handed over by another tool is typed in for the student
+  // to send, unless a draft of their own is waiting.
+  const [handed] = useState(() => (initialQuestion && !loadDraft("chat", documentId) ? initialQuestion : undefined));
+  const [input, setInput] = useDraft("chat", documentId, handed);
   const [loading, setLoading] = useState(() => !!(restoreSessionId && liveChat(restoreSessionId)?.loading));
   const [copied, setCopied] = useState<{ index: number; kind: Feedback } | null>(null);
   const [followUps, setFollowUps] = useState<string[]>(() => (restoreSessionId && liveChat(restoreSessionId)?.followUps) || []);
@@ -154,17 +158,7 @@ export default function ChatView({ documentId, restoreSessionId }: { documentId?
   const setMode = (m: TutorMode) => { setModeState(m); try { localStorage.setItem(MODE_KEY, m); } catch { /* private mode */ } };
   const modeInfo = MODES.find((m) => m.id === mode)!;
   const [showHistory, setShowHistory] = useState(false);
-  // the citation open in the PDF viewer beside the chat
-  const [openCitation, setOpenCitationState] = useState<Citation | null>(null);
-  const citeOpener = useRef<HTMLElement | null>(null);
-  const setOpenCitation = useCallback((c: Citation | null) => {
-    if (c) citeOpener.current = document.activeElement as HTMLElement | null;      // focus goes back there on close
-    setOpenCitationState(c);
-  }, []);
-  const closeCitation = useCallback(() => {
-    setOpenCitationState(null);
-    requestAnimationFrame(() => citeOpener.current?.focus?.({ preventScroll: true }));
-  }, []);
+  const { openCitation, setOpenCitation, closeCitation } = useOpenCitation();
   /** The last question failed: shown under the conversation (not part of it, never saved) with the button its code calls for. */
   /** What a screen reader hears about the answer: one short line when it starts and when it is complete (not every token). */
   const [announcement, setAnnouncement] = useState("");

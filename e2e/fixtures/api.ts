@@ -43,7 +43,7 @@ const MAP_CONCEPTS = [
   ["cell membrane", "Cell membrane", 2, "weak", "Lipid bilayer around the cell."],
 ].map(([id, name, importance, heat, summary]) => ({ id, name, importance, heat, summary, pages: [{ doc_id: "doc-1", page: 2 }], docs: ["doc-1"],
   seen: heat === "new" ? 0 : 5, correct: heat === "strong" ? 5 : heat === "learning" ? 3 : heat === "weak" ? 1 : 0 }));
-export const CONCEPT_MAP = {
+const CONCEPT_MAP = {
   scope: { id: "doc-1", kind: "document", name: "Cell Biology.pdf" }, status: "ready", stage: null, built: 1, total: 1,
   documents: [{ id: "doc-1", name: "Cell Biology.pdf", status: "ready", stage: null, error: null }], concepts: MAP_CONCEPTS,
   relations: [["mitochondria", "atp", "produce"], ["glycolysis", "atp", "yields"], ["krebs cycle", "nadh", "makes"],

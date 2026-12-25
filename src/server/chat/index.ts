@@ -18,14 +18,14 @@ import { standaloneQuestion, type Rewrite, type Turn } from "./rewrite";
 import { formatOf, pageLabel, type DocFormat } from "@/lib/study/formats";
 import { attachmentNames, hasAttachments, readAttachments, type Attached } from "./attachments";
 
-export const MAX_QUESTION_CHARS = 2000;
+const MAX_QUESTION_CHARS = 2000;
 const SNIPPET_CHARS = 220;
 const QUOTE_CHARS = 1200;
 
 type Env = Record<string, string | undefined>;
 const num = (v: string | undefined, d: number) => (v && Number.isFinite(Number(v)) ? Number(v) : d);
 
-export function validateQuestion(q: unknown): string {
+function validateQuestion(q: unknown): string {
   const question = typeof q === "string" ? q.trim() : "";
   // ("hi", "ok", "no" are fine: it's a conversation)
   if (!question) throw new HttpError(400, "invalid_input", "Question cannot be empty", null, { field: "question" });
@@ -33,7 +33,7 @@ export function validateQuestion(q: unknown): string {
   return question;
 }
 
-export function validateTopK(k: unknown, def = 5): number {
+function validateTopK(k: unknown, def = 5): number {
   if (k === undefined || k === null) return def;
   if (typeof k !== "number" || !Number.isInteger(k) || k < 1 || k > 20) throw new HttpError(400, "invalid_input", "top_k must be between 1 and 20");
   return k;
@@ -52,7 +52,7 @@ export function sanitizeHistory(raw: unknown): Turn[] {
 
 /** `doc_format`: what kind of file the document is, from the server's own record of it (the PDF viewer opens a PDF
  *  and shows any other kind as its text; audit run 14's note: the browser no longer guesses from the name). */
-export interface Citation { n: number; doc_id: string; doc_name: string | null; doc_format: DocFormat | null; page: number | null; label: string; snippet: string; text: string }
+interface Citation { n: number; doc_id: string; doc_name: string | null; doc_format: DocFormat | null; page: number | null; label: string; snippet: string; text: string }
 
 export interface Retrieval { passages: Passage[]; citations: Citation[]; sources: string[]; best: number | null }
 
@@ -83,11 +83,11 @@ export function toRetrieval(found: Passage[]): Retrieval {
   };
 }
 
-export function numberedContext(r: Retrieval): string {
+function numberedContext(r: Retrieval): string {
   return r.citations.map((c) => `[${c.n}] (${c.label})\n${r.passages[c.n - 1].text}`).join("\n\n");
 }
 
-export function assessRelevance(r: Retrieval, env: Env = process.env) {
+function assessRelevance(r: Retrieval, env: Env = process.env) {
   const block = num(env.RELEVANCE_BLOCK_BELOW, 0.3);
   const clarify = num(env.RELEVANCE_CLARIFY_BELOW, 0.45);
   if (!r.passages.length || r.best === null) return { blocked: true, needs_clarification: false, reason: "insufficient_content" };
@@ -95,8 +95,6 @@ export function assessRelevance(r: Retrieval, env: Env = process.env) {
   if (r.best < clarify) return { blocked: false, needs_clarification: true, reason: "weak_match" };
   return { blocked: false, needs_clarification: false, reason: "strong_match" };
 }
-
-export const blockedText = (question: string) => `I cannot find "${question}" in the uploaded PDF.`;
 
 export interface ChatPlan {
   question: string;
@@ -117,8 +115,8 @@ export interface ChatPlan {
 
 const EMPTY: Retrieval = { passages: [], citations: [], sources: [], best: null };
 /** What to search for when the student asks to be quizzed without naming a topic: the last thing discussed. */
-function quizQuery(question: string, history: Turn[]): string {
-  const lastUser = [...history].reverse().find((t) => t.role === "user" && !isQuizRequest(t.content) && t.content.length > 12);
+function quizQuery(history: Turn[]): string {
+  const lastUser = history.findLast((t) => t.role === "user" && !isQuizRequest(t.content) && t.content.length > 12);
   return lastUser ? lastUser.content.slice(0, 300) : "key concepts definitions main ideas";
 }
 
@@ -147,7 +145,7 @@ export async function planChat(ctx: RequestContext, user: CurrentUser, body: Rec
   const deps = searchDeps(ctx.env);
   if (!deps) throw new HttpError(503, "search_unavailable", "Search isn't set up on this server yet (Workers AI and Vectorize).", "retry");
   const rewrite: Rewrite = mode === "quiz" && isQuizRequest(question)
-    ? { query: quizQuery(question, history), method: "skipped" }
+    ? { query: quizQuery(history), method: "skipped" }
     : await standaloneQuestion(question, history,
       async (messages) => (await generate(ctx, caller, "small", messages, { maxOutputTokens: 120, temperature: 0 })).text,
       { enabled: (process.env.QUERY_REWRITE ?? "true") !== "false", maxMessages: num(process.env.QUERY_REWRITE_TURNS, 6) });
@@ -173,7 +171,7 @@ export function answerMessages(plan: ChatPlan) {
 }
 
 /** The answer joins the history (blocked questions have no answer to log). */
-export async function logAnswer(ctx: RequestContext, plan: ChatPlan, answer: string) {
+async function logAnswer(ctx: RequestContext, plan: ChatPlan, answer: string) {
   const content = plan.quality.needs_clarification ? { answer, needs_clarification: true, mode: plan.mode } : { answer, sources: plan.found.sources.length, mode: plan.mode };
   await logActivity(ctx, plan.caller.id, plan.sessionId, "chat", "response", content);
 }

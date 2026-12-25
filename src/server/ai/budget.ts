@@ -31,7 +31,7 @@ import type { Target } from "./models";
 
 type Env = Record<string, string | undefined>;
 /** US dollars a day, or null for no limit at this level. */
-export type Usd = number | null;
+type Usd = number | null;
 export interface Budgets {
   /** All users of a plan together, per day. */
   plan: Record<Tier, Usd>;
@@ -195,7 +195,7 @@ export async function reserve(db: Db, scopes: Scope[], worstMicro: number, now =
  * (only possible with a wrong price), so settling never fails; the next reservation sets the real limit again and
  * is refused while the scope is over it.
  */
-export function settleQueries(db: Db, hold: Hold, actualMicro: number) {
+function settleQueries(db: Db, hold: Hold, actualMicro: number) {
   const a = Math.max(0, Math.round(actualMicro));
   const w = hold.worstMicro;
   const out: BatchItem<"sqlite">[] = [];

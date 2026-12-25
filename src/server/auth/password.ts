@@ -4,8 +4,8 @@
 // The iteration count is kept in each hash: raise PASSWORD_HASH_ITERATIONS (Workers allows at most 100,000) after
 // moving to Workers Paid and each password is re-hashed at its next sign-in (needsRehash).
 
-export const MAX_ITERATIONS = 100_000;            // Cloudflare's limit for PBKDF2
-export const DEFAULT_ITERATIONS = 20_000;         // about 5-10 ms of CPU: inside the free plan's budget
+const MAX_ITERATIONS = 100_000;            // Cloudflare's limit for PBKDF2
+const DEFAULT_ITERATIONS = 20_000;         // about 5-10 ms of CPU: inside the free plan's budget
 
 const enc = new TextEncoder();
 

@@ -17,18 +17,18 @@ import { slotTarget, type Target } from "../ai/models";
 import { loadLimits, meterAnonymous, release, reserve, toolScopes, worstCostMicro } from "../ai/budget";
 import { extractJson } from "../study/text";
 
-export const FREE_TOOLS = ["flashcards", "quiz", "summary"] as const;
-export type FreeTool = (typeof FREE_TOOLS)[number];
-export const MIN_CHARS = 150;
-export const MAX_CHARS = 4000;
+const FREE_TOOLS = ["flashcards", "quiz", "summary"] as const;
+type FreeTool = (typeof FREE_TOOLS)[number];
+const MIN_CHARS = 150;
+const MAX_CHARS = 4000;
 const DAY = 86_400;
 
 const intEnv = (name: string, fallback: number) => {
   const n = Number(process.env[name]);
   return Number.isInteger(n) && n > 0 ? n : fallback;
 };
-export const runsPerVisitor = () => intEnv("FREE_TOOL_RUNS_PER_IP", 5);
-export const runsPerDay = () => intEnv("FREE_TOOL_RUNS_PER_DAY", 300);
+const runsPerVisitor = () => intEnv("FREE_TOOL_RUNS_PER_IP", 5);
+const runsPerDay = () => intEnv("FREE_TOOL_RUNS_PER_DAY", 300);
 
 export interface Flashcard { front: string; back: string }
 export interface QuizItem { question: string; options: string[]; answer: number; explanation: string }
@@ -52,7 +52,7 @@ Format: {"title": "...", "points": ["..."], "terms": [{"term": "...", "meaning":
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 /** The model's answer as a clean result, or null when nothing usable came back. */
-export function parseResult(tool: FreeTool, raw: unknown): { cards: Flashcard[] } | { questions: QuizItem[] } | { summary: Summary } | null {
+function parseResult(tool: FreeTool, raw: unknown): { cards: Flashcard[] } | { questions: QuizItem[] } | { summary: Summary } | null {
   const d = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   if (tool === "flashcards") {
     const cards = (Array.isArray(d.cards) ? d.cards : [])

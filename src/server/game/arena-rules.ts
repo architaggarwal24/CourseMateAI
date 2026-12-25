@@ -19,7 +19,7 @@ export const INSIGHT_FOCUS = 1;
 export const PLAYER_MAX_HP = 10;
 /** All damage bonuses from gear and forge tiers together stay at or under +40%: right answers decide fights. */
 export const DAMAGE_CAP = 0.4;
-export const SECONDS_PER_QUESTION = 30;
+const SECONDS_PER_QUESTION = 30;
 export const DEADLINE_GRACE_MS = 3000;
 export const MAX_ANSWERS = 40;
 export const ROUND_SIZE = 5;
@@ -30,7 +30,7 @@ export const LOW_WATER = 4;
 export const PREPARED = { phase1: 12, phase2: 8, minToStart: 5 } as const;
 export const HEAL_ITEM = "potion_health_small", FIFTY_ITEM = "fifty_fifty";
 export const HP_PACING: Record<string, number> = { easy: 2.6, medium: 2.4, hard: 2.6, nightmare: 2.8 };
-export const GEAR_SLOTS = ["weapon", "armor", "headgear", "pet"];
+const GEAR_SLOTS = ["weapon", "armor", "headgear", "pet"];
 export const BOSS_DEFEAT_DIFFICULTY: Record<string, number> = { easy: 1.2, medium: 1.5, hard: 1.8, nightmare: 2.5 };
 export const MOVES: Record<string, { tier: string; mult: number; seconds: number | null; cost: number }> = {
   strike: { tier: "medium", mult: 1, seconds: null, cost: 0 }, jab: { tier: "easy", mult: 0.6, seconds: 15, cost: 0 },
@@ -108,20 +108,25 @@ export function gearFor(equipped: Record<string, string>) {
   };
 }
 export const relicsOf = (boss: Boss) => new Set<string>(boss.mods?.relics ?? []);
+/** Accessibility (Hero settings, "Relaxed clock"): every clock of the fight runs half again as long. Set when the fight
+ *  is made, so a fight keeps the clock it started with. Speed bonuses still count from the usual clock (arena.ts). */
+export const RELAXED_PACE = 1.5;
+export const paceOf = (boss: Boss): number => (boss.mods?.pace === RELAXED_PACE ? RELAXED_PACE : 1);
+export const finaleSeconds = (boss: Boss) => Math.round(FINALE_SECONDS * paceOf(boss));
 /** The answer clock: the move's time, the tier, gear, relics and the kit; frozen / slowed by effects and a little
- *  shorter while the boss rages (effects.clockFactor). */
+ *  shorter while the boss rages (effects.clockFactor); half again as long on a relaxed clock. */
 export const timeLimit = (boss: Boss, move?: string | null) => Math.max(MIN_SECONDS, Math.round((
   Math.round((MOVES[move || DEFAULT_MOVE]?.seconds ?? SECONDS_PER_QUESTION) * (tome.TIER_TIME[(boss.tier ?? 1) as 1 | 2 | 3 | 4] ?? 1))
   + Number(boss.gear?.time_sec ?? 0) + (relicsOf(boss).has("owl_feather") ? OWL_FEATHER_SECONDS : 0)
-  + (boss.kit ? kits.timeBonusFor(boss.kit, move || DEFAULT_MOVE) : 0)) * effects.clockFactor(boss)));
-export const MIN_SECONDS = 6;
-export const FINALE_INTENT: Intent = { kind: "finale", name: "On its knees", value: 0, special: true,
+  + (boss.kit ? kits.timeBonusFor(boss.kit, move || DEFAULT_MOVE) : 0)) * effects.clockFactor(boss) * paceOf(boss)));
+const MIN_SECONDS = 6;
+const FINALE_INTENT: Intent = { kind: "finale", name: "On its knees", value: 0, special: true,
   description: "It can barely stand: one quick question for your FINAL MOVE. Miss, and it staggers back up." };
 export const questionLimit = (boss: Boss, q: QRow) =>
-  boss.finale?.seq === q.seq ? Math.min(FINALE_SECONDS, timeLimit(boss, q.move)) : timeLimit(boss, q.move) + (q.timewarped ? TIMEWARP_SECONDS : 0);
+  boss.finale?.seq === q.seq ? Math.min(finaleSeconds(boss), timeLimit(boss, q.move)) : timeLimit(boss, q.move) + (q.timewarped ? TIMEWARP_SECONDS : 0);
 export const heavyCost = (boss: Boss) => kits.heavyCostFor(boss.kit?.champion, relicsOf(boss).has("whetstone") ? 1 : MOVES.heavy.cost, boss.kit);
 export const moveCost = (move: string, boss: Boss) => (move === "heavy" ? heavyCost(boss) : MOVES[move].cost);
-export const shieldFactor = (boss: Boss) => (relicsOf(boss).has("ink_bomb") ? 0.5 : 1);
+const shieldFactor = (boss: Boss) => (relicsOf(boss).has("ink_bomb") ? 0.5 : 1);
 export function weekStart(now = new Date()) {
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));

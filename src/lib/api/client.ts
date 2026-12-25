@@ -14,7 +14,7 @@ import { ApiError, parseApiError } from "./errors";
  */
 const SERVER_SIDE_ORIGIN = (process.env.BETTER_AUTH_URL || "http://localhost:3000").replace(/\/+$/, "");
 
-export const API_PREFIX = "/api/v1";
+const API_PREFIX = "/api/v1";
 
 /** Raised on window when a request fails because its document is gone (expired, removed or never uploaded). */
 export const DOCUMENT_GONE_EVENT = "cmai:document-gone";

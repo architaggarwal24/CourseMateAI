@@ -23,7 +23,7 @@ export default function ForgingWait({ preparing = true }: { preparing?: boolean 
     const t = setInterval(() => setSecs(Math.floor((Date.now() - start) / 1000)), 1000);
     return () => clearInterval(t);
   }, []);
-  const text = preparing ? [...STEPS].reverse().find((s) => secs >= s.at)!.text : "The boss is choosing its next question…";
+  const text = preparing ? STEPS.findLast((s) => secs >= s.at)!.text : "The boss is choosing its next question…";
   return (
     <div className="arena-wait" role="status" aria-live="polite">
       <span className="arena-wait__orb" aria-hidden="true" />

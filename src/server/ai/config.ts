@@ -34,7 +34,7 @@ export function ollamaEnabled(env: Env = process.env, tunnel?: string | null): b
  * Ollama's own address, without an API path: people paste ".../v1" (the OpenAI-style path) or ".../api", and the app
  * adds those itself, so ".../v1/v1/chat/completions" answered "404 page not found".
  */
-export function ollamaRoot(url: string): string {
+function ollamaRoot(url: string): string {
   return url.trim().replace(/\/+$/, "").replace(/\/(?:v1|api)(?:\/(?:chat\/completions|chat|tags|generate))?$/i, "").replace(/\/+$/, "");
 }
 /** Where Ollama answers: the saved tunnel URL first, then OLLAMA_BASE_URL, then this computer. */

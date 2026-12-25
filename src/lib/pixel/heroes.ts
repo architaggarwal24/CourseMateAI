@@ -2,7 +2,7 @@
  * The hero roster: six original fighters drawn with the humanoid rig, each with a fighting style that decides how
  * they stand, strike, guard, cast, fall and celebrate.
  */
-import { hex, ramp, tint, type Material } from "./color";
+import { ramp, tint, type Material } from "./color";
 import { HERO_BUILD, type HumanoidLook, type Pose } from "./rig";
 
 export type AnimName = "idle" | "attack" | "hit" | "guard" | "cast" | "ko" | "win" | "dash" | "ride"
@@ -160,7 +160,7 @@ export function heroAnims(style: Style): Record<AnimName, Pose[]> {
 }
 
 /** Key frames are drawn this many frames apart (one in-between each), so the frame rates below are doubled. */
-export const SUB = 2;
+const SUB = 2;
 /** The attack frame where the blow lands (key 2). */
 export const HERO_IMPACT_FRAME = 2 * SUB;
 
@@ -425,4 +425,3 @@ function heroKeys(style: Style): Record<Exclude<AnimName, "ride" | (typeof FIDGE
 export const ANIM_FPS: Record<AnimName, number> = { idle: 10, attack: 28, hit: 20, guard: 16, cast: 16, ko: 16, win: 8, dash: 24, ride: 10, fidget1: 9, fidget2: 9, fidget3: 9 };
 export const ANIM_LOOP: Record<AnimName, boolean> = { idle: true, attack: false, hit: false, guard: true, cast: false, ko: false, win: true, dash: true, ride: true, fidget1: false, fidget2: false, fidget3: false };
 
-export const SHADOW = hex("#000000", 70);

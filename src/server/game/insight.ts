@@ -7,7 +7,7 @@ import type { RewardAction } from "./content";
 
 export const INSIGHT_MAX = 100;
 /** How much each kind of studying fills it (what the reward pays for; capped like the rewards are). */
-export const INSIGHT_GAIN: Partial<Record<RewardAction, number>> = {
+const INSIGHT_GAIN: Partial<Record<RewardAction, number>> = {
   quiz_complete: 25, review_complete: 20, flashcard_complete: 15, exam_complete: 35, notes_generation: 10, chat_bundle_5: 10,
 };
 

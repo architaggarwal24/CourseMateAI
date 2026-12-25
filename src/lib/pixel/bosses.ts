@@ -746,7 +746,7 @@ export const BOSSES: Record<string, BossDef> = {
   kraken: { id: "kraken", name: "Kraken", origin: "Norse", stage: "sea", accent: "#fb7185", paint: kraken(W("#9f1239"), W("#fda4af"), W("#facc15", { emissive: true })) },
 };
 
-export const DEFAULT_BOSS = "hydra";
+const DEFAULT_BOSS = "hydra";
 /** A creature by id; own keys only, so ?hunt=constructor falls back to the default instead of Object. */
 /** A creature's name by id, or undefined for an id that isn't one (own keys only). */
 export const bossName = (id: string | null | undefined): string | undefined => (id && Object.hasOwn(BOSSES, id) ? BOSSES[id].name : undefined);

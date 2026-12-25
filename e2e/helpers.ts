@@ -42,11 +42,11 @@ export async function openPage(page: Page, c: PageCase) {
   if (c.before) {
     await page.getByRole("button", { name: /Sign up/ }).click();
     if (c.before === "register-step-2") {
-      await page.getByLabel("Full Name").fill("Alice Example");
+      await page.getByLabel("Full name").fill("Alice Example");
       await page.getByLabel("Username").fill("alice");
       await page.getByLabel("Email").fill("alice@example.com");
       await page.getByLabel("Password", { exact: true }).fill("correct-horse-1");
-      await page.getByLabel("Confirm Password").fill("correct-horse-1");
+      await page.getByLabel("Confirm password").fill("correct-horse-1");
       await page.getByRole("checkbox", { name: /I'm 12 or older/ }).check();
       await page.getByRole("button", { name: "Create account", exact: true }).click();
     }

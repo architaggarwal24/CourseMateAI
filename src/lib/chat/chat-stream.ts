@@ -48,7 +48,7 @@ export interface AskOptions {
   attachments?: AttachmentPayload[];
 }
 
-export class StreamUnavailableError extends Error {
+class StreamUnavailableError extends Error {
   constructor(message = "The answer stream ended before it was finished") {
     super(message);
     this.name = "StreamUnavailableError";

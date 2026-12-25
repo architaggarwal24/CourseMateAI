@@ -19,12 +19,12 @@ import { checkOcrRoom } from "./ocr-limits";
 
 export { MAX_COURSE_DOCUMENTS, r2Key };
 
-export const MAX_FILE_BYTES = 50 * 1024 * 1024;
-export const MAX_PAGES = 3000;
-export const MAX_PAGES_PER_BATCH = 40;
-export const MAX_PAGE_CHARS = 40_000;
-export const STALE_MINUTES = 15;
-export const NO_TEXT_MESSAGE =
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const MAX_PAGES = 3000;
+const MAX_PAGES_PER_BATCH = 40;
+const MAX_PAGE_CHARS = 40_000;
+const STALE_MINUTES = 15;
+const NO_TEXT_MESSAGE =
   "No readable text was found in this PDF. It may be a scanned or image-only document: try a text-based PDF (or run OCR on it first).";
 const STALE_MESSAGE = "The upload stopped before it finished. Upload the PDF again.";
 
@@ -36,7 +36,7 @@ export function notFound(): HttpError {
   return new HttpError(404, "document_not_found", "That document couldn't be found. It may have been deleted.", "reupload");
 }
 
-export function publicView(row: DocumentRow, pinned = false) {
+function publicView(row: DocumentRow, pinned = false) {
   return {
     id: row.id, filename: row.filename, file_hash: row.fileHash, status: row.status, error: row.error,
     chunks: row.chunks, embedding_model: row.embeddingModel, created_at: row.createdAt, last_used_at: row.lastUsedAt,
@@ -76,7 +76,7 @@ export async function listDocuments(ctx: RequestContext, user: CurrentUser) {
 }
 
 /** A course seen through the documents API (what GET /documents/{id} answers for a course id). */
-export function courseView(course: typeof courses.$inferSelect, members: DocumentRow[]) {
+function courseView(course: typeof courses.$inferSelect, members: DocumentRow[]) {
   const ready = members.filter((m) => m.status === "ready");
   const status = ready.length ? "ready" : members.some((m) => IN_FLIGHT.has(m.status)) ? "queued" : "failed";
   return {
@@ -95,7 +95,7 @@ export async function courseMembers(ctx: RequestContext, courseId: string): Prom
 }
 
 /** Put a document at the end of a course (no-op if it's already in it). */
-export async function joinCourse(ctx: RequestContext, courseId: string, documentId: string, now = nowIso()) {
+async function joinCourse(ctx: RequestContext, courseId: string, documentId: string, now = nowIso()) {
   const n = (await ctx.db.select({ n: count() }).from(courseDocuments).where(eq(courseDocuments.courseId, courseId)).get())?.n ?? 0;
   await ctx.db.insert(courseDocuments).values({ courseId, documentId, position: n, addedAt: now }).onConflictDoNothing();
   await ctx.db.update(courses).set({ updatedAt: now }).where(eq(courses.id, courseId));
@@ -284,7 +284,7 @@ async function storeAndHash(bucket: R2Bucket, key: string, body: ReadableStream<
 }
 
 /** A real PDF names itself in its first kilobyte ("%PDF-"); anything else (a page, a script, a renamed file) isn't one. */
-export async function looksLikePdf(bucket: R2Bucket, key: string): Promise<boolean> {
+async function looksLikePdf(bucket: R2Bucket, key: string): Promise<boolean> {
   const head = await bucket.get(key, { range: { offset: 0, length: 1024 } });
   if (!head) return false;
   return new TextDecoder("latin1").decode(await head.arrayBuffer()).includes("%PDF-");
@@ -323,14 +323,14 @@ export async function putFile(ctx: RequestContext, user: CurrentUser, id: string
   return publicView({ ...row, ...next });
 }
 
-export interface PageText { page: number; text: string }
+interface PageText { page: number; text: string }
 
 /**
  * How much indexed text one account may keep, live and in the Trash (security audit run 1): chunks per document of
  * the plan, times the plan's documents. 2,000 chunks is about 1.6 million characters, a 400-page book. Without it, a
  * document could take any number of embeddings, vectors and rows (the page numbers sent were only range-checked).
  */
-export const indexChunksPerDocument = (env: Record<string, unknown> = process.env) => {
+const indexChunksPerDocument = (env: Record<string, unknown> = process.env) => {
   const n = Number(env.INDEX_CHUNKS_PER_DOCUMENT);
   return Number.isInteger(n) && n > 0 ? n : 2000;
 };

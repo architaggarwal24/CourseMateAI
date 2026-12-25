@@ -10,7 +10,7 @@ import type { AdventurerCardData } from "@/lib/arena/types";
 import { toCanvas } from "@/lib/pixel/canvas";
 import { heroFrame } from "@/lib/pixel/sprites";
 
-export const CARD_W = 640, CARD_H = 360;
+const CARD_W = 640, CARD_H = 360;
 
 /** The card's lines, in order (the page and the downloaded image say the same). */
 export function cardLines(d: AdventurerCardData): [string, string][] {

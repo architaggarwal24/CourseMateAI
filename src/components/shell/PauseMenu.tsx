@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
+import { toast } from "@/components/ui";
+import { useHUDStore } from "@/hooks/useHUD";
+import { setRelaxedClock } from "@/lib/arena/api";
 import { ArrowLeft, Play, HelpCircle, Settings, UserCircle, BookOpen } from "@/components/ui/icons";
 import { Button, ButtonLink, Modal } from "@/components/ui";
 import SoundToggle from "@/components/fx/SoundToggle";
@@ -87,11 +90,35 @@ export const PREF_LABELS: { key: keyof HeroPrefs; label: string; hint: string }[
   { key: "scanlines", label: "CRT scanlines", hint: "Like an old arcade screen" },
   { key: "nudge", label: "Study reminder", hint: "After a long while here, the Scribe suggests your reviews" },
 ];
+/**
+ * Accessibility: the relaxed clock. Unlike the switches above it is kept with the account, because the server times
+ * every answer. A fight keeps the clock it started with.
+ */
+export function RelaxedClockRow({ labelClass = "block" }: { labelClass?: string }) {
+  const on = useHUDStore((s) => s.relaxedClock);
+  const guest = useHUDStore((s) => s.guestMode);
+  if (guest) return null;
+  const set = (next: boolean) => {
+    useHUDStore.setState({ relaxedClock: next });
+    useHUDStore.getState().markChanged();
+    setRelaxedClock(next).catch(() => {
+      useHUDStore.setState({ relaxedClock: !next });
+      toast.error("That didn't save. Check your connection and try again.");
+    });
+  };
+  return (
+    <div className="pause__row">
+      <span><span className={labelClass}>Relaxed clock</span><span className="pause__row-hint">Half again as long to answer, from your next fight, and a wrong answer waits until you move on. Speed bonuses stay the same.</span></span>
+      <Switch checked={on} onChange={set} label="Relaxed clock" />
+    </div>
+  );
+}
 function PauseExtras() {
   const prefs = useHeroPrefs();
   useEffect(() => { prefs.load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
+      <RelaxedClockRow />
       {PREF_LABELS.map((p) => (
         <div key={p.key} className="pause__row">
           <span><span className="block">{p.label}</span><span className="pause__row-hint">{p.hint}</span></span>

@@ -10,7 +10,7 @@ import { CREATURES } from "./bestiary";
 import { recordRewardEvent, type Player } from "./store";
 
 export const INVASION_MIN = 3, INVASION_TARGETS = 5;
-export const INVASION_REWARD = { xp: 120, coins: 150 };
+const INVASION_REWARD = { xp: 120, coins: 150 };
 const NEMESIS = "ammit";
 
 /** This week's key (the Monday it started, UTC). */

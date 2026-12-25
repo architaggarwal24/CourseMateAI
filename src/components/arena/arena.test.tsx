@@ -12,7 +12,8 @@ vi.mock("@/hooks/useHero", () => ({
 }));
 
 import ArenaArea from "./ArenaArea";
-import { AUTO_ADVANCE_MS } from "@/hooks/useArenaBattle";
+import { AUTO_ADVANCE_MS, verdictMs } from "@/hooks/useArenaBattle";
+import { useHUDStore } from "@/hooks/useHUD";
 import { useChampion } from "@/hooks/useChampion";
 import { usePause } from "@/hooks/usePause";
 import { VS_HOLD_MS } from "./VersusScreen";
@@ -246,6 +247,7 @@ const carryOn = async () => {
 
 beforeEach(() => {
   advance.correct = 1e9; advance.wrong = 1e9;
+  useHUDStore.setState({ relaxedClock: false });
   sessionStorage.clear();
   Object.values(toasts).forEach((f) => f.mockClear());
   game.reconcile.mockClear();
@@ -503,6 +505,32 @@ describe("Arena v2: tactics", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
     await screen.findByRole("heading", { name: "Your move" });
     expect(screen.queryByText("Correct!")).toBeNull();
+  });
+
+  it("a wrong answer's verdict stays for as long as its words take to read: 4.5 seconds at least, 20 at most", () => {
+    advance.wrong = 4500;
+    const miss = (words: number) => ({ correct: false, correct_answer: "Mitochondria", explanation: Array(words - 1).fill("word").join(" ") });
+    expect(verdictMs(miss(5), false)).toBe(4500);
+    expect(verdictMs(miss(30), false)).toBe(11_900);                               // 2 s to find it, then about three words a second
+    expect(verdictMs(miss(200), false)).toBe(20_000);
+    advance.correct = 1300;
+    expect(verdictMs({ correct: true, explanation: Array(60).fill("word").join(" ") }, false)).toBe(1300);   // a hit keeps the fight moving
+  });
+
+  it("with the relaxed clock on, a wrong answer's verdict waits for you", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    advance.wrong = 4500;
+    useHUDStore.setState({ relaxedClock: true });
+    server({ active: true });
+    render(<ArenaArea />);
+    await strike();
+    await screen.findByText("Which organelle makes ATP?");
+    press("1");                                                              // Nucleus: wrong
+    await screen.findByText("Not quite");
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.getByText("Correct answer: Mitochondria")).toBeTruthy();
+    press("Enter");
+    await screen.findByRole("heading", { name: "Your move" });
   });
 
   it("Enter moves the verdict on at once, and on the next turn Enter picks the same move again", async () => {

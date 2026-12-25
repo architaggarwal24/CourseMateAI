@@ -7,9 +7,8 @@ import type { Db } from "../db";
 import { documentChunks } from "../db/schema";
 
 export const EMBEDDING_MODEL = "@cf/baai/bge-small-en-v1.5";
-export const DIMENSIONS = 384;
 const EMBED_BATCH = 100;                 // Workers AI's most texts per call
-export const VOICE_SHARE = 0.75;
+const VOICE_SHARE = 0.75;
 
 export interface Embedder {
   model: string;
@@ -173,7 +172,7 @@ export async function searchPassages(
       top[i] = h;
       have.add(docOf(h));
     }
-    top = [...top].sort((a, b) => b.score - a.score);
+    top = top.toSorted((a, b) => b.score - a.score);
   }
   const keys = top.map((m) => parseId(m.id)!).filter(Boolean);
   const rows = keys.length ? await db.select().from(documentChunks).where(

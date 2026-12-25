@@ -5,7 +5,7 @@ import { normalizeCorrectAnswer, questionKey, stripOptionPrefixes } from "./text
 export class BadAnswer extends Error {}
 
 const DIFFICULTIES = ["easy", "medium", "hard"] as const;
-export type Difficulty = (typeof DIFFICULTIES)[number];
+type Difficulty = (typeof DIFFICULTIES)[number];
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
 const difficulty = (v: unknown): Difficulty => (DIFFICULTIES as readonly string[]).includes(v as string) ? (v as Difficulty) : "medium";
 const list = (data: unknown, key: string): unknown[] => {
@@ -21,7 +21,7 @@ export interface QuizQuestion {
   source?: number; source_label?: string;
 }
 
-export function quizQuestion(raw: unknown, questionType: string): QuizQuestion | null {
+function quizQuestion(raw: unknown, questionType: string): QuizQuestion | null {
   const o = obj(raw);
   if (!o || !Array.isArray(o.options)) return null;
   const question = text(o.question);

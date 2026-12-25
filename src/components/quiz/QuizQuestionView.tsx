@@ -29,11 +29,6 @@ interface Props {
   onNext: () => void;
 }
 
-function isTyping(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
-}
-
 /** One question on its own screen: "n of N", the options (click, or keys 1-4), then the verdict and explanation. */
 export default function QuizQuestionView({ index, total, question, picked, result, revealed, checking, onAnswer, onNext }: Props) {
   const enter = useEnter();

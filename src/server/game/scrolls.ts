@@ -33,7 +33,7 @@ export const TRIALS: TrialDef[] = [
   { id: "trial_notes", title: "Trial of Ink", text: "Make notes 4 times.", event: "notes_generation", target: 4, reward: { xp: 250, coins: 120 }, call: { place: "notes" } },
   { id: "trial_cards", title: "Trial of Cards", text: "Study 5 flashcard decks.", event: "flashcard_complete", target: 5, reward: { xp: 250, coins: 120 }, call: { place: "flashcards" } },
 ];
-export const WEEKLY_COUNT = 3;
+const WEEKLY_COUNT = 3;
 
 /** The player's week, as an ISO week key (2026-W45), from their local date. */
 export function weekOf(day: string): string {
@@ -60,7 +60,7 @@ export function trialsFor(userId: number, week: string): TrialDef[] {
 
 // ── hunts ─────────────────────────────────────────────────────────────────────────────────────────────────────
 /** A topic that calls each creature (the hunt's "Answer the call" fills it in the arena). */
-export const HUNT_TOPIC: Record<string, string> = {
+const HUNT_TOPIC: Record<string, string> = {
   minotaur: "graph algorithms", cyclops: "mechanics", oni: "business strategy", kitsune: "probability",
   naga: "philosophy", rakshasa: "psychology", sphinx: "logic", fenrir: "economics",
   hydra: "cell biology", kraken: "chemistry", simurgh: "history of science", jormungandr: "climate",
@@ -70,11 +70,11 @@ const NAMES: Record<string, string> = {
   fenrir: "Fenrir", hydra: "Hydra", kraken: "Kraken", simurgh: "Simurgh", jormungandr: "Jörmungandr",
 };
 export const HUNT_REWARD: Record<number, Reward> = { 1: { xp: 120, coins: 60 }, 2: { xp: 200, coins: 100 }, 3: { xp: 300, coins: 150 }, 4: { xp: 450, coins: 220 } };
-export const ELDER_BONUS = 1.5;
-export const HUNTS_AT_ONCE = 2;
+const ELDER_BONUS = 1.5;
+const HUNTS_AT_ONCE = 2;
 
 interface HuntDef { id: string; species: string; elder: boolean; title: string; text: string; event: string; reward: Reward; call: Call }
-export function huntDef(id: string): HuntDef | null {
+function huntDef(id: string): HuntDef | null {
   const m = /^hunt:(elder:)?([a-z]+)$/.exec(id);
   if (!m || !NAMES[m[2]]) return null;
   const species = m[2], elder = !!m[1], base = HUNT_REWARD[tierOf(species)];
@@ -135,7 +135,7 @@ export const STORIES: Record<Champion, { title: string; text: string }[]> = {
     { title: "The Closing Chapter", text: "The word is a name: his own. He opens the book at last, on the hardest fight, and reads the ending aloud." },
   ],
 };
-export const storyId = (c: string, n: number) => `story:${c}:${n}`;
+const storyId = (c: string, n: number) => `story:${c}:${n}`;
 export function storyDef(id: string) {
   const m = /^story:([a-z]+):([1-3])$/.exec(id);
   if (!m || !(CHAMPIONS as readonly string[]).includes(m[1])) return null;

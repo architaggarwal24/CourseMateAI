@@ -10,22 +10,22 @@ import { CREATURES } from "./bestiary";
 import { ITEMS } from "./content";
 import { getAvatar, modifyAvatar, nowIso, recordRewardEvent } from "./store";
 
-export const MAX_TIER = 5;
-export const TIER_BONUS = 0.05;
+const MAX_TIER = 5;
+const TIER_BONUS = 0.05;
 /** Per upgrade (from tier I, II, III, IV): XP to be ready, coins, common and rare materials. */
-export const UPGRADES = [
+const UPGRADES = [
   { xp: 100, coins: 150, common: 3, rare: 0 },
   { xp: 250, coins: 400, common: 6, rare: 0 },
   { xp: 500, coins: 900, common: 8, rare: 1 },
   { xp: 900, coins: 1800, common: 12, rare: 3 },
 ];
-export const SADDLE = { tier: 4, coins: 600, rare: 2 };
+const SADDLE = { tier: 4, coins: 600, rare: 2 };
 /** XP each worn item earns in a fight. */
 export const itemXp = (correct: number, won: boolean) => 10 + 2 * correct + (won ? 15 : 0);
 export const bonusFor = (tier: number) => TIER_BONUS * (Math.max(1, Math.min(MAX_TIER, tier)) - 1);
 
 /** Materials by the creatures' land: one common, one rare. */
-export const MATERIALS: Record<string, { common: string; rare: string }> = {
+const MATERIALS: Record<string, { common: string; rare: string }> = {
   Greek: { common: "bronze_ore", rare: "labyrinth_heart" },
   Japanese: { common: "oni_horn", rare: "foxfire_pearl" },
   Indian: { common: "naga_scale", rare: "temple_gold" },
@@ -33,21 +33,20 @@ export const MATERIALS: Record<string, { common: string; rare: string }> = {
   Egyptian: { common: "desert_glass", rare: "feather_of_truth" },
   Persian: { common: "simurgh_feather", rare: "sun_plume" },
 };
-export const MATERIAL_NAMES: Record<string, string> = {
+const MATERIAL_NAMES: Record<string, string> = {
   bronze_ore: "Bronze ore", labyrinth_heart: "Labyrinth heart", oni_horn: "Oni horn", foxfire_pearl: "Fox-fire pearl",
   naga_scale: "Naga scale", temple_gold: "Temple gold", frost_iron: "Frost iron", serpent_fang: "World-serpent fang",
   desert_glass: "Desert glass", feather_of_truth: "Feather of truth", simurgh_feather: "Simurgh feather", sun_plume: "Sun plume",
 };
 const COMMON = new Set(Object.values(MATERIALS).map((m) => m.common));
 const RARE = new Set(Object.values(MATERIALS).map((m) => m.rare));
-export const isRare = (id: string) => RARE.has(id);
 
 /** Pet body plans decide what a mount gives (pets.ts SPECS: beasts, birds, dragons). */
 export const MOUNT_KIND: Record<string, "beast" | "bird" | "dragon"> = {
   pet_cat_orange: "beast", pet_dog_brown: "beast", pet_panda: "beast", pet_fox: "beast", pet_unicorn: "beast", pet_lion_golden: "beast",
   pet_owl: "bird", pet_phoenix: "bird", pet_dragon_baby: "dragon", pet_dragon_ancient: "dragon",
 };
-export const MOUNT_BONUS = { beast: "+5% chance to slip past a blow", bird: "+3 seconds on the first question of a fight", dragon: "Right Heavies hit 5% harder" };
+const MOUNT_BONUS = { beast: "+5% chance to slip past a blow", bird: "+3 seconds on the first question of a fight", dragon: "Right Heavies hit 5% harder" };
 export const petStage = (tier: number) => (tier >= 4 ? "adult" : tier >= 2 ? "young" : "baby");
 
 /** The gear slots that earn XP, and your hero's base weapon (its style) when no weapon skin is worn. */

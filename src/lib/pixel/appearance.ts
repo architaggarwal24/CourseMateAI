@@ -8,14 +8,14 @@ import { ramp, type Material } from "./color";
 import { HEROES, type HeroDef, type Style } from "./heroes";
 import { HERO_BUILD, type Build, type HumanoidLook, type WeaponKind } from "./rig";
 
-export const BUILD_SHAPES: Record<BuildId, Build> = {
+const BUILD_SHAPES: Record<BuildId, Build> = {
   slim: { ...HERO_BUILD, shoulderW: 11.5, waistW: 8, thighR: 3.4, shinR: 3.1, armR: 2.9, foreR: 2.5 },
   standard: HERO_BUILD,
   broad: { ...HERO_BUILD, shoulderW: 16, waistW: 10.5, armR: 3.4, foreR: 2.9, thighR: 4.4 },
 };
 
 /** A cloth material: light colours get extra contrast so their folds still show; metal colours shine on plate. */
-export function cloth(id: ClothColor, opts: { plate?: boolean } = {}): Material {
+function cloth(id: ClothColor, opts: { plate?: boolean } = {}): Material {
   const hex = CLOTH_COLORS[id];
   const light = id === "white" || id === "ivory";
   return ramp(hex, { contrast: light ? 1.25 : 1, shiny: !!opts.plate && METAL_CLOTH.has(id) });

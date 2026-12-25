@@ -93,7 +93,7 @@ aspirants, and college students anywhere). Live at <https://coursemateai.archita
 | 8–10 Nov | Fixes | Security fixes, upload fixes, the "you've been upgraded" window, Google and GitHub sign-in. |
 | 9 Nov | SEO P0–P1 | `metadataBase`, sitemap, robots, feature pages. |
 | 11 Nov | Champions + forge | Redrawn champions, creatures, pets, look editor; styles, skills, mounts, forge, mastery. |
-| 12 Nov | Restructure | Every file in its feature folder (`scripts/restructure.mjs`). |
+| 12 Nov | Restructure | Every file in its feature folder. |
 | 12 Nov | Arcade arena, 7 stages | Questions made before the fight, enraged forms, combo, final move, continue, select + VS, Boss Rush, Survival, fidgets. |
 | 12 Nov | Two worlds, 7 stages | Hero gets its own frame and sidebar, the portal, pause menu, Insight, invasions, focus mode, Adventurer card, seasons. |
 | 12–13 Nov | Hero speed + phones | One shared sprite clock, fights upright on phones, slim Hero header. |
@@ -102,6 +102,7 @@ aspirants, and college students anywhere). Live at <https://coursemateai.archita
 | 13 Nov | Hero UI pass | Only the best item per stat counts (`lib/game/bonuses.ts`), Profile page (`/adventurer`), item preview on the left panel, filter bars, pixel loader. |
 | 14–15 Nov | SEO pass | See below. |
 | Dec | Redesign | Lamplight, Custom and its studio next to the frozen Current look; the public site as a night desk (`DESIGN.md`). Terms checked on the server, a hash-based CSP (`scripts/csp.mjs`), browser tests on GitHub. |
+| 24–25 Dec | Research pass + cleanup | What the research says a study app should do, checked against the app (`docs/research-notes.md`): the relaxed clock (`POST /api/v1/arena/clock`, migration 0027), a wrong answer's verdict that stays long enough to read, the tutor offered on a card forgotten four times, the daily review worth 150 XP. Arena layout fixes. Cleanup: about 390 exports nothing imported made private, dead code and files removed, shared hooks (`useSavedSessions`, `useOpenCitation`, `useDocumentOutcome`), and `scripts/dedupe-chunks.mjs` took the Worker from 2.9 to 2.44 MB gzip. |
 
 **The SEO pass (research doc: "CourseMateAI SEO Research and Plan", a Claude Doc):**
 1. **Technical (done):** `siteJsonLd` (Organization, WebSite, WebApplication with INR offers), `lastModified` on every
@@ -143,17 +144,20 @@ Also on 15 Nov: `README.md` for GitHub, and a log hint when a D1 table is missin
 
 ### Launch checklist
 - Real-AI check, age rule, Razorpay live (top 5).
-- Worker size: measure `npm run cf:build` after the SEO pass (last measured 2.72 MB gzip of 3 MB).
+- Worker size: 2.44 MB gzip of 3 MB (December 2026). It was 2.9 MB: the build wrote the same server chunks twice, and `scripts/dedupe-chunks.mjs` (part of `npm run build`) now keeps one. Measure with `npm run cf:build` and `npx wrangler deploy --dry-run`.
 - Set the optional free-tool limits in Cloudflare if the defaults (5 per visitor, 300 a day) don't suit.
 
 ### Known weak spots
 - **Tests:** key-press tests can flake under load; timing on the owner's Windows PC differs from the sandbox; dark mode
   is axe-checked at desktop width only.
-- **Build:** small Worker headroom (any new dependency needs `cf:build`); OpenNext isn't fully happy on Windows (WSL
+- **Build:** the Worker is 2.44 of 3 MB gzip, and only because `scripts/dedupe-chunks.mjs` stops Turbopack's repeated
+  server chunks being bundled twice: after a Next or OpenNext upgrade, check its line in the build log still says how
+  many copies it shared, and measure with `npx wrangler deploy --dry-run`; OpenNext isn't fully happy on Windows (WSL
   is safer); `next start` warns about `output: standalone` during e2e (noise).
 - **Speed:** on a slow phone, app screens still wait on the sign-in check; the course overview shifts ~0.13 when the
   course arrives.
-- **Product:** review days are UTC while quests and streaks use local days; the concept map is built in one long
+- **Product:** review days are UTC while quests and streaks use local days (for India that is a 5:30 am turnover,
+  close to Anki's 4 am: `docs/research-notes.md`); the concept map is built in one long
   request (Worker time limits); D1 has no transactions, so every "exactly once" step is a compare-and-set.
 - **Code:** misleading leftover names (`--glass-*`, `.text-gradient`, `text-ink-gold`); `lib/api/generated/schema.d.ts`
   is kept by hand (a guard test checks every path has a route).
@@ -161,7 +165,8 @@ Also on 15 Nov: `README.md` for GitHub, and a log hint when a D1 table is missin
   (the README says so).
 
 ### Backlog ideas (not started)
-Sharing a KO clip, campaign mode, more inputs (YouTube, slides, OCR), ghost duels and other multiplayer, teacher mode.
+Sharing a KO clip, campaign mode, more inputs (YouTube, slides, OCR), ghost duels and other multiplayer, teacher mode,
+an exam date on each course that Review plans towards (`docs/research-notes.md`, "Looked at and left alone").
 
 ---
 

@@ -53,3 +53,12 @@
 @media (prefers-reduced-motion: reduce) {
   .review-card { transition: none; }
 }
+
+/* A card you keep forgetting (a "leech"): one quiet line between the answer and the grades, with a way out of the loop. */
+.review-leech {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 var(--space-2);
+  width: 100%; max-width: 38rem; margin: var(--space-4) auto 0;
+  color: var(--color-text-secondary); font-size: 0.875rem; line-height: 1.5; text-align: center;
+}
+.review-leech svg { flex: none; align-self: center; color: var(--color-warning-text); }
+.review-leech__ask { font-weight: 600; color: var(--color-accent-text); text-decoration: underline; text-underline-offset: 0.2em; }

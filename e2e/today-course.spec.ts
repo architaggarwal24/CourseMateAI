@@ -8,6 +8,7 @@ import { PAGES } from "./pages";
 const by = (n: string) => PAGES.find((p) => p.name === n)!;
 
 test("Today: review first, the day's two numbers in one column, the drop zone across the bottom", async ({ page }, info) => {
+  test.skip(process.env.E2E_LOOK === "lamplight", "the Current look's Today; a room's Today is a desk (rooms.spec.ts, lamplight.spec.ts)");
   await openPage(page, by("today"));
   const review = (await page.getByRole("region", { name: "Review" }).boundingBox())!;
   const streak = (await page.getByRole("region", { name: "Streak" }).boundingBox())!;

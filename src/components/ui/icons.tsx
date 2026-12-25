@@ -14,7 +14,6 @@ import {
   ArrowPathIcon as HArrowPath,
   ArrowPathRoundedSquareIcon as HArrowPathRoundedSquare,
   ArrowRightEndOnRectangleIcon as HArrowRightEndOnRectangle,
-  ArrowRightIcon as HArrowRight,
   ArrowRightStartOnRectangleIcon as HArrowRightStartOnRectangle,
   ArrowTrendingUpIcon as HArrowTrendingUp,
   ArrowUpIcon as HArrowUp,
@@ -46,7 +45,6 @@ import {
   DocumentArrowUpIcon as HDocumentArrowUp,
   DocumentDuplicateIcon as HDocumentDuplicate,
   DocumentTextIcon as HDocumentText,
-  EnvelopeIcon as HEnvelope,
   ExclamationCircleIcon as HExclamationCircle,
   ExclamationTriangleIcon as HExclamationTriangle,
   EyeIcon as HEye,
@@ -57,7 +55,6 @@ import {
   HomeIcon as HHome,
   HandRaisedIcon as HHandRaised,
   HeartIcon as HHeart,
-  InboxIcon as HInbox,
   InformationCircleIcon as HInformationCircle,
   KeyIcon as HKey,
   LightBulbIcon as HLightBulb,
@@ -90,7 +87,6 @@ import {
   TrophyIcon as HTrophy,
   UserCircleIcon as HUserCircle,
   UserIcon as HUser,
-  UsersIcon as HUsers,
   XCircleIcon as HXCircle,
   XMarkIcon as HXMark,
   PaperClipIcon as HPaperClip,
@@ -101,7 +97,6 @@ import {
   Backpack as LBackpack,
   BedDouble as LBedDouble,
   Brain as LBrain,
-  Circle as LCircle,
   Coins as LCoins,
   CornerDownLeft as LCornerDownLeft,
   Crosshair as LCrosshair,
@@ -175,7 +170,6 @@ export const AlertCircle = hero(HExclamationCircle, "AlertCircle");
 export const AlertTriangle = hero(HExclamationTriangle, "AlertTriangle");
 export const ArrowDown = hero(HArrowDown, "ArrowDown");
 export const ArrowLeft = hero(HArrowLeft, "ArrowLeft");
-export const ArrowRight = hero(HArrowRight, "ArrowRight");
 export const ArrowUp = hero(HArrowUp, "ArrowUp");
 export const Ban = hero(HNoSymbol, "Ban");
 export const BookMarked = hero(HBookmarkSquare, "BookMarked");
@@ -212,7 +206,6 @@ export const HandGrab = hero(HHandRaised, "HandGrab");
 export const Home = hero(HHome, "Home");
 export const Heart = hero(HHeart, "Heart");
 export const HelpCircle = hero(HQuestionMarkCircle, "HelpCircle");
-export const Inbox = hero(HInbox, "Inbox");
 export const Info = hero(HInformationCircle, "Info");
 export const KeyRound = hero(HKey, "KeyRound");
 export const Layers = hero(HRectangleStack, "Layers");
@@ -224,7 +217,6 @@ export const Printer = hero(HPrinter, "Printer");
 export const TableCells = hero(HTableCells, "TableCells");
 export const LogIn = hero(HArrowRightEndOnRectangle, "LogIn");
 export const LogOut = hero(HArrowRightStartOnRectangle, "LogOut");
-export const Mail = hero(HEnvelope, "Mail");
 export const Map = hero(HMap, "Map");
 export const MessageSquare = hero(HChatBubbleLeftRight, "MessageSquare");
 export const Minus = hero(HMinus, "Minus");
@@ -257,7 +249,6 @@ export const Trophy = hero(HTrophy, "Trophy");
 export const Upload = hero(HArrowUpTray, "Upload");
 export const User = hero(HUser, "User");
 export const UserCircle = hero(HUserCircle, "UserCircle");
-export const Users = hero(HUsers, "Users");
 export const WifiOff = hero(HSignalSlash, "WifiOff");
 export const X = hero(HXMark, "X");
 export const Paperclip = hero(HPaperClip, "Paperclip");
@@ -268,7 +259,6 @@ export const Award = lucide(LAward, "Award");
 export const Backpack = lucide(LBackpack, "Backpack");
 export const BedDouble = lucide(LBedDouble, "BedDouble");
 export const Brain = lucide(LBrain, "Brain");
-export const Circle = lucide(LCircle, "Circle");
 export const Coins = lucide(LCoins, "Coins");
 export const Dices = lucide(LDices, "Dices");
 export const Shirt = lucide(LShirt, "Shirt");

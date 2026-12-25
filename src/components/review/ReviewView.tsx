@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { SPRING } from "@/components/fx/motion";
-import { CalendarClock, CheckCircle2, FileText, Layers, Repeat, Trash2 } from "@/components/ui/icons";
+import { CalendarClock, CheckCircle2, FileText, Layers, Lightbulb, Repeat, Trash2 } from "@/components/ui/icons";
 import { useRoomKit } from "@/components/looks/kit";
 import StudyToolbar from "@/components/study/StudyToolbar";
 import UpgradeCard from "@/components/study/UpgradeCard";
@@ -12,7 +13,7 @@ import { useReview } from "@/hooks/useReview";
 import { useReviewSession } from "@/hooks/useReviewSession";
 import { shortcutBlocked } from "@/lib/keys";
 import { ROUTES } from "@/lib/routes";
-import { RATINGS, SOURCE_LABEL, formatInterval, nextDueText, type Rating } from "@/lib/study/review";
+import { RATINGS, SOURCE_LABEL, formatInterval, isLeech, leechQuestion, nextDueText, type Rating } from "@/lib/study/review";
 import "./review.css";
 
 const STATE_LABEL: Record<string, string> = { new: "New", learning: "Learning", review: "Review", relearning: "Relearning" };
@@ -43,6 +44,12 @@ export default function ReviewView({ documentId }: { documentId?: string }) {
   useLayoutEffect(() => { kit?.unstamp(screen.current); }, [item, kit]);       // the next card may be the same element
   // Keyboard first: the card takes the focus when the review starts (so Space is the card's, not the tab link's).
   useEffect(() => { if (phase === "reviewing") cardRef.current?.focus({ preventScroll: true }); }, [phase]);
+
+  // On a phone a long answer (or the line under a card that keeps being forgotten) pushes the grades off the screen:
+  // once the answer shows, they are brought back into view.
+  useEffect(() => {
+    if (revealed) screen.current?.querySelector('[role="group"][aria-label="How well did you know it?"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [revealed, item]);
 
   // Keyboard: Space / Enter reveal; 1-4 grade once the answer shows.
   const live = useRef({ reveal, grade, revealed, phase });
@@ -180,6 +187,15 @@ export default function ReviewView({ documentId }: { documentId?: string }) {
             )}
             {kit && stamped && <kit.Mark rating={stamped} />}
           </motion.section>
+
+          {/* a card that keeps being forgotten: said under the answer, before the grades, where a phone still shows it */}
+          {revealed && isLeech(item) && (
+            <p className="review-leech" role="note">
+              <Lightbulb size={16} aria-hidden="true" />
+              <span>Forgotten {item.lapses} times.</span>
+              {item.document?.session_id && <Link href={ROUTES.studyAsk(item.document.session_id, leechQuestion(item))} className="review-leech__ask">Ask your tutor to explain it another way</Link>}
+            </p>
+          )}
 
           {revealed && kit ? <kit.Stamps item={item} busy={busy} used={stamped} onStamp={(r) => void grade(r)} /> : revealed ? (
             <div className="review-grades" role="group" aria-label="How well did you know it?">

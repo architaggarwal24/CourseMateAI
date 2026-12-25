@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
-const SRC = here("..");
 const css = readFileSync(here("./tokens.css"), "utf8");
 const code = css.replace(/\/\*[\s\S]*?\*\//g, "");               // without comments
 

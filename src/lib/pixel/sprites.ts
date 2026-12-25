@@ -96,12 +96,6 @@ function blend(buf: PixelBuffer, x: number, y: number, c: RGBA, a: number) {
   buf.px[i] = ((255 << 24) | (Math.round(ub + (b - ub) * t) << 16) | (Math.round(ug + (g - ug) * t) << 8) | Math.round(ur + (r - ur) * t)) >>> 0;
 }
 
-export function frameCount(hero: HeroDef, anim: AnimName): number {
-  return heroAnims(hero.style)[anim].length;
-}
-
-export function clearSpriteCache() { cache.clear(); }
-
 // ── bosses ──
 
 /** A boss frame; `rage`: its enraged form (some creatures change shape: the hydra strikes with every head). */

@@ -12,7 +12,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { PROVIDER_NAMES, disableTwoFactor, enableTwoFactor, verifyTwoFactor, type SocialProvider } from "@/lib/auth/auth-api";
 
 /** The otpauth:// link as a QR code, drawn as SVG squares (no image, no network). */
-export function QrCode({ text, label }: { text: string; label: string }) {
+function QrCode({ text, label }: { text: string; label: string }) {
   const { data, size } = encode(text, { border: 2 });
   const path = data.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ""))).join("");
   return (

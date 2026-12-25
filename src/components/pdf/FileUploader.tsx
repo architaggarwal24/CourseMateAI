@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Upload, FileText, CheckCircle, Loader2, AlertCircle, RefreshCw } from "@/components/ui/icons";
 import { toast } from "@/components/ui/Toast";
@@ -10,6 +10,7 @@ import { useFileDrop } from "@/hooks/useFileDrop";
 import { useDocument, useSessionStore } from "@/hooks/useSessions";
 import { describeDocument, isInFlight, STAGES, stageIndex, stageLabel } from "@/lib/study/documents";
 import type { DocumentStatus } from "@/lib/api";
+import { useDocumentOutcome } from "@/hooks/useDocumentOutcome";
 import "./file-uploader.css";
 
 interface FileUploaderProps {
@@ -30,15 +31,7 @@ export default function FileUploader({ sessionId }: FileUploaderProps) {
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Announce the outcome of a document we watched being processed (not one that was already finished on load).
-  const previousStatus = useRef<DocumentStatus | undefined>(undefined);
-  useEffect(() => {
-    const previous = previousStatus.current;
-    previousStatus.current = doc?.status;
-    if (!doc || !previous || !isInFlight(previous)) return;
-    if (doc.status === "ready") toast.success(`${doc.filename} is ready to study`);
-    else if (doc.status === "failed") toast.error(doc.error || `${doc.filename} could not be processed`);
-  }, [doc?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  useDocumentOutcome(doc);
 
   const handleUpload = useCallback(async (file: File) => {
     if (!user) { toast.error("Please login first to upload PDFs"); return; }

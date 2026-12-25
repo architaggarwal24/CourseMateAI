@@ -339,7 +339,6 @@ export default function FlashcardView({ documentId, restoreSessionId, initialTop
 
   // ── Card screen ───────────────────────────────────────────────────────────
   const cardResult = results[card.id];
-  const faceBorder = cardResult === "correct" ? "border-ink-green" : cardResult === "wrong" ? "border-ink-red" : "border-line";
 
   return (
     <div className="flex h-full overflow-hidden">

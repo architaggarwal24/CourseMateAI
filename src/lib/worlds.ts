@@ -26,10 +26,9 @@ export const HERO_MENU: WorldItem[] = [
 
 /** Where the portal lands when nothing is remembered yet. */
 export const WORLD_HOME: Record<World, string> = { study: ROUTES.today, hero: ROUTES.heroArena };
-export const WORLD_NAME: Record<World, string> = { study: "Study", hero: "the Hero world" };
 
 /** Which world a path is in: the play pages are Hero; everything else in the app (Today, Study, Account) is Study. */
-export const worldOf = (pathname: string): World => (areaOf(pathname) === "hero" ? "hero" : "study");
+const worldOf = (pathname: string): World => (areaOf(pathname) === "hero" ? "hero" : "study");
 export const otherWorld = (w: World): World => (w === "hero" ? "study" : "hero");
 
 // ── Stage 2: each world remembers where you were, so the portal takes you back there ──────────────────────────

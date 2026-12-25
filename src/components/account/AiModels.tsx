@@ -18,7 +18,7 @@ const SLOTS: { id: SlotName; label: string; hint: string }[] = [
  * back to the setting, shown as the placeholder). Only providers with a key on the server can be chosen.
  */
 /** The commands that put a tunnel in front of Ollama (both pass the Host header Ollama expects). */
-export const TUNNEL_COMMANDS = [
+const TUNNEL_COMMANDS = [
   { name: "Cloudflare Tunnel", cmd: "cloudflared tunnel --url http://localhost:11434 --http-host-header localhost:11434" },
   { name: "ngrok", cmd: "ngrok http 11434 --host-header=localhost:11434" },
 ];
@@ -27,7 +27,7 @@ export const TUNNEL_COMMANDS = [
  * Admin -> AI -> Ollama: the live site reaches an admin's Ollama through a tunnel (a public https address in front of
  * http://localhost:11434). Saved for every admin; only admins' own requests ever use it (Settings -> AI -> My model).
  */
-export function OllamaTunnel({ data, onSaved }: { data: AiModels; onSaved: (d: AiModels) => void }) {
+function OllamaTunnel({ data, onSaved }: { data: AiModels; onSaved: (d: AiModels) => void }) {
   const [url, setUrl] = useState(data.ollama.tunnel ?? "");
   const [busy, setBusy] = useState(false);
   async function save(next: string | null) {

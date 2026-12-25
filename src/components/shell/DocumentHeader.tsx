@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { BookMarked, FileText, Pencil, Trash2, Upload } from "@/components/ui/icons";
 import { useFileDrop } from "@/hooks/useFileDrop";
 import DropOverlay from "./DropOverlay";
 import { DOCUMENT_ACCEPT, DOCUMENT_KINDS } from "@/lib/study/formats";
-import { Badge, Button, toast, type BadgeTone } from "@/components/ui";
+import { Badge, Button, type BadgeTone } from "@/components/ui";
 import type { DocumentUpload } from "@/hooks/useDocumentUpload";
 import type { DocumentInfo, DocumentStatus } from "@/lib/api";
+import { useDocumentOutcome } from "@/hooks/useDocumentOutcome";
 import type { Course } from "@/lib/study/courses";
 import { describeDocument, isInFlight, STAGES, stageIndex, stageLabel } from "@/lib/study/documents";
 
@@ -24,7 +25,7 @@ const BADGES: Record<DocumentBadge, { label: string; tone: BadgeTone }> = {
   expired: { label: "Expired", tone: "warning" },
 };
 
-export function badgeFor(status: DocumentBadge) {
+function badgeFor(status: DocumentBadge) {
   return BADGES[status];
 }
 
@@ -58,15 +59,7 @@ interface Props {
 export default function DocumentHeader({ doc, gone, loaded, upload, tabs, course, onEditCourse, switcher, onDelete, inCourse, noCourse }: Props) {
   const { inputRef, uploading, uploadMany, multiple, pick, signedIn } = upload;
 
-  // Announce the outcome of a document we watched being processed (not one that was already finished on load).
-  const previousStatus = useRef<DocumentStatus | undefined>(undefined);
-  useEffect(() => {
-    const previous = previousStatus.current;
-    previousStatus.current = doc?.status;
-    if (!doc || !previous || !isInFlight(previous)) return;
-    if (doc.status === "ready") toast.success(`${doc.filename} is ready to study`);
-    else if (doc.status === "failed") toast.error(doc.error || `${doc.filename} could not be processed`);
-  }, [doc?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  useDocumentOutcome(doc);
 
   // Dropping a file anywhere on the page (PDF, Word, PowerPoint, Excel, text), or pasting one (Ctrl+V outside a text
   // box), uploads it.

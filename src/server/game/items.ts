@@ -2,14 +2,14 @@
 // only be had by owning it. A mastery skin is earned by levelling one champion and only that champion wears it.
 import { ITEMS } from "./content";
 
-export const STARTER_ITEMS = new Set(["armor_shirt_basic"]);
+const STARTER_ITEMS = new Set(["armor_shirt_basic"]);
 export const SLOT_BY_TYPE: Record<string, string> = { armor: "armor", headgear: "headgear", weapon: "weapon", pet: "pet", title: "title" };
 export const EQUIP_SLOTS = new Set(Object.values(SLOT_BY_TYPE));
 
 export const masteryChampion = (id: string) => ITEMS.get(id)?.mastery?.champion ?? null;
 
 /** Free to everyone (a mastery skin costs nothing but is earned, not free). */
-export function isFree(id: string): boolean {
+function isFree(id: string): boolean {
   const it = ITEMS.get(id);
   return !!it && (it.price ?? 1) === 0 && !it.mastery;
 }

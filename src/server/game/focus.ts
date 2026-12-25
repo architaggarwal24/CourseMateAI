@@ -6,7 +6,7 @@ import { rewardEvents, userProgress } from "../db/schema";
 import { INSIGHT_MAX } from "./insight";
 import { getProgress, localDate, recordRewardEvent, type Player } from "./store";
 
-export const FOCUS_INSIGHT = 20, FOCUS_XP = 10, FOCUS_DAILY_CAP = 4;
+const FOCUS_INSIGHT = 20, FOCUS_XP = 10, FOCUS_DAILY_CAP = 4;
 
 export async function focusSession(ctx: RequestContext, p: Player) {
   const day = localDate(p.tz);

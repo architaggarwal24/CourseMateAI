@@ -4,7 +4,7 @@ import { Brain } from "@/components/ui/icons";
 import { useHUDStore } from "@/hooks/useHUD";
 import Meter from "@/components/ui/Meter";
 
-export const INSIGHT_MAX = 100;
+const INSIGHT_MAX = 100;
 
 /**
  * Insight (the two worlds, Stage 5): studying fills it; full, your next fight starts with +1 Focus and a free 50/50.

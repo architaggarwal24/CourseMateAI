@@ -22,7 +22,7 @@ export const SPRING = {
 } as const;
 
 /** Ease used for entrances (fast out, long settle). */
-export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
+const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 
 /**
  * The motion vocabulary in seconds (redesign Stage 3): the same values as the --motion-* tokens in
@@ -33,7 +33,7 @@ export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 export const MOTION = { press: 0.09, fast: 0.15, base: 0.24, slow: 0.38, stage: 0.04 } as const;
 
 /** At most this many items are staged; the rest arrive with the eighth. */
-export const STAGE_MAX = 8;
+const STAGE_MAX = 8;
 
 /** The delay for the i-th item of a staged list (0-based), capped so a long list never makes the last row wait. */
 export function stagger(i: number, after = 0) {

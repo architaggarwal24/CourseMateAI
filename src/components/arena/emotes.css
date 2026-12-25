@@ -34,5 +34,7 @@
 @keyframes emote-pulse { 50% { transform: scale(1.12); } }
 @keyframes emote-spark { 0% { opacity: 1; } 100% { opacity: 0; transform: rotate(calc(var(--i) * 45deg)) translateY(-4.6rem); } }
 @media (max-width: 480px) { .emote__ring { --r: 6.4rem; } .emote__stage { width: 7rem; height: 7rem; margin: -3.5rem 0 0 -3.5rem; } }
+/* a phone held sideways: a smaller ring, so the wheel and the score share the short screen */
+@media (orientation: landscape) and (max-height: 520px) { .emote__ring { --r: 5rem; } .emote__stage { width: 6rem; height: 6rem; margin: -3rem 0 0 -3rem; } }
 @media (prefers-reduced-motion: reduce) { .emote__sprite, .emote__bubble, .emote__sparkles i, .emote__btn { animation: none !important; transition: none; } }
 html.reduce-animations :is(.emote__sprite, .emote__bubble, .emote__sparkles i) { animation: none !important; }

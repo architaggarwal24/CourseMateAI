@@ -15,7 +15,7 @@ export function setMailerForTests(m: Mailer | null): void {
   testMailer = m;
 }
 
-export function authSettings(env: Record<string, unknown> = process.env): AuthSettings {
+function authSettings(env: Record<string, unknown> = process.env): AuthSettings {
   const s = (k: string) => (typeof env[k] === "string" ? (env[k] as string) : undefined);
   return {
     BETTER_AUTH_SECRET: s("BETTER_AUTH_SECRET"), BETTER_AUTH_URL: s("BETTER_AUTH_URL"), OWNER_EMAIL: s("OWNER_EMAIL"),

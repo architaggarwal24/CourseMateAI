@@ -154,6 +154,8 @@ html[data-dressed] [data-theme="study"] .note-format:has(input:checked) { backgr
 html[data-dressed] [data-theme="study"] .note-format__hint { font-size: 0.88rem; }
 html[data-dressed] [data-theme="study"] .study-writing { padding: 1.1rem 0; } html[data-dressed] [data-theme="study"] .study-writing__page { background: none; padding: 0; }
 
+html[data-dressed] [data-theme="study"] .review-leech { color: var(--room-ink-soft); font-size: 0.97rem; }
+html[data-dressed] [data-theme="study"] .review-leech__ask { color: var(--room-ink); text-decoration: none; background: linear-gradient(transparent 18%, var(--room-marker) 18% 86%, transparent 86%); }
 /* ── chat: questions on sticky notes, answers written on the page ─────────────────────────────────────────────── */
 html[data-dressed] [data-theme="study"] .chat-user { padding: 0.75rem 1.05rem 0.85rem; border-radius: 2px 2px 14px 2px; background: var(--room-note); color: var(--room-ink); rotate: 0.5deg; box-shadow: var(--shadow-sm), 0 8px 12px -7px var(--room-shadow-cast); font-size: 1.05rem; }
 html[data-dressed] [data-theme="study"] .chat-ai { grid-template-columns: minmax(0, 1fr); } html[data-dressed] [data-theme="study"] .chat-ai__avatar { display: none; }

@@ -19,7 +19,7 @@ export const EMOTES: Record<string, EmoteDef> = {
 export const EMOTE_ORDER = Object.keys(EMOTES);
 
 /** What each champion shouts when taunting a boss. */
-export const TAUNT_LINES: Record<string, string[]> = {
+const TAUNT_LINES: Record<string, string[]> = {
   kaien: ["Is that all the ninth page has?", "Draw. I'll wait."],
   asha: ["Come closer. My spear is lonely.", "The wall holds. Try harder."],
   brak: ["Hit me! I dare you!", "My grandma swings harder."],

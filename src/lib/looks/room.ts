@@ -6,7 +6,7 @@
 
 import { applyLook, currentLook, LOOK_EVENT } from "../look";
 
-export const LAYOUTS = ["desk", "tiles"] as const;
+const LAYOUTS = ["desk", "tiles"] as const;
 export const DESKS = ["walnut", "birch", "mat", "cork", "felt", "white"] as const;
 export const WINDOWS = ["city", "hills", "sea", "castle", "none"] as const;
 export const TIMES = ["night", "evening", "morning"] as const;
@@ -23,7 +23,7 @@ export const STICKERS = ["star", "bolt", "aplus", "planet", "leaf", "heart", "ta
 export type Thing = (typeof THINGS)[number];
 export type StickerKind = (typeof STICKERS)[number];
 /** A sticker's place: hundredths of the desk's width, and of the desk's first 50rem down, so it keeps its place beside what lies there. */
-export interface Sticker { kind: StickerKind; x: number; y: number; turn: number; size: number }
+interface Sticker { kind: StickerKind; x: number; y: number; turn: number; size: number }
 /** One chalk line: its colour and its points (x, y in hundredths). */
 export interface Chalk { color: string; points: number[] }
 
@@ -177,7 +177,7 @@ export function readRoom(): RoomConfig {
   try { return cleanRoom(JSON.parse(localStorage.getItem(ROOM_KEY) || "null")); } catch { return cleanRoom(null); }
 }
 /** The two flat colours THEME_SCRIPT paints before the room's code has loaded: the wall, and the desk under it. */
-export const firstPaint = (r: RoomConfig): [string, string] => (r.layout === "tiles" ? [tilePage(r.wall), tilePage(r.wall)] : [r.wall, DESK_COLOR[r.desk]]);
+const firstPaint = (r: RoomConfig): [string, string] => (r.layout === "tiles" ? [tilePage(r.wall), tilePage(r.wall)] : [r.wall, DESK_COLOR[r.desk]]);
 export function saveRoom(r: RoomConfig): void {
   const clean = cleanRoom(r);
   try { localStorage.setItem(ROOM_KEY, JSON.stringify({ ...clean, paint: firstPaint(clean) })); } catch { /* private mode: it lasts as long as the page */ }
@@ -185,7 +185,7 @@ export function saveRoom(r: RoomConfig): void {
   applyLook(currentLook());
   window.dispatchEvent(new CustomEvent(LOOK_EVENT, { detail: currentLook() }));
 }
-export function applyFirstPaint(r: RoomConfig): void {
+function applyFirstPaint(r: RoomConfig): void {
   const [wall, desk] = firstPaint(r), s = document.documentElement.style;
   s.setProperty("--look-wall", wall); s.setProperty("--look-desk", desk);
 }

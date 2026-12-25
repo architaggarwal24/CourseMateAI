@@ -9,7 +9,7 @@ import { HttpError } from "../http";
 export { TIERS, TIER_NAMES, FEATURES, FEATURE_NAMES, type Tier, type Feature } from "@/lib/account/plan-tiers";
 import { TIERS, TIER_NAMES, FEATURES, FEATURE_NAMES, type Tier, type Feature } from "@/lib/account/plan-tiers";
 export const DEFAULT_TIER: Tier = "apprentice";
-export const OWNER_TIER: Tier = "archmage";
+const OWNER_TIER: Tier = "archmage";
 
 export function isTier(value: unknown): value is Tier {
   return typeof value === "string" && (TIERS as readonly string[]).includes(value);

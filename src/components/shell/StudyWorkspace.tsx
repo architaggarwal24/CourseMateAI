@@ -59,6 +59,14 @@ export default function StudyWorkspace() {
   const restoreSessionId = params.get("session") || undefined;
   const requestedDocId = params.get("doc") || undefined;
   const topic = params.get("topic") || undefined;                     // a tool opened on one concept (the map)
+  const ask = params.get("ask")?.slice(0, 600) || undefined;          // Chat opened with a question typed in, unsent
+  // handed over once: it leaves the address, so a reload (or the link, shared) doesn't type it in again
+  useEffect(() => {
+    if (!ask) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("ask");
+    window.history.replaceState(window.history.state, "", url);
+  }, [ask]);
 
   const { documents, list, loaded } = useDocuments();
   const refreshDocument = useSessionStore((s) => s.refreshDocument);
@@ -222,7 +230,7 @@ export default function StudyWorkspace() {
           </div>
         ) : (
           <>
-            {tab === "chat"       && <ChatView      key={key} documentId={documentId} restoreSessionId={resume} />}
+            {tab === "chat"       && <ChatView      key={key} documentId={documentId} restoreSessionId={resume} initialQuestion={ask} />}
             {tab === "quiz"       && <QuizView      key={key} documentId={documentId} restoreSessionId={resume} initialTopic={topic} />}
             {tab === "notes"      && <NotesView     key={key} documentId={documentId} restoreSessionId={resume} />}
             {tab === "flashcards" && <FlashcardView key={key} documentId={documentId} restoreSessionId={resume} initialTopic={topic} />}

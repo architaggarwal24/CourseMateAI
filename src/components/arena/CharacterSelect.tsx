@@ -8,7 +8,7 @@ import { isUnlocked, useChampion } from "@/hooks/useChampion";
 import { useHeroStore } from "@/hooks/useHero";
 import { useMyHero } from "@/hooks/useMyHero";
 import { FINISHERS, STYLE_FINISHERS } from "@/lib/arena/finishers";
-import { shortcutBlocked } from "@/lib/keys";
+import { shortcutBlocked, arrowStep } from "@/lib/keys";
 import { HERO_FIGHTER_ID } from "@/lib/pixel/appearance";
 import { HEROES } from "@/lib/pixel/heroes";
 import PixelSprite from "./pixel/PixelSprite";
@@ -100,7 +100,7 @@ export default function CharacterSelect({ ready, failed, onPick, onRetry }: {
                 aria-label={locked ? `${label}, not joined yet${progress[id]?.unlock?.how ? `: ${progress[id]!.unlock!.how}` : ""}` : label}
                 onClick={() => { if (locked) return; if (sel === id) onPick(id); else setSel(id); }}
                 onKeyDown={(e) => {
-                  const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+                  const d = arrowStep(e.key);
                   if (!d) return;
                   e.preventDefault();
                   move(d);

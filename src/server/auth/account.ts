@@ -2,7 +2,7 @@
 // underneath (Stage 4.1): GET /auth/me, /auth/check-username, /auth/config; POST /auth/update-profile, /auth/logout;
 // DELETE /auth/delete-account. Same paths and shapes, so the screens keep working.
 import { isAPIError } from "better-auth/api";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { USERNAME_RE, githubEnabled, googleEnabled, turnstileSiteKey } from ".";
 import { verifyPassword } from "./password";
 import { account as accountTable, user as userTable } from "../db/schema";
@@ -15,7 +15,7 @@ import { searchDeps } from "../search";
 import { TIER_NAMES, tierFor } from "../account/plans";
 
 /** A Better Auth refusal in the API's error shape (beside `field` when the UI shows one). */
-export function fromAuthError(e: unknown, field?: string): never {
+function fromAuthError(e: unknown, field?: string): never {
   if (isAPIError(e)) {
     const err = e as unknown as { statusCode?: number; body?: { code?: string; message?: string }; message: string };
     const status = err.statusCode && err.statusCode >= 400 ? err.statusCode : 400;
@@ -76,7 +76,7 @@ export function authConfig(ctx: RequestContext) {
   };
 }
 
-export function usernameProblem(name: string): string | null {
+function usernameProblem(name: string): string | null {
   if (name.length < 3) return "Username must be at least 3 characters";
   if (name.length > 32) return "Username must be at most 32 characters";
   if (!USERNAME_RE.test(name)) return "Username may only contain letters, numbers, underscores, hyphens and dots";
@@ -158,7 +158,7 @@ export async function updateProfile(req: Request, ctx: RequestContext, u: Curren
 
 /** Delete the account and everything on it. The owner's account can't be deleted while OWNER_EMAIL names it. */
 /** What has to be typed to delete an account (checked here too, not only in the browser: data-loss control 10). */
-export const DELETE_CONFIRM = "DELETE";
+const DELETE_CONFIRM = "DELETE";
 
 export async function deleteAccount(req: Request, ctx: RequestContext, u: CurrentUser, password: string | undefined, confirm?: string): Promise<Headers> {
   if (u.owner) throw new HttpError(400, "owner_account", "This is the owner account (OWNER_EMAIL). Change OWNER_EMAIL first to delete it.");
@@ -175,7 +175,3 @@ export async function deleteAccount(req: Request, ctx: RequestContext, u: Curren
   return out.headers;
 }
 
-export async function countUsers(ctx: RequestContext): Promise<number> {
-  const r = await ctx.db.select({ n: sql<number>`count(*)` }).from(userTable).get();
-  return Number(r?.n ?? 0);
-}

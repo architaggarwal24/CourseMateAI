@@ -5,6 +5,7 @@ import { Monitor, Moon, Sun } from "@/components/ui/icons";
 import { readThemePref, setThemePref, type ThemePref } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { withViewTransition } from "@/components/fx/view-transition";
+import { arrowStep } from "@/lib/keys";
 
 const OPTIONS: { value: ThemePref; label: string; icon: typeof Sun }[] = [
   { value: "system", label: "System", icon: Monitor },
@@ -30,7 +31,7 @@ export default function ThemeSwitch() {
   // light <-> dark cross-fades as one picture instead of every surface snapping on its own (UX details, #9)
   const choose = (value: ThemePref) => withViewTransition(() => { setPref(value); setThemePref(value); });
   const onKey = (e: KeyboardEvent, i: number) => {
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    const step = arrowStep(e.key);
     if (!step) return;
     e.preventDefault();
     const next = (i + step + OPTIONS.length) % OPTIONS.length;

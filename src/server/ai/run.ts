@@ -96,7 +96,7 @@ export function noModel(): HttpError {
 }
 
 /** An answer that repeated the app's instructions (the canary showed up): withheld, and an alert in the logs. */
-export function withheld(caller: Caller, job: Job): HttpError {
+function withheld(caller: Caller, job: Job): HttpError {
   log.warn(`[coursemate-ai] ALERT canary in an answer: withheld (user ${caller.id}, job ${job})`);
   return new HttpError(502, "answer_withheld", "That answer was withheld because it didn't follow the app's rules. Please ask again, or rephrase.", "retry");
 }
@@ -233,9 +233,7 @@ export async function stream(ctx: Ctx, caller: Caller, job: Job, raw: ChatMessag
     let text = first.value.text ?? "";
     let tokensIn: number | undefined;
     let tokensOut: number | undefined;
-    let resolveDone!: (v: { text: string }) => void;
-    let rejectDone!: (e: unknown) => void;
-    const done = new Promise<{ text: string }>((res, rej) => { resolveDone = res; rejectDone = rej; });
+    const { promise: done, resolve: resolveDone, reject: rejectDone } = Promise.withResolvers<{ text: string }>();
     done.catch(() => {});
     const fallback = i > 0;
     const source = it;

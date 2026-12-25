@@ -242,6 +242,7 @@ The working screens use the app's own components, dressed by `skin.css`:
 | Question in Chat | A sticky note. The answer is written straight on the page |
 | Quiz option | A box to tick: a green tick, a red cross and a line through a wrong answer |
 | Flashcard, review card | A card on the page, graded with the stamps |
+| A card forgotten four times | One line between the answer and the stamps: how often, and a link to the tutor run through with the highlighter. In Current the same line, with a plain link |
 | Menu, dialog | A paper; a dialog is taped |
 | Focus bar | Dark glass on the wall; the dock and tabs step aside |
 
@@ -280,6 +281,11 @@ paper you tap, and while you scroll, to the paper nearest the middle. At rest it
 - The light, the window and the shadows are hidden from screen readers.
 - A result is never colour alone: stamps have words, quests have ticks and lines, the timer has a clock.
 - With large text the papers grow; nothing is cut.
+- Time is the student's to set. The arena has a relaxed clock (Hero settings and the pause menu): half again as long on
+  every question, and a wrong answer's verdict waits until they move on. Without it, a verdict still stays for as long
+  as its words take to read (two seconds, then about three words a second, 20 seconds at most).
+- When an answer is long, the grades are scrolled back into view on a phone. The main action never waits below the
+  fold.
 
 ## 8. Performance
 

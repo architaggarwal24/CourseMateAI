@@ -15,7 +15,7 @@ import { IMAGE_MIMES, MAX_IMAGE_BASE64 } from "../chat/attachments";
 import { addPages, ownedDocument } from "./documents";
 import type { SearchDeps } from "../search";
 
-export const NO_TEXT_MARK = "NO_TEXT";
+const NO_TEXT_MARK = "NO_TEXT";
 const OCR_PROMPT = `You turn a photo or scan of a study page into text. Write out ALL readable text on the page exactly as written,
 in reading order: headings on their own lines, lists as lists, table rows with cells separated by " | ", equations
 as plain text (or LaTeX). Add nothing of your own: no comments, no summary, no translation. If the page has no

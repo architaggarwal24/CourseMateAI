@@ -64,7 +64,7 @@ export function readAccent(): Accent {
   return (ACCENTS as readonly unknown[]).includes(a) ? (a as Accent) : "ink";
 }
 /** Show an accent on <html> (data-accent; Ink, the default, has none). */
-export function applyAccent(a: Accent = readAccent()) {
+function applyAccent(a: Accent = readAccent()) {
   if (a === "ink") delete document.documentElement.dataset.accent; else document.documentElement.dataset.accent = a;
 }
 export function setAccent(a: Accent) {

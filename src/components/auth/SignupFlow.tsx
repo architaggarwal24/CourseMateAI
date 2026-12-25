@@ -175,11 +175,11 @@ export default function SignupFlow({ onDone }: { onDone: () => void }) {
           <form noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }} className="space-y-4">
             <h3 data-step-heading tabIndex={-1} className="text-base font-semibold text-fg outline-none">Your account</h3>
 
-            <Input label="Full Name" type="text" name="fullName" value={account.fullName} onChange={change} onBlur={blur}
-              placeholder="John Doe" autoComplete="name" error={errorFor("fullName")} />
+            <Input label="Full name" type="text" name="fullName" value={account.fullName} onChange={change} onBlur={blur}
+              placeholder="Your name" autoComplete="name" error={errorFor("fullName")} />
 
             <Input label="Username" type="text" name="username" value={account.username} onChange={change} onBlur={blur}
-              placeholder="johndoe" autoComplete="username" spellCheck={false} error={errorFor("username")}
+              placeholder="ananya24" autoComplete="username" spellCheck={false} error={errorFor("username")}
               hint={
                 usernameCheck.status === "checking" && usernameWellFormed ? "Checking availability…"
                 : usernameCheck.status === "available" && usernameCheck.name === username && !errorFor("username") ? "✓ Username is available"
@@ -194,7 +194,7 @@ export default function SignupFlow({ onDone }: { onDone: () => void }) {
               error={errorFor("password")} hint="At least 8 characters"
               trailing={toggle(showPassword, setShowPassword, "password")} />
 
-            <Input label="Confirm Password" type={showConfirm ? "text" : "password"} name="confirmPassword"
+            <Input label="Confirm password" type={showConfirm ? "text" : "password"} name="confirmPassword"
               value={account.confirmPassword} onChange={change} onBlur={blur} placeholder="••••••••" autoComplete="new-password"
               error={errorFor("confirmPassword")}
               trailing={toggle(showConfirm, setShowConfirm, "password")} />

@@ -10,7 +10,7 @@ import type { Appearance } from "@/lib/game/appearance";
  * build, skill tree and what is unlocked; this store keeps the last answer and sends the player's changes.
  */
 export interface HeroBuild { style: string; passive: string; ultimate: string; perks: string[]; weaknesses: string[] }
-export interface Named { name: string; text: string }
+interface Named { name: string; text: string }
 export interface HeroView {
   level: number; xp: number; level_xp: number; next_level_xp: number | null;
   skill_points: number; skill_spent: number; loadout_budget: number; loadout_cost: number;

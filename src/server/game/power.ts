@@ -6,9 +6,9 @@ import { sql } from "drizzle-orm";
 import type { RequestContext } from "../context";
 import * as tome from "./tome";
 
-export const TIER_POWER: Record<number, number> = { 1: 20, 2: 35, 3: 55, 4: 80 };
-export const DIFF_POWER: Record<string, number> = { easy: 0.8, medium: 1, hard: 1.3, nightmare: 1.7 };
-export const DIFFICULTIES = ["easy", "medium", "hard", "nightmare"] as const;
+const TIER_POWER: Record<number, number> = { 1: 20, 2: 35, 3: 55, 4: 80 };
+const DIFF_POWER: Record<string, number> = { easy: 0.8, medium: 1, hard: 1.3, nightmare: 1.7 };
+const DIFFICULTIES = ["easy", "medium", "hard", "nightmare"] as const;
 const BASE = 10, SCORE_PER_POWER = 40, BEST_FIGHTS = 5;
 const HP_MIN = 0.75, HP_MAX = 2.5;
 
@@ -30,7 +30,7 @@ export interface PowerLevel {
 }
 
 export function powerFrom(bestScores: number[], hunted: string[]): Omit<PowerLevel, "best_scores" | "hunted"> {
-  const top = [...bestScores].sort((a, b) => b - a).slice(0, BEST_FIGHTS);
+  const top = bestScores.toSorted((a, b) => b - a).slice(0, BEST_FIGHTS);
   const avg = top.length ? top.reduce((x, y) => x + y, 0) / top.length : 0;
   const fromScore = Math.round(avg / SCORE_PER_POWER);
   const fromHunts = hunted.reduce((sum, s) => sum + huntPower(s), 0);
@@ -38,7 +38,7 @@ export function powerFrom(bestScores: number[], hunted: string[]): Omit<PowerLev
 }
 
 /** The species beaten, strongest first: by tier, then by wins. */
-export function huntedOrder(recs: Map<string, tome.RecordRow>): string[] {
+function huntedOrder(recs: Map<string, tome.RecordRow>): string[] {
   return [...recs.values()].filter((r) => r.wins > 0 && r.species !== "ammit")
     .sort((a, b) => tome.tierOf(b.species) - tome.tierOf(a.species) || b.wins - a.wins || a.species.localeCompare(b.species))
     .map((r) => r.species);

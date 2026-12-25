@@ -185,7 +185,7 @@ async function writeBuffs(ctx: RequestContext, userId: number, raw: string | nul
  * else try again. `change` returns its result and whether it changed anything. Before, a read-modify-write let one
  * queued arena charge be spent by several parallel uses.
  */
-export async function modifyBuffs<R>(ctx: RequestContext, userId: number, change: (buffs: Record<string, Buff>) => { result: R; changed: boolean }): Promise<R> {
+async function modifyBuffs<R>(ctx: RequestContext, userId: number, change: (buffs: Record<string, Buff>) => { result: R; changed: boolean }): Promise<R> {
   for (let i = 0; i < 6; i++) {
     const { raw, live } = await readBuffs(ctx, userId);
     const { result, changed } = change(live);
@@ -205,11 +205,11 @@ export async function activeBuffs(ctx: RequestContext, userId: number): Promise<
   return live;
 }
 
-export async function xpMultiplier(ctx: RequestContext, userId: number) {
+async function xpMultiplier(ctx: RequestContext, userId: number) {
   const b = await activeBuffs(ctx, userId);
   return "xp_boost_2h" in b ? 2 : "xp_boost_1h" in b ? 1.5 : 1;
 }
-export async function coinMultiplier(ctx: RequestContext, userId: number) {
+async function coinMultiplier(ctx: RequestContext, userId: number) {
   return "coin_boost_1h" in (await activeBuffs(ctx, userId)) ? 1.5 : 1;
 }
 
@@ -291,7 +291,7 @@ export async function equipmentBonuses(ctx: RequestContext, userId: number) {
 }
 
 // ── rewards ──────────────────────────────────────────────────────────────────────────────────────────────────
-export const tierMultiplier = (level: number) =>
+const tierMultiplier = (level: number) =>
   1 + REWARDS.tier_multiplier.bonus_per_tier * Math.floor((level - 1) / REWARDS.tier_multiplier.levels_per_tier);
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
@@ -376,7 +376,7 @@ export async function award(ctx: RequestContext, p: Player, action: RewardAction
 }
 
 /** A one-off bonus (a daily-quest claim) as ONE ledger event; the same key never pays twice. */
-export async function applyBonus(ctx: RequestContext, userId: number, xp: number, coins: number, source: string, key: string, kind = "bonus", sourceId?: string) {
+async function applyBonus(ctx: RequestContext, userId: number, xp: number, coins: number, source: string, key: string, kind = "bonus", sourceId?: string) {
   const old = (await getProgress(ctx, userId)).currentLevel;
   const t = await recordRewardEvent(ctx, userId, kind, xp, coins, sourceId ?? source, key);
   if (!t.applied) return { ok: false as const, reason: "Already claimed" };

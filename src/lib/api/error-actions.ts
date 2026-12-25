@@ -15,7 +15,7 @@ import { ROUTES } from "@/lib/routes";
 
 export type ErrorActionKind = "settings" | "usage" | "retry" | "reupload" | "login" | "plans";
 
-export interface ErrorAction {
+interface ErrorAction {
   kind: ErrorActionKind;
   label: string;
   /** Set for the actions that are a link (settings, usage, login); retry / reupload are done by the screen. */

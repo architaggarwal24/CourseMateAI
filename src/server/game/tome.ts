@@ -22,8 +22,8 @@ export const TIER_OF: Record<string, 1 | 2 | 3 | 4> = {
   simurgh: 4, jormungandr: 4,
 };
 export const TIERS = [1, 2, 3, 4] as const;
-export const TIER_NAMES: Record<number, string> = { 1: "Beasts of the Wilds", 2: "Tricksters and Hunters", 3: "Ancient Horrors", 4: "World-Enders" };
-export const TIER_OPENS = 2;
+const TIER_NAMES: Record<number, string> = { 1: "Beasts of the Wilds", 2: "Tricksters and Hunters", 3: "Ancient Horrors", 4: "World-Enders" };
+const TIER_OPENS = 2;
 /** Higher tiers hit harder: more HP, a little less time, a heavier blow from tier III. */
 export const TIER_HP = { 1: 1, 2: 1.15, 3: 1.3, 4: 1.5 } as const;
 export const TIER_TIME = { 1: 1, 2: 0.93, 3: 0.86, 4: 0.8 } as const;
@@ -51,9 +51,9 @@ export const BANE_MULT = 1.5;
 /** Rewards. First defeat by tier; a bane worked out alone; silver (5 wins) and gold (a flawless win on hard or
  *  nightmare, or any nightmare win) mastery. */
 export const FIRST_WIN = { 1: { xp: 60, coins: 25 }, 2: { xp: 120, coins: 50 }, 3: { xp: 200, coins: 80 }, 4: { xp: 320, coins: 130 } } as const;
-export const BANE_FOUND = { xp: 80, coins: 40 };
-export const MASTERY_REWARD = { silver: { xp: 0, coins: 60 }, gold: { xp: 150, coins: 120 } } as const;
-export const SILVER_WINS = 5;
+const BANE_FOUND = { xp: 80, coins: 40 };
+const MASTERY_REWARD = { silver: { xp: 0, coins: 60 }, gold: { xp: 150, coins: 120 } } as const;
+const SILVER_WINS = 5;
 const RANK: Record<Mastery, number> = { none: 0, bronze: 1, silver: 2, gold: 3 };
 
 export function masteryOf(r: Pick<RecordRow, "wins" | "flawlessWins" | "nightmareWins"> | undefined): Mastery {

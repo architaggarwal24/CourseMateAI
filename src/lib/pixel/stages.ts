@@ -8,7 +8,7 @@ import { hex, ramp, shift, unpack, pack, type Material, type RGBA } from "./colo
 
 export const STAGE_W = 480;
 export const STAGE_H = 270;
-export const HORIZON = 168;
+const HORIZON = 168;
 /** Where fighters stand. */
 export const GROUND_Y = 236;
 
@@ -412,10 +412,6 @@ export const STAGES: Record<string, StageDef> = {
       groundMist(b, "#94a3b8", HORIZON - 2, 18, 0.16);
     },
   },
-};
-
-export const STAGE_FOR_ORIGIN: Record<string, string> = {
-  Greek: "labyrinth", Norse: "frost", Indian: "temple", Japanese: "shrine", Egyptian: "desert", Persian: "peaks",
 };
 
 const cache = new Map<string, PixelBuffer>();

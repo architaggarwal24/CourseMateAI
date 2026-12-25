@@ -19,7 +19,7 @@ import PixelLoader from "./PixelLoader";
 // duplicated here. A category's tab opens at the level of its cheapest paid item.
 type ShopCategory = { id: string; name: string; icon: string; desc: string; unlockLevel: number };
 
-export function shopCategories(shop: ShopState | null): ShopCategory[] {
+function shopCategories(shop: ShopState | null): ShopCategory[] {
   const items = shop?.items ?? [];
   return Object.entries(shop?.category_status ?? {}).map(([id, c]: [string, any]) => {
     const paidLevels = items.filter((i) => i.category === id && i.price > 0).map((i) => i.level_required);

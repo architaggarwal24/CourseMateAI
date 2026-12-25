@@ -8,7 +8,6 @@ import relicsFile from "./content/relics.json";
 import rewardsFile from "./content/rewards.json";
 import shopFile from "./content/shop.json";
 
-export const ITEM_TYPES = ["armor", "headgear", "weapon", "pet", "potion", "title", "emote"] as const;
 export const KNOWN_EFFECTS = ["heal_1", "hint_charge", "fifty_fifty", "xp_boost_1h", "xp_boost_2h", "coin_boost_1h", "streak_freeze", "reset_daily_quests"];
 export const KNOWN_UNLOCK_TYPES = ["total_quizzes_completed", "streak_days", "total_bosses_defeated", "current_level", "best_quiz_accuracy", "nightmare_bosses_defeated",
   "bestiary_banes_found", "bestiary_creatures_defeated"];
@@ -16,8 +15,8 @@ export const REWARD_ACTIONS = ["arena_round_complete", "boss_defeat", "quiz_comp
   "expedition_complete", "review_complete", "exam_complete"] as const;
 export type RewardAction = (typeof REWARD_ACTIONS)[number];
 
-export interface ItemBonus { xp_pct?: number; coin_pct?: number; combo_xp_pct?: number; arena_hints?: number; streak_freeze_days?: number }
-export interface ItemBattle { damage_pct?: number; hp?: number; time_sec?: number; strike?: number }
+interface ItemBonus { xp_pct?: number; coin_pct?: number; combo_xp_pct?: number; arena_hints?: number; streak_freeze_days?: number }
+interface ItemBattle { damage_pct?: number; hp?: number; time_sec?: number; strike?: number }
 interface RawItem {
   id: string; type: string; name: string; description: string; price: number; sprite: string; level_required?: number;
   bonus?: ItemBonus; battle?: ItemBattle; consumable?: boolean; effect?: string; arena_only?: boolean; rarity?: string;
@@ -27,7 +26,7 @@ export interface CatalogItem extends Omit<RawItem, "effect"> {
   tier: string; level_required: number; category: string; consumable: boolean; effect: string | null; bonus: ItemBonus; battle: ItemBattle;
 }
 
-export const shop = shopFile as unknown as {
+const shop = shopFile as unknown as {
   categories: { id: string; unlock_level: number; name: string; icon: string; description: string }[];
   tiers: { id: string; category: string; unlocks_at_level: number; items: RawItem[] }[];
 };
@@ -44,7 +43,7 @@ export const CATEGORY_INFO: Record<string, { name: string; icon: string; descrip
 
 // ── levels ───────────────────────────────────────────────────────────────────────────────────────────────────
 const XP_TO_NEXT: number[] = levelsFile.xp_to_next_level;
-export const xpToNextLevel = (level: number) => XP_TO_NEXT[Math.min(Math.max(level, 1), XP_TO_NEXT.length) - 1];
+const xpToNextLevel = (level: number) => XP_TO_NEXT[Math.min(Math.max(level, 1), XP_TO_NEXT.length) - 1];
 const THRESHOLDS: number[] = [];
 for (let lvl = 1, cursor = 0; lvl <= XP_TO_NEXT.length; lvl++) { THRESHOLDS.push(cursor); cursor += xpToNextLevel(lvl); }
 export function levelFromTotalXp(totalXp: number): number {
@@ -66,7 +65,7 @@ export const rewards = rewardsFile as {
 
 // ── quests ───────────────────────────────────────────────────────────────────────────────────────────────────
 export interface QuestDef { quest_type: string; description: string; target_count: number; reward_xp: number; reward_coins: number; level_required: number; icon?: string }
-export const quests = questsFile as unknown as { groups: { kind: "daily" | "weekly" | "special"; min_level: number; quests: QuestDef[] }[] };
+const quests = questsFile as unknown as { groups: { kind: "daily" | "weekly" | "special"; min_level: number; quests: QuestDef[] }[] };
 
 /** The daily quests a player of this level can get. */
 export function dailyQuestPool(level: number): QuestDef[] {

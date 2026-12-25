@@ -13,7 +13,7 @@ import { formatOf } from "./formats";
 import { canvasJpeg, IMAGE_MAX_PX, shrinkImage } from "./images";
 
 export const PAGES_PER_BATCH = 20;
-export const NO_TEXT_MESSAGE =
+const NO_TEXT_MESSAGE =
   "No readable text was found in this PDF. It may be a scanned or image-only document: try a text-based PDF (or run OCR on it first).";
 /** A page with fewer letters than this has no real text layer. */
 const SCANNED_PAGE_CHARS = 20;
@@ -28,7 +28,7 @@ export interface ReadPdf {
   ocr?: number[];
 }
 
-export async function sha256Hex(data: ArrayBuffer): Promise<string> {
+async function sha256Hex(data: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", data);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ACCENTS, readAccent, setAccent, type Accent } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { arrowStep } from "@/lib/keys";
 
 const LABEL: Record<Accent, string> = { ink: "Ink", teal: "Teal", plum: "Plum", forest: "Forest", ember: "Ember" };
 
@@ -22,7 +23,7 @@ export default function AccentSwitch() {
   }, []);
   const choose = (a: Accent) => { set(a); setAccent(a); };
   const onKey = (e: KeyboardEvent, i: number) => {
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    const step = arrowStep(e.key);
     if (!step) return;
     e.preventDefault();
     const next = (i + step + ACCENTS.length) % ACCENTS.length;

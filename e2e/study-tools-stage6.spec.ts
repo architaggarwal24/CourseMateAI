@@ -35,6 +35,7 @@ test("prompt tiles do not jump on hover", async ({ page }, info) => {
   test.skip(info.project.name === "mobile-360", "no hover on phones");
   await openPage(page, by("study: quiz"));
   const tile = page.locator(".study-prompt").first();
+  await tile.scrollIntoViewIfNeeded();                                     // hovering scrolls to it; that is not the jump meant here
   const before = (await tile.boundingBox())!;
   await tile.hover();
   await page.waitForTimeout(300);

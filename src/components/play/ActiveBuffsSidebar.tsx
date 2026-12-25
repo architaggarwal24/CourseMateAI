@@ -63,7 +63,7 @@ export default function ActiveBuffsSidebar() {
 
   return (
     <div className="buffs">
-      <p className="buffs__label">Active Buffs</p>
+      <p className="buffs__label">Active buffs</p>
       {timedEntries.map(([effect, data]) => (
         <TimedBuffRow key={effect} effect={effect} data={data} />
       ))}

@@ -7,6 +7,16 @@ export type ReviewItem = components["schemas"]["ReviewItem"];
 export type ReviewStats = components["schemas"]["ReviewStats"];
 export type Entitlements = components["schemas"]["EntitlementsResponse"];
 export type Rating = 1 | 2 | 3 | 4;
+
+/**
+ * A card forgotten this often is a "leech": it takes far more reviews than the rest (Anki flags them at 8 lapses and
+ * suggests rewording, or leaving the card for a while). Here the card stays, and Review offers the tutor.
+ */
+const LEECH_LAPSES = 4;
+export const isLeech = (item: Pick<ReviewItem, "lapses">) => Number(item.lapses ?? 0) >= LEECH_LAPSES;
+/** What Review hands to the tutor for a leech (it is typed into Chat, not sent). */
+export const leechQuestion = (item: Pick<ReviewItem, "front" | "back">) =>
+  `I keep forgetting this. Explain it another way: "${item.front.slice(0, 300)}" (the answer is "${item.back.slice(0, 200)}")`;
 export type Feature = "review_queue" | "exam_mode";
 
 export const RATINGS: ReadonlyArray<{ rating: Rating; label: string; key: string; hint: string }> = [

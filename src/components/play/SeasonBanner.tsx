@@ -11,7 +11,7 @@ import type { SeasonInfo } from "@/lib/arena/types";
 import { ROUTES } from "@/lib/routes";
 
 /** The season on now (null until known, or when none is on). */
-export function useSeason(sessionId: string | null): SeasonInfo | null {
+function useSeason(sessionId: string | null): SeasonInfo | null {
   const [info, setInfo] = useState<SeasonInfo | null>(null);
   useEffect(() => {
     let alive = true;

@@ -38,4 +38,3 @@ export function useChatAttachments() {
   return { items, reading: reading > 0, add, addText, remove, clear, setItems };
 }
 
-export type ChatAttachments = ReturnType<typeof useChatAttachments>;

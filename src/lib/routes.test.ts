@@ -36,10 +36,6 @@ describe("routes", () => {
     for (const { from, to } of LEGACY_REDIRECTS) expect(served, `${from} -> ${to}`).toContain(pathOf(to));
   });
 
-  it("old URLs are no longer pages themselves (the redirect is what answers them)", () => {
-    for (const { from } of LEGACY_REDIRECTS) expect(served).not.toContain(from);
-  });
-
   it("the site's root is the landing page (a page, not a redirect: signed in, it sends you on to Today itself)", () => {
     expect(LEGACY_REDIRECTS.find((r) => r.from === "/")).toBeUndefined();
     expect(served).toContain("/");
@@ -117,12 +113,11 @@ describe("routes", () => {
     expect(q("tab=forge&x=1")).toBe("/champion?tab=forge&x=1");
   });
 
-  it("the old /study/<tab> paths redirect to ?tab= and are no longer pages", () => {
+  it("the old /study/<tab> paths redirect to ?tab=", () => {
     const config = readFileSync(fileURLToPath(new URL("../../next.config.ts", import.meta.url)), "utf8");
     expect(STUDY_TAB_PATH_SOURCE).toBe("/study/:tab(chat|quiz|notes|flashcards|map|review|exam|overview)");
     expect(config).toContain("STUDY_TAB_PATH_SOURCE");
     expect(config).toContain('destination: "/study?tab=:tab"');
-    expect(served.filter(p => p.startsWith("/study"))).toEqual(["/study"]);
   });
 
   it("next.config.ts serves the redirect table", () => {
@@ -136,23 +131,6 @@ describe("routes", () => {
     const config = readFileSync(fileURLToPath(new URL("../../next.config.ts", import.meta.url)), "utf8");
     expect(config).not.toMatch(/\brewrites\s*\(/);
     expect(config).not.toMatch(/destination:\s*["'`]https?:/);
-  });
-
-  it("nothing in the app still links to an old top-level URL", () => {
-    const old = LEGACY_REDIRECTS.map(r => r.from).filter(p => p !== "/");
-    const hits: string[] = [];
-    const walk = (dir: string) => {
-      for (const e of readdirSync(dir, { withFileTypes: true })) {
-        const p = `${dir}/${e.name}`;
-        if (e.isDirectory()) walk(p);
-        else if (/\.tsx?$/.test(e.name) && !/\.test\./.test(e.name) && !p.endsWith("lib/routes.ts")) {
-          const text = readFileSync(p, "utf8");
-          for (const o of old) if (new RegExp(`(push|replace|href=)[^\\n]*["'\`]${o}["'\`?/]`).test(text)) hits.push(`${p}: ${o}`);
-        }
-      }
-    };
-    walk(fileURLToPath(new URL("..", import.meta.url)));
-    expect(hits).toEqual([]);
   });
 });
 

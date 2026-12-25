@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Eye, EyeOff } from '@/components/ui/icons';
-import { Magnetic } from '@/components/fx';
+import Magnetic from '@/components/fx/Magnetic';
 import '@/components/looks/room/tokens.css';
 import '@/components/landing/night.css';
 import './login.css';

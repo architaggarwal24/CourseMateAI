@@ -4,11 +4,11 @@ import { useEffect } from "react";
 import { Coins, Flame, Trophy, Star } from "@/components/ui/icons";
 import Meter from "@/components/ui/Meter";
 import ChampionAvatar from "@/components/champion/ChampionAvatar";
-import { AnimatedNumber } from "@/components/fx";
+import AnimatedNumber from "@/components/fx/AnimatedNumber";
 import { useChampion } from "@/hooks/useChampion";
 import { useHUDStore } from "@/hooks/useHUD";
 import { useHeroStore } from "@/hooks/useHero";
-import { heroById, fighterLabel } from "@/lib/pixel/heroes";
+import { fighterLabel } from "@/lib/pixel/heroes";
 
 /** The top of the profile: the pixel champion in a lit ring (with its pet), who they are, and four live stats that count up. */
 export default function ProfileHero({ name, handle }: { name: string; handle?: string }) {

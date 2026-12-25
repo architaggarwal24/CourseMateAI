@@ -7,7 +7,7 @@ type TransactionEvent = Parameters<NonNullable<BrowserOptions["beforeSendTransac
 type Span = NonNullable<TransactionEvent["spans"]>[number];
 
 const DSN = process.env.NEXT_PUBLIC_SENTRY_DSN || "";
-export const SECRET_RE =
+const SECRET_RE =
   /(sk-(?:proj-|ant-[a-z0-9]+-)?[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{20,}|nvapi-[A-Za-z0-9_-]{12,}|rzp_(?:test|live)_[A-Za-z0-9]{8,}|gAAAAA[A-Za-z0-9_\-=]{10,}|Bearer\s+[A-Za-z0-9._-]+)/g;
 
 function clean<T>(v: T, depth = 0): T {

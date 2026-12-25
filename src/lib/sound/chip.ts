@@ -4,7 +4,7 @@
 // Nothing plays before the first tap or key press (browsers block audio until then) or while the tab is hidden.
 import { create } from "zustand";
 
-export type Wave = "pulse12" | "pulse25" | "square" | "triangle" | "saw" | "noise";
+type Wave = "pulse12" | "pulse25" | "square" | "triangle" | "saw" | "noise";
 /** One note of an effect: starts at `t` s, lasts `d` s, pitch `f` Hz (sliding to `to`). For noise, `f` is the filter. */
 export interface Note { t: number; f: number; to?: number; d: number; w: Wave; v?: number }
 
@@ -243,7 +243,7 @@ function schedule(e: Engine, p: Playing, step: number, t: number, sixteenth: num
 }
 
 /** The music is scheduled ahead on the audio clock: checked 10 times a second with notes queued 0.35s ahead, not 40 (light on the page). */
-export const MUSIC_TICK_MS = 100, MUSIC_LOOKAHEAD_S = 0.35;
+const MUSIC_TICK_MS = 100, MUSIC_LOOKAHEAD_S = 0.35;
 function startPlaying(name: TrackName) {
   const e = audio();
   if (!e) return;

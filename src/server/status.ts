@@ -1,6 +1,6 @@
 import { slotTarget } from "./ai/models";
 // GET /api/system/status: is everything the Worker needs wired up? Only yes/no answers, nothing secret.
-export interface PartStatus { ok: boolean; detail?: string }
+interface PartStatus { ok: boolean; detail?: string }
 export interface SystemStatus {
   ok: boolean;
   runtime: "cloudflare" | "node";
@@ -26,13 +26,13 @@ async function checkDatabase(db: D1Database | undefined): Promise<PartStatus> {
   }
 }
 
-export function checkAccounts(settings: Record<string, string | undefined>): PartStatus {
+function checkAccounts(settings: Record<string, string | undefined>): PartStatus {
   if ((settings.BETTER_AUTH_SECRET || "").trim().length < 32) return { ok: false, detail: "set BETTER_AUTH_SECRET (32+ characters)" };
   if (!(settings.OWNER_EMAIL || "").trim()) return { ok: true, detail: "no OWNER_EMAIL: nobody is the admin" };
   return { ok: true };
 }
 
-export function checkAi(settings: Record<string, string | undefined>): PartStatus {
+function checkAi(settings: Record<string, string | undefined>): PartStatus {
   const api = slotTarget("fast", settings) ?? slotTarget("strong", settings) ?? slotTarget("premium", settings);
   return api ? { ok: true, detail: `${api.provider}:${api.model}` }
     : { ok: true, detail: "Workers AI only: set LLM_FAST (e.g. gemini:gemini-3.5-flash-lite) and its key for better answers" };

@@ -21,10 +21,10 @@ import { BROAD_QUERIES, EXAM_SYSTEM, examPrompt } from "./prompts";
 import { examQuestions as parseExam, type ExamQuestion } from "./schemas";
 import { newId, questionKey, sameAnswer, stamp, validateTopic } from "./text";
 
-export const LENGTHS = [10, 20, 30] as const;
-export const DIFFICULTIES = ["easy", "medium", "hard", "mixed"] as const;
-export const SECONDS_PER_QUESTION: Record<string, number> = { easy: 60, medium: 75, hard: 90, mixed: 75 };
-export const MAX_TOPICS = 5;
+const LENGTHS = [10, 20, 30] as const;
+const DIFFICULTIES = ["easy", "medium", "hard", "mixed"] as const;
+const SECONDS_PER_QUESTION: Record<string, number> = { easy: 60, medium: 75, hard: 90, mixed: 75 };
+const MAX_TOPICS = 5;
 const GRACE_MS = 5000;
 const MIN_SHARE = 0.6;
 const BATCH = 10;
@@ -51,7 +51,7 @@ export function plan(length: number, topics: string[]): [string, string, number]
   return sizes.map((s, i) => ["the whole document", BROAD_QUERIES[i % BROAD_QUERIES.length], s]);
 }
 
-export async function writeExam(ctx: RequestContext, caller: Caller, docs: { id: string; name: string }[], length: number, difficulty: string, topics: string[]): Promise<ExamQuestion[]> {
+async function writeExam(ctx: RequestContext, caller: Caller, docs: { id: string; name: string }[], length: number, difficulty: string, topics: string[]): Promise<ExamQuestion[]> {
   const p = plan(length, topics);
   const results = await Promise.allSettled(p.map(async ([focus, query, n]) => {
     const [a, b] = await Promise.all([search(ctx, docs, query, 10), search(ctx, docs, `key concepts ${query}`, 4)]);
@@ -223,7 +223,7 @@ export async function answerExam(ctx: RequestContext, user: CurrentUser, id: str
   return { ok: true, index, answer: picked, flagged, answered, seconds_left: secondsLeft(r, now) };
 }
 
-export function breakdown(qs: { concept: string; difficulty: string; isCorrect: boolean | null; answer: string | null }[]) {
+function breakdown(qs: { concept: string; difficulty: string; isCorrect: boolean | null; answer: string | null }[]) {
   const group = (key: "concept" | "difficulty") => {
     const g = new Map<string, { correct: number; total: number }>();
     for (const q of qs) {

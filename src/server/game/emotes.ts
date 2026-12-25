@@ -7,7 +7,7 @@ import { CATALOG } from "./content";
 import { getAvatar } from "./store";
 
 /** The emotes an achievement brings (the achievement's id). */
-export const EMOTE_ACHIEVEMENTS: Record<string, { name: string; achievement: string; how: string }> = {
+const EMOTE_ACHIEVEMENTS: Record<string, { name: string; achievement: string; how: string }> = {
   emote_heart: { name: "Heart", achievement: "first_boss", how: "Defeat your first boss" },
   emote_book: { name: "Lore Nod", achievement: "lorekeeper", how: "Find a bane on your own" },
   emote_crown: { name: "Crown", achievement: "boss_10", how: "Defeat 10 bosses" },

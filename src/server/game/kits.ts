@@ -4,24 +4,24 @@
 // Every rule below is keyed by ABILITY, not by champion, so a champion's passive learned by your hero plays the same.
 import type { Champion } from "./content";
 
-export const CUT_MULT = 2.5;
-export const ASHA_JAB_MULT = 0.8;
-export const WALL_TURNS = 2;
-export const BRAK_COMBO_CAP = 8;
-export const RUSH_PER_COMBO = 0.25;
-export const LIBRARY_MULT = 2.0;
-export const VANISH_BLOWS = 2;
-export const VANISH_MULT = 1.5;
-export const LAST_CHAPTER_HEARTS = 3;
+const CUT_MULT = 2.5;
+const ASHA_JAB_MULT = 0.8;
+const WALL_TURNS = 2;
+const BRAK_COMBO_CAP = 8;
+const RUSH_PER_COMBO = 0.25;
+const LIBRARY_MULT = 2.0;
+const VANISH_BLOWS = 2;
+const VANISH_MULT = 1.5;
+const LAST_CHAPTER_HEARTS = 3;
 
 export interface Kit { champion: Champion; passive_name: string; passive_text: string; ultimate_name: string; ultimate_text: string; weakness_name: string; weakness_text: string }
 
 // ── weaknesses (each champion's con, sized against its passive) ──────────────────────────────────────────────
-export const GLASS_EDGE_HEARTS = 1;        // Kaien: a wrong Heavy also costs a heart
-export const LONG_HAFT_EXTRA = 1;          // Asha: Heavy costs 1 more Focus
-export const FRAIL_HEARTS = 2;             // Mira: 2 fewer hearts
-export const LIGHT_BLADES_HEAVY = 1.5;     // Vex: Heavy hits x1.5 (not x1.8)
-export const HEAVY_PLATE_CHARGE = 0.8;     // Thorne: the ultimate charges 20% slower
+const GLASS_EDGE_HEARTS = 1;        // Kaien: a wrong Heavy also costs a heart
+const LONG_HAFT_EXTRA = 1;          // Asha: Heavy costs 1 more Focus
+const FRAIL_HEARTS = 2;             // Mira: 2 fewer hearts
+const LIGHT_BLADES_HEAVY = 1.5;     // Vex: Heavy hits x1.5 (not x1.8)
+const HEAVY_PLATE_CHARGE = 0.8;     // Thorne: the ultimate charges 20% slower
 
 export const KITS: Record<Champion, Kit> = {
   kaien: { champion: "kaien", passive_name: "Riposte", passive_text: "A right Guard against a blow hits back for half a Strike.",
@@ -49,10 +49,10 @@ export const KITS: Record<Champion, Kit> = {
  * ultimate animations, and a finisher on the KO (Stage C1). The perks are deliberately small.
  */
 export const SIGNATURE_RIPOSTE = 0.75;
-export const SIGNATURE_JAB = 0.9;
-export const SIGNATURE_HEAVY = 1.1;
-export const SIGNATURE_METER = 5;
-export const SIGNATURE_DODGE = 0.05;
+const SIGNATURE_JAB = 0.9;
+const SIGNATURE_HEAVY = 1.1;
+const SIGNATURE_METER = 5;
+const SIGNATURE_DODGE = 0.05;
 export interface Signature { weapon: string; perk_name: string; perk_text: string; finisher: string }
 export const SIGNATURES: Record<Champion, Signature> = {
   kaien: { weapon: "mastery_kaien_weapon", perk_name: "Edge of the Ninth Page", perk_text: `Riposte hits back for ${SIGNATURE_RIPOSTE * 100}% of a Strike (not half).`, finisher: "Final Cut" },
@@ -66,7 +66,7 @@ export const hasSignature = (champion: string, equipped: Record<string, string |
   !!SIGNATURES[champion as Champion] && equipped.weapon === SIGNATURES[champion as Champion].weapon;
 
 export const LEVEL_XP = [0, 100, 250, 450, 700, 1000, 1350, 1750, 2200, 2700];
-export const MAX_LEVEL = LEVEL_XP.length;
+const MAX_LEVEL = LEVEL_XP.length;
 const MASTERY: [string, string, number][] = [["outfit", "armor", 3], ["head", "headgear", 6], ["weapon", "weapon", 10]];
 
 export const levelFor = (xp: number) => LEVEL_XP.reduce((lvl, need, i) => (xp >= need ? i + 1 : lvl), 1);
@@ -83,8 +83,8 @@ export type PerkId = "lucky_coin" | "scholar" | "combo_fuel" | "quick_hands" | "
 /** Skill-tree nodes: o = Offense, d = Defense, m = Mind; 1..6 top to bottom (build.ts has the tree itself). */
 export type NodeId = `${"o" | "d" | "m"}${1 | 2 | 3 | 4 | 5 | 6}`;
 
-export const OVERDRIVE_MULT = 1.6, OVERDRIVE_HITS = 2, DOME_BLOWS = 3, CLARITY_MULT = 1.5, RALLY_HEARTS = 2;
-export const SECOND_WIND_HEARTS = 2, FOCUS_FLOW_EVERY = 3, OPENING_MULT = 1.25, FINISHER_MULT = 1.2, FINISHER_BELOW = 0.25;
+const OVERDRIVE_MULT = 1.6, OVERDRIVE_HITS = 2, DOME_BLOWS = 3, CLARITY_MULT = 1.5, RALLY_HEARTS = 2;
+const SECOND_WIND_HEARTS = 2, FOCUS_FLOW_EVERY = 3, OPENING_MULT = 1.25, FINISHER_MULT = 1.2, FINISHER_BELOW = 0.25;
 
 const info = (name: string, text: string) => ({ name, text });
 export const PASSIVES: Record<PassiveId, { name: string; text: string }> = {
@@ -162,7 +162,7 @@ export const CHAMPION_KIT: Record<Champion, { passive: PassiveId; ultimate: Ulti
 };
 
 // ── the battle rules (port of kits.py prepare / settle / activate) ──────────────────────────────────────────
-export const DIFFICULTY_INDEX: Record<string, number> = { easy: 0, medium: 1, hard: 2, nightmare: 3 };
+const DIFFICULTY_INDEX: Record<string, number> = { easy: 0, medium: 1, hard: 2, nightmare: 3 };
 export const METER_MAX = 100;
 const METER_PER_RIGHT = 25, METER_STREAK_BONUS = 10, METER_STREAK_FROM = 3;
 const RIPOSTE_RATIO = 0.5;
@@ -173,7 +173,7 @@ const THORNE_DIVISOR = 3;
 const XP_PER_RIGHT = 10, XP_PER_WIN = 50;
 
 export class NotReady extends Error {}
-export class AlreadyActive extends Error {}
+class AlreadyActive extends Error {}
 
 /** The fight events champion challenges count. */
 export type FightStat = "riposte" | "right_jab" | "wall_blow" | "combo8" | "rush6" | "slip" | "right_block" | "ult_ko" | "spell" | "ultimate" | "heavy";
@@ -196,7 +196,7 @@ export interface KitState {
 }
 
 /** A kit's abilities, filling in the champion's own for fights saved before abilities were stored. */
-export function kitOf(s: KitState) {
+function kitOf(s: KitState) {
   const own = s.champion !== "hero" ? CHAMPION_KIT[s.champion] ?? CHAMPION_KIT.kaien : null;
   const style = s.style ?? own?.style;
   const weaknesses = s.weaknesses ?? (own ? [own.weakness] : []);
@@ -243,7 +243,7 @@ export function initHeroKit(b: { name: string; passive: PassiveId; ultimate: Ult
     weaknesses: [STYLES[b.style].weakness, ...b.weaknesses.filter((w) => w !== STYLES[b.style].weakness)] };
 }
 
-export const meterGain = (correct: boolean, combo: number) => (correct ? METER_PER_RIGHT + (combo >= METER_STREAK_FROM ? METER_STREAK_BONUS : 0) : 0);
+const meterGain = (correct: boolean, combo: number) => (correct ? METER_PER_RIGHT + (combo >= METER_STREAK_FROM ? METER_STREAK_BONUS : 0) : 0);
 /** How fast this kit's ultimate charges (Heavy Plate, Untrained, Slow Charge slow it). */
 export function chargeRate(s: KitState) {
   let r = 1;
@@ -258,8 +258,8 @@ export function charge(s: KitState, correct: boolean, combo: number): number {
   s.meter = (s.meter || 0) + gain;
   return gain;
 }
-export const ready = (s: KitState) => (s.meter || 0) >= METER_MAX;
-export const active = (s: KitState) => !!(s.armed || s.wall || s.vanish || s.fortress || s.overdrive || s.dome);
+const ready = (s: KitState) => (s.meter || 0) >= METER_MAX;
+const active = (s: KitState) => !!(s.armed || s.wall || s.vanish || s.fortress || s.overdrive || s.dome);
 
 export function activate(s: KitState) {
   if (!ready(s)) throw new NotReady();

@@ -15,6 +15,8 @@ import * as continueRoute from "@/app/api/v1/arena/battles/[id]/continue/route";
 import * as prepareRoute from "@/app/api/v1/arena/battles/[id]/prepare/route";
 import * as rearmRoute from "@/app/api/v1/arena/battles/[id]/rearm/route";
 import * as powerRoute from "@/app/api/v1/arena/power/route";
+import * as clockRoute from "@/app/api/v1/arena/clock/route";
+import * as hudRoute from "@/app/api/v1/hud/route";
 import * as pauseRoute from "@/app/api/v1/arena/battles/[id]/pause/route";
 import * as invasionRoute from "@/app/api/v1/arena/invasion/route";
 import * as focusRoute from "@/app/api/v1/focus-session/route";
@@ -36,7 +38,7 @@ import { setMailerForTests } from "../context";
 import { setEnvForTests, settleBackground, trackBackgroundForTests } from "../env";
 import { setSearchForTests } from "../search";
 import { setLlmFactoryForTests, type ChatMessage } from "../ai/run";
-import { type Browser, fakeMailer, json, SETTINGS } from "../test/auth-helpers";
+import { Browser, fakeMailer, json, SETTINGS } from "../test/auth-helpers";
 import { localPlatform, type LocalPlatform } from "../test/platform";
 import { fakeEmbedder, fakeVectors } from "../test/search-fakes";
 import { AI_ENV, fakeLlms } from "../test/ai-fakes";
@@ -731,6 +733,41 @@ describe("a battle", () => {
     const r = await battles.POST(post(b, "/api/v1/arena/battles", { session_id: id, mode: "nemesis", difficulty: "easy" }));
     expect((await json(r)).error).toMatchObject({ code: "not_enough_data", details: { needed: 3 } });
     expect(await json(await weak.GET(b.request(`/api/v1/arena/weak-concepts?session_id=${id}`)))).toMatchObject({ nemesis_ready: false, missed_total: 0 });
+  });
+});
+
+describe("the relaxed clock (an accessibility setting)", () => {
+  it("is off until asked for; on, every answer clock runs half again as long, and speed still counts from the usual clock", async () => {
+    const b = await person(mail, "slow@example.com", "slowreader");
+    const id = await uploadPdf(b, "Bio.pdf", BIO);
+    expect((await json(await hudRoute.GET(b.request("/api/v1/hud")))).progress.relaxed_clock).toBe(false);
+    expect((await clockRoute.POST(post(b, "/api/v1/arena/clock", { relaxed: "yes" }))).status).toBe(400);
+    expect(await json(await clockRoute.POST(post(b, "/api/v1/arena/clock", { relaxed: true })))).toEqual({ ok: true, relaxed_clock: true });
+    expect((await json(await hudRoute.GET(b.request("/api/v1/hud")))).progress.relaxed_clock).toBe(true);
+
+    const s = await start(b, id);
+    const jab = await ask(b, s.battle_id, "jab");
+    expect(jab.question.time_limit).toBe(23);                                       // 15 s, half again
+    // answered at 20 s: past the usual 15, inside the relaxed clock. It counts, and earns no speed bonus.
+    await db().prepare("UPDATE arena_questions SET issued_at = ?, deadline_at = ? WHERE battle_id = ? AND seq = ?")
+      .bind(new Date(Date.now() - 20_000).toISOString(), new Date(Date.now() + 3_000).toISOString(), s.battle_id, jab.question.id).run();
+    const slow = await reply(b, s.battle_id, jab.question.id, "ATP");
+    expect(slow).toMatchObject({ correct: true, timed_out: false, points: 100 });  // an easy question's points, nothing for speed
+    const strike = await ask(b, s.battle_id, "strike");
+    expect(strike.question.time_limit).toBe(45);
+    const quick = await reply(b, s.battle_id, strike.question.id, "ATP");
+    expect(quick.points).toBeGreaterThan(200);                                      // answered at once: the full speed bonus, as ever
+
+    // a fight keeps the clock it started with; the next one follows the setting
+    await clockRoute.POST(post(b, "/api/v1/arena/clock", { relaxed: false }));
+    expect((await ask(b, s.battle_id, "strike")).question.time_limit).toBe(45);
+    await forfeit.POST(post(b, `/api/v1/arena/battles/${s.battle_id}/forfeit`), params({ id: s.battle_id }));
+    const next = await start(b, id);
+    expect((await ask(b, next.battle_id, "strike")).question.time_limit).toBe(30);
+  }, 60_000);
+
+  it("needs an account", async () => {
+    expect((await clockRoute.POST(post(new Browser(), "/api/v1/arena/clock", { relaxed: true }))).status).toBe(401);
   });
 });
 

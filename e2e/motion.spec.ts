@@ -47,7 +47,7 @@ test.describe("reduced motion", () => {
     });
   }
 
-  test("the same Hero screen does animate when motion is not reduced", async ({ page, browser }) => {
+  test("the same Hero screen does animate when motion is not reduced", async ({ browser }) => {
     const context = await browser.newContext({ reducedMotion: "no-preference" });
     const p = await context.newPage();
     await openPage(p, PAGES.find((x) => x.name === "play: champion")!);

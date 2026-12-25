@@ -12,8 +12,8 @@ import { TIER_OF, finishedTiers, tierFinished, type RecordRow } from "./tome";
 
 export type Unlock = { kind: "free" } | { kind: "tier"; tier: 1 | 2 | 3 | 4 } | { kind: "level"; level: number };
 
-export const THORNE_LEVEL = 25;
-export const UNLOCKS: Record<Champion, Unlock> = {
+const THORNE_LEVEL = 25;
+const UNLOCKS: Record<Champion, Unlock> = {
   kaien: { kind: "free" },
   asha: { kind: "tier", tier: 1 },
   brak: { kind: "tier", tier: 2 },

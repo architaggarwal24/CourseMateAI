@@ -22,12 +22,12 @@ import { finishedTiers, records } from "./tome";
 import { getProgress, nowIso, recordRewardEvent } from "./store";
 
 export const HERO_ID = "hero";
-export const MAX_HERO_LEVEL = 30;
+const MAX_HERO_LEVEL = 30;
 export const STUDY_SHARE = 0.25;
-export const MAX_PERKS = 3, MAX_EXTRA_WEAKNESSES = 2;
+const MAX_PERKS = 3, MAX_EXTRA_WEAKNESSES = 2;
 
 /** XP to go from `level` to the next: 80 + 40 x level. */
-export const heroLevelCost = (level: number) => 80 + 40 * level;
+const heroLevelCost = (level: number) => 80 + 40 * level;
 export function heroLevelFor(xp: number): { level: number; into: number; next: number | null } {
   let level = 1, left = Math.max(0, xp);
   while (level < MAX_HERO_LEVEL && left >= heroLevelCost(level)) { left -= heroLevelCost(level); level++; }
@@ -40,7 +40,7 @@ export const loadoutBudget = (level: number) => 6 + Math.floor(level / 3);
 export interface TreeNode { id: NodeId; branch: "o" | "d" | "m"; tier: number; name: string; text: string; ranks: number; unlocks?: string }
 const node = (id: NodeId, name: string, text: string, ranks = 1, unlocks?: string): TreeNode =>
   ({ id, branch: id[0] as TreeNode["branch"], tier: Number(id[1]), name, text, ranks, unlocks });
-export const TREE: TreeNode[] = [
+const TREE: TreeNode[] = [
   node("o1", "Sharpened", "Strike hits 5% harder per rank.", 2),
   node("o2", "Opening", "The first right answer of a fight hits x1.25."),
   node("o3", "Combo Fuel", "Unlocks the perk Combo Fuel.", 1, "perk:combo_fuel"),
@@ -80,7 +80,7 @@ export function treeProblem(tree: Tree, level: number): string | null {
   }
   return null;
 }
-export function cleanTree(raw: unknown): Tree {
+function cleanTree(raw: unknown): Tree {
   const out: Tree = {};
   if (!raw || typeof raw !== "object") return out;
   for (const n of TREE) { const r = Number((raw as Record<string, unknown>)[n.id] ?? 0); if (Number.isInteger(r) && r > 0) out[n.id] = Math.min(n.ranks, r); }
@@ -90,18 +90,18 @@ export function cleanTree(raw: unknown): Tree {
 // ── costs and sources ───────────────────────────────────────────────────────────────────────────────────────
 const CHAMPION_PASSIVES = new Set<PassiveId>(Object.values(CHAMPION_KIT).map((k) => k.passive));
 const CHAMPION_ULTIMATES = new Set<UltimateId>(Object.values(CHAMPION_KIT).map((k) => k.ultimate));
-export const passiveCost = (p: PassiveId) => (p === "second_wind" ? 2 : CHAMPION_PASSIVES.has(p) ? 4 : 3);
-export const ultimateCost = (u: UltimateId) => (u === "rally" ? 2 : CHAMPION_ULTIMATES.has(u) ? 5 : 4);
+const passiveCost = (p: PassiveId) => (p === "second_wind" ? 2 : CHAMPION_PASSIVES.has(p) ? 4 : 3);
+const ultimateCost = (u: UltimateId) => (u === "rally" ? 2 : CHAMPION_ULTIMATES.has(u) ? 5 : 4);
 
 /** Original styles and perks for sale (coins), and the player level each needs. */
-export const FOR_SALE: Record<string, { coins: number; level: number }> = {
+const FOR_SALE: Record<string, { coins: number; level: number }> = {
   "style:chain_whip": { coins: 1200, level: 12 },
   "perk:lucky_coin": { coins: 300, level: 5 },
   "perk:scholar": { coins: 300, level: 5 },
   "perk:quick_hands": { coins: 800, level: 8 },
 };
 /** Original styles earned in play: War Fan for finishing Bestiary tier II, Twin Kamas for 4 Trials of Iron. */
-export const TRIALS_FOR_KAMAS = 4;
+const TRIALS_FOR_KAMAS = 4;
 
 export interface Build { style: StyleId; passive: PassiveId; ultimate: UltimateId; perks: PerkId[]; weaknesses: WeaknessId[] }
 export const STARTER_BUILD: Build = { style: "apprentice", passive: "second_wind", ultimate: "rally", perks: [], weaknesses: [] };

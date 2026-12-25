@@ -13,8 +13,8 @@ export const DIFFICULTY_BLURB: Record<Difficulty, string> = {
   nightmare: "The toughest boss there is. Good luck.",
 };
 
-export type BattleStatus = "active" | "won" | "lost";
-export type BattleMode = "quick" | "nemesis" | "expedition";
+type BattleStatus = "active" | "won" | "lost";
+type BattleMode = "quick" | "nemesis" | "expedition";
 
 // ── Arena v2: moves, Focus, spells, boss intents ──────────────────────────────────────────────
 export const MOVES = ["strike", "jab", "heavy", "guard"] as const;
@@ -38,7 +38,7 @@ export const DAMAGING_INTENTS: readonly IntentKind[] = ["attack", "heavy", "grab
 /** Stage 3: what a boss's blow does to your champion besides hearts (server effects.ts). */
 export type EffectKind = "dot" | "clock" | "lock" | "silence" | "curse" | "weaken" | "blind" | "fog" | "shuffle" | "sap" | "drain";
 /** An effect a blow carries (telegraphed with it; it lands on a miss). */
-export interface IntentEffect { id: string; name: string; kind: EffectKind; text: string }
+interface IntentEffect { id: string; name: string; kind: EffectKind; text: string }
 /** An effect on your champion now, and how many more questions it lasts (`boss`: the creature's own, enraged). */
 export interface ActiveEffect { id: string; name: string; kind: EffectKind; turns: number; text: string; moves?: Move[]; boss?: boolean }
 
@@ -52,11 +52,11 @@ export interface Intent {
 }
 
 /** The creature's signature mechanic as the HUD shows it: its rule in one line and its counters. */
-export interface MechanicCounter { label: string; value?: number; max?: number; text?: string; hint?: string }
+interface MechanicCounter { label: string; value?: number; max?: number; text?: string; hint?: string }
 export interface MechanicHud { id: string; name: string; summary: string; counters: MechanicCounter[]; locked_moves: Move[] }
-export interface MechanicEvent { type: string; text: string; [key: string]: unknown }
+interface MechanicEvent { type: string; text: string; [key: string]: unknown }
 /** What the mechanic did on one answer. */
-export interface MechanicOutcome {
+interface MechanicOutcome {
   id: string; events: MechanicEvent[]; boss_healed: number; damage: number; hearts: number; focus: number; shield: number;
   illusion_picked: boolean; hud: MechanicHud | null;
 }
@@ -71,16 +71,16 @@ export interface KitHud {
   /** Fighting with the champion's own mastery weapon: its perk and the finisher that ends the fight. */
   signature?: { name: string; text: string; finisher: string } | null;
 }
-export interface KitOutcome { events: MechanicEvent[]; refund: number; hud: KitHud }
+interface KitOutcome { events: MechanicEvent[]; refund: number; hud: KitHud }
 /** XP the champion earned in a finished battle (and the mastery skins a level-up unlocked). */
-export interface ChampionXp {
+interface ChampionXp {
   id: string; xp_gained: number; xp: number; level: number; leveled_up: boolean; next_level_xp: number | null; unlocked: string[];
 }
 
-export interface Relic { id: string; name: string; description: string; rarity: "common" | "rare" | "epic" | "legendary" }
-export interface MissedConcept { concept: string; question: string; correct_answer: string; explanation?: string | null }
+interface Relic { id: string; name: string; description: string; rarity: "common" | "rare" | "epic" | "legendary" }
+interface MissedConcept { concept: string; question: string; correct_answer: string; explanation?: string | null }
 export type ItemId = "heal" | "fifty_fifty";
-export interface Stock { heal: number; fifty_fifty: number }
+interface Stock { heal: number; fifty_fifty: number }
 
 /** What the server tells us about the boss. Never anything that would give an answer away. */
 export interface BossProfile {
@@ -102,7 +102,7 @@ export interface BossProfile {
 }
 
 /** An award result as the reward service reports it (only the fields the result screen shows). */
-export interface AwardResult { ok?: boolean; xp?: number; coins?: number; [key: string]: unknown }
+interface AwardResult { ok?: boolean; xp?: number; coins?: number; [key: string]: unknown }
 export interface BattleRewards { arena_round_complete: AwardResult | null; boss_defeat: AwardResult | null }
 
 export interface BattleResult {
@@ -135,14 +135,14 @@ export interface BattleResult {
 }
 
 /** The fight's score card: points (speed included), the finisher, hearts left, combo, continues (each keeps 75%). */
-export interface ScoreCard {
+interface ScoreCard {
   points: number; speed: number; finisher: number; hearts: number; best_combo: number; best_level: number; specials: number;
   continues: number; total: number; rank: string;
 }
 export interface ContinueResponse { ok: boolean; continued: { by: "potion" | "coins"; continues: number }; battle: Battle; stock: { heal: number; fifty_fifty: number } }
 
-export type Mastery = "none" | "bronze" | "silver" | "gold";
-export interface BestiaryFight {
+type Mastery = "none" | "bronze" | "silver" | "gold";
+interface BestiaryFight {
   species: string; tier: number; won: boolean; first_win: boolean; flawless: boolean;
   mastery: Mastery; mastery_up: Mastery | null; tier_opened: number | null; tiers_finished?: number[]; rewards: { xp: number; coins: number };
 }
@@ -160,12 +160,12 @@ export interface BestiaryEntry {
   /** An open page's stat block (round 7): its blows, its special, how much tougher its tier is (HP and time). */
   stats?: { attacks: string[]; special: string; hp_scale: number; time_scale: number } | null;
 }
-export interface BestiaryTier { tier: number; name: string; open: boolean; beaten: number; total: number; opens_next_at: number | null }
+interface BestiaryTier { tier: number; name: string; open: boolean; beaten: number; total: number; opens_next_at: number | null }
 export interface BestiaryResponse { tiers: BestiaryTier[]; creatures: BestiaryEntry[] }
 export interface BestiaryPage extends BestiaryEntry { concepts: { concept: string; asked: number; right: number }[] }
 
 /** What the hero's gear adds to a fight (snapshot taken when the battle began; see backend/services/arena_service.py). */
-export interface Gear {
+interface Gear {
   items: Partial<Record<"weapon" | "armor" | "headgear" | "pet", string>>;
   damage_pct: number;
   hp: number;
@@ -349,19 +349,19 @@ export interface LeaderboardEntry {
 }
 
 // ── Concept mastery ──────────────────────────────────────────────────────────────────────────────────────────
-export interface WeakConcept { concept: string; seen: number; correct: number; misses: number; wrong_streak: number; last_wrong_at?: string | null; score: number }
+interface WeakConcept { concept: string; seen: number; correct: number; misses: number; wrong_streak: number; last_wrong_at?: string | null; score: number }
 export interface WeakConceptsResponse { concepts: WeakConcept[]; missed_total: number; nemesis_ready: boolean }
 
 // ── Expedition (roguelite run) ───────────────────────────────────────────────────────────────────────────────
 export type NodeKind = "battle" | "elite" | "nemesis" | "rest" | "shop" | "treasure" | "boss";
 export interface RunNode { id: string; layer: number; index: number; kind: NodeKind; edges: string[] }
-export interface RunMap { act: number; nodes: RunNode[]; boss: string }
-export interface ShopStockItem { id: string; kind: "relic" | "potion"; name: string; description: string; price: number; sold: boolean; rarity?: Relic["rarity"] }
-export type Pending =
+interface RunMap { act: number; nodes: RunNode[]; boss: string }
+interface ShopStockItem { id: string; kind: "relic" | "potion"; name: string; description: string; price: number; sold: boolean; rarity?: Relic["rarity"] }
+type Pending =
   | { kind: "rest"; node_id: string; heal: number; concepts: string[]; options: ("heal" | "study")[] }
   | { kind: "shop"; node_id: string; stock: ShopStockItem[] }
   | { kind: "relic"; node_id: string; options: string[]; relics: Relic[]; then?: "next_act" | null };
-export type RunStatus = "active" | "won" | "lost" | "abandoned";
+type RunStatus = "active" | "won" | "lost" | "abandoned";
 export interface Run {
   run_id: string; status: RunStatus; session_id: string; difficulty: Difficulty;
   act: number; acts_total: number; acts: { title: string; topic: string }[]; act_title: string;
@@ -374,12 +374,11 @@ export interface Run {
 export interface RunResponse { ok: boolean; resumed?: boolean; run: Run }
 export interface TravelResponse { ok: boolean; run: Run; node: RunNode; battle_id?: string; boss?: BossProfile; battle?: Battle; gained?: Record<string, unknown> }
 export interface ChooseResponse { ok: boolean; run: Run; outcome: Record<string, unknown> }
-export interface RunBoardEntry { rank: number; username: string; score: number; depth: number; act: number; status: RunStatus; difficulty: Difficulty; date?: string; is_me: boolean }
 
 // ── Stage 6: power level, Boss Rush and Survival ─────────────────────────────────────────────────────────────
 export type GauntletKind = "rush" | "survival";
 export interface GauntletChest { size: "chest" | "big"; coins: number; xp: number; at?: number; items: { id: string; name: string; kind: "potion" | "skin" }[] }
-export interface GauntletResult { status: "won" | "lost" | "abandoned"; stage: number; score: number; power: number; chests: number; accuracy: number }
+interface GauntletResult { status: "won" | "lost" | "abandoned"; stage: number; score: number; power: number; chests: number; accuracy: number }
 /** What a fight of the run did to it (on the battle's result). */
 export interface GauntletStep {
   gauntlet_id: string; kind: GauntletKind; stage: number; over: boolean; status: "active" | "won" | "lost";
@@ -388,13 +387,13 @@ export interface GauntletStep {
   next?: { species?: string; name?: string; difficulty?: string; power: number };
   next_chest_at?: number;
 }
-export interface RushBoss { species: string; name: string; difficulty: string; power: number; beaten: boolean }
+interface RushBoss { species: string; name: string; difficulty: string; power: number; beaten: boolean }
 export interface Gauntlet {
   gauntlet_id: string; kind: GauntletKind; status: "active" | "won" | "lost" | "abandoned"; topic: string; session_id: string; power: number; stage: number;
   hearts: number; max_hearts: number; battle_id: string | null; score: number; chests: GauntletChest[]; answered: number; correct: number;
   bosses_total?: number; plan?: RushBoss[]; next_power?: number; next_chest_at?: number; result?: GauntletResult;
 }
-export interface PowerLevel { power: number; from_score: number; from_hunts: number; best_scores: number[]; hunted: string[] }
+interface PowerLevel { power: number; from_score: number; from_hunts: number; best_scores: number[]; hunted: string[] }
 export interface PowerOverview {
   ok: boolean; power: PowerLevel;
   rush: { unlocked: boolean; hunted: number; need: number; bosses: { species: string; name: string }[]; wins: number; best: { stage: number; score: number } | null };

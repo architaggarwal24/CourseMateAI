@@ -2,7 +2,7 @@
 // (play theme: Quests, Arena, Bestiary, Champion), Account = profile, settings and history. One place for paths, so links and redirects agree.
 
 /** "overview" is a course's page (shown only when the workspace is on a course). */
-export const STUDY_TABS = ["chat", "quiz", "notes", "flashcards", "map", "review", "exam", "overview"] as const;
+const STUDY_TABS = ["chat", "quiz", "notes", "flashcards", "map", "review", "exam", "overview"] as const;
 export type StudyTab = (typeof STUDY_TABS)[number];
 export const DEFAULT_STUDY_TAB: StudyTab = "chat";
 
@@ -44,6 +44,9 @@ export const ROUTES = {
     `/study?tab=${tab}` +
     (documentId ? `&doc=${encodeURIComponent(documentId)}` : "") +
     (sessionId ? `&session=${encodeURIComponent(sessionId)}` : ""),
+  /** Chat opened with a question typed in for the student to send (Review hands over a card they keep forgetting). */
+  studyAsk: (documentId: string, question: string) =>
+    `/study?tab=chat&doc=${encodeURIComponent(documentId)}&ask=${encodeURIComponent(question)}`,
   /** A tool opened on one concept (the concept map's actions): the quiz / flashcards topic is filled in. */
   studyTopic: (tab: "quiz" | "flashcards", documentId: string, topic: string) =>
     `/study?tab=${tab}&doc=${encodeURIComponent(documentId)}&topic=${encodeURIComponent(topic)}`,
@@ -88,7 +91,7 @@ export function isChampionTab(value: string | undefined | null): value is Champi
 }
 
 /** The play paths (all in the Play theme, all under the play header). /hero is the old one: it only redirects. */
-export const PLAY_PATHS = ["/quests", "/arena", "/bestiary", "/champion", "/adventurer"] as const;
+const PLAY_PATHS = ["/quests", "/arena", "/bestiary", "/champion", "/adventurer"] as const;
 
 /**
  * An old /hero?tab=<tab>&... link and where it lives now: the tab picks the page (an unknown or missing tab was the

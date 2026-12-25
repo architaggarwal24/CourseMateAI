@@ -15,7 +15,7 @@ import { and, asc, count, desc, eq, gte, isNull, ne, sql } from "drizzle-orm";
 import * as insight from "./insight";
 import { background } from "../env";
 import type { RequestContext } from "../context";
-import { arenaBattles, arenaGauntlets, arenaPersonalBests, arenaQuestions, arenaScores, championProgress, courseDocuments, courses, documents, user as userTable } from "../db/schema";
+import { arenaBattles, arenaGauntlets, arenaPersonalBests, arenaQuestions, arenaScores, championProgress, courseDocuments, courses, documents, user as userTable, userProgress } from "../db/schema";
 import { HttpError } from "../http";
 import type { Caller } from "../ai/run";
 import { record as recordMastery } from "../study/mastery";
@@ -34,8 +34,8 @@ import * as kits from "./kits";
 import * as effects from "./effects";
 import { DAMAGING_KINDS, forBoss, illusionOption, key as mkey, Turn } from "./mechanics";
 import { award, activeBuffs, checkAchievements, consumeCharge } from "./progression";
-import { consumeInventory, getAvatar, inventory, modifyAvatar, recordRewardEvent, type Player } from "./store";
-import { BATCH_SIZE, BOSS_DEFEAT_DIFFICULTY, COMBO_DAMAGE_STEP, COMBO_METER_STEP, COMBO_SPECIAL_MULT, CONTINUE_GRACE_MS, CONTINUE_SECONDS, DAMAGE_CAP, DEADLINE_GRACE_MS, DEFAULT_MOVE, FIFTY_ITEM, FINALE_PCT, FINALE_RECOVER_PCT, FINALE_SECONDS, FINISHER_POINTS, FOCUS_CAP, FOCUS_CRYSTAL_START, HEAL_ITEM, HEART_POINTS, HP_PACING, INSIGHT_FOCUS, INTERRUPTING, J, LOW_WATER, MAX_ANSWERS, MAX_BATCHES_PER_PHASE, MAX_CONTINUES, MOVES, PHOENIX_HEARTS, PLAYER_MAX_HP, POINTS, PREPARED, ROUND_SIZE, SPELLS, TIER_ORDER, TIMEWARP_SECONDS, VAMPIRIC_COMBO, boardKey, comboLevel, continueCoins, err, finisherFor, gearFor, gradeFor, heavyCost, isComboSpecial, isWeakness, iso, lockedMoves, mechanicHud, moveCost, nextIntentFor, normTopic, questionLimit, relicsOf, scoreRank, scoreTotal, shuffle, timeLimit, titleCase, weekStart, type Row, type QRow } from "./arena-rules";
+import { consumeInventory, getAvatar, getProgress, inventory, modifyAvatar, recordRewardEvent, type Player } from "./store";
+import { BATCH_SIZE, BOSS_DEFEAT_DIFFICULTY, COMBO_DAMAGE_STEP, COMBO_METER_STEP, COMBO_SPECIAL_MULT, CONTINUE_GRACE_MS, CONTINUE_SECONDS, DAMAGE_CAP, DEADLINE_GRACE_MS, DEFAULT_MOVE, FIFTY_ITEM, FINALE_PCT, FINALE_RECOVER_PCT, FINISHER_POINTS, FOCUS_CAP, FOCUS_CRYSTAL_START, HEAL_ITEM, HEART_POINTS, HP_PACING, INSIGHT_FOCUS, INTERRUPTING, J, LOW_WATER, MAX_ANSWERS, MAX_BATCHES_PER_PHASE, MAX_CONTINUES, MOVES, PHOENIX_HEARTS, PLAYER_MAX_HP, POINTS, PREPARED, ROUND_SIZE, SPELLS, TIER_ORDER, TIMEWARP_SECONDS, VAMPIRIC_COMBO, boardKey, comboLevel, continueCoins, err, finisherFor, gearFor, gradeFor, heavyCost, isComboSpecial, isWeakness, iso, lockedMoves, mechanicHud, moveCost, nextIntentFor, normTopic, paceOf, finaleSeconds, RELAXED_PACE, questionLimit, relicsOf, scoreRank, scoreTotal, shuffle, timeLimit, titleCase, weekStart, type Row, type QRow } from "./arena-rules";
 // the rules live in ./arena-rules.ts; what callers imported from here still comes from here
 export { INSIGHT_FOCUS, PLAYER_MAX_HP, DAMAGE_CAP, PREPARED, MOVES, FOCUS_CAP, comboLevel, isComboSpecial, FINALE_PCT, MAX_CONTINUES, CONTINUE_SECONDS, CONTINUE_COINS, continueCoins, scoreRank, normTopic, gradeFor, gearFor, weekStart } from "./arena-rules";
 
@@ -201,6 +201,19 @@ export async function rearm(ctx: RequestContext, userId: number, battleId: strin
   throw err("battle_busy", "The fight changed while your champion was being set. Try again.");
 }
 
+/** Accessibility: whether this player asked for the relaxed clock (user_progress.relaxed_clock). */
+export async function relaxedClock(ctx: RequestContext, userId: number): Promise<boolean> {
+  const row = await ctx.db.select({ on: userProgress.relaxedClock }).from(userProgress).where(eq(userProgress.userId, userId)).get();
+  return !!row?.on;
+}
+/** Turn the relaxed clock on or off: fights made from now on follow it. */
+export async function setRelaxedClock(ctx: RequestContext, userId: number, on: unknown) {
+  if (typeof on !== "boolean") throw new HttpError(400, "invalid_input", "Say whether the relaxed clock is on: true or false.");
+  await getProgress(ctx, userId);                                           // (makes the player's row on a first visit)
+  await ctx.db.update(userProgress).set({ relaxedClock: on ? 1 : 0 }).where(eq(userProgress.userId, userId));
+  return { ok: true, relaxed_clock: on };
+}
+
 export async function createBattle(ctx: RequestContext, userId: number, o: {
   sessionId: string; docHash: string; topic: string; difficulty: string; boss: Boss; mode?: string; runId?: string | null;
   hearts?: number | null; maxHearts?: number | null; mods?: Record<string, unknown>; hpScale?: number; targets?: string[] | null; focusCap?: number;
@@ -220,6 +233,9 @@ export async function createBattle(ctx: RequestContext, userId: number, o: {
   Object.assign(mods, { aegis_used: false, hourglass_used: false });
   // two worlds, Stage 5: full Insight (from studying) gives this fight an edge, once: +1 Focus and a free 50/50
   if (await insight.takeInsight(ctx, userId)) mods.insight = { fifty: true };
+  // accessibility: the player's relaxed clock (Hero settings) is fixed for this fight as it is made
+  delete mods.pace;
+  if (await relaxedClock(ctx, userId)) mods.pace = RELAXED_PACE;
   boss.mods = mods;
   if (o.targets?.length) boss.target_concepts = [...o.targets];
   const open = openingFor(boss, mods, o.focusCap ?? FOCUS_CAP);
@@ -436,7 +452,7 @@ async function issueNext(ctx: RequestContext, battleId: string, userId: number, 
   }
   const now = new Date();
   const finale = !!boss.finale?.armed;
-  const seconds = finale ? Math.min(FINALE_SECONDS, timeLimit(boss, move)) : timeLimit(boss, move) + (boss.mount === "bird" && b.answered === 0 ? 3 : 0);
+  const seconds = finale ? Math.min(finaleSeconds(boss), timeLimit(boss, move)) : timeLimit(boss, move) + (boss.mount === "bird" && b.answered === 0 ? 3 : 0);
   if (finale) { boss.finale.seq = q.seq; bossChanged = true; }
   const took = await ctx.db.update(arenaQuestions).set({ status: "issued", optionsJson: JSON.stringify(options), issuedAt: iso(now), deadlineAt: iso(new Date(now.getTime() + seconds * 1000)), move })
     .where(and(eq(arenaQuestions.battleId, battleId), eq(arenaQuestions.seq, q.seq), eq(arenaQuestions.status, "queued"))).returning({ s: arenaQuestions.seq }).all();
@@ -546,7 +562,8 @@ async function resolve(ctx: RequestContext, player: Player, b: Row, q: QRow, pic
   const limit = Math.max(1, questionLimit(boss, q));
   const turn = new Turn({
     difficulty: b.difficulty, boss, state: mstate, intent, move, correct, timedOut, turn: b.answered + 1, combo: correct ? b.combo + 1 : 0,
-    conceptKey: mkey(question.concept), spentRatio: Math.min(1, Math.max(0, (Date.now() - Date.parse(q.issuedAt!)) / 1000 / limit)),
+    // (how much of the usual clock was spent: a relaxed clock gives more time, never more speed bonus)
+    conceptKey: mkey(question.concept), spentRatio: Math.min(1, Math.max(0, (Date.now() - Date.parse(q.issuedAt!)) / 1000 / (limit / paceOf(boss)))),
     illusionPicked: picked !== null && illusion.seq === q.seq && picked === illusion.option, poolConcepts: mech ? await poolConcepts(ctx, battleId) : [],
   });
   if (mech) mech.prepare(turn);
@@ -704,7 +721,7 @@ async function resolve(ctx: RequestContext, player: Player, b: Row, q: QRow, pic
   const answered = b.answered + 1;
   const continues = Number(boss.continues ?? 0);
   const knockedDown = playerHp <= 0 && boss.current_hp > 0 && answered < MAX_ANSWERS && continues < MAX_CONTINUES;
-  if (knockedDown) boss.down = { at: iso(), deadline: iso(new Date(Date.now() + CONTINUE_SECONDS * 1000)) };
+  if (knockedDown) boss.down = { at: iso(), deadline: iso(new Date(Date.now() + CONTINUE_SECONDS * paceOf(boss) * 1000)) };
   score.total = scoreTotal(boss, boss.current_hp <= 0 ? playerHp : 0);
   const over = !knockedDown && (boss.current_hp <= 0 || playerHp <= 0 || answered >= MAX_ANSWERS);
   const nextIntent = over ? null : nextIntentFor(boss, b.difficulty, answered + 1);
@@ -793,7 +810,7 @@ async function heroXp(ctx: RequestContext, userId: number, b: Row, won: boolean)
 
 /** What other players may see of a battle's topic. Nemesis, Invasion and Season topics are built from the player's own
  *  missed and studied concepts, so the weekly board shows only the mode's name for them (security audit run 2). */
-export function publicTopic(mode: string | null | undefined, topic: string): string {
+function publicTopic(mode: string | null | undefined, topic: string): string {
   if (mode === "nemesis" || mode === "invasion" || mode === "season") return topic.split(":")[0].trim() || titleCase(mode);
   return topic;
 }
@@ -1017,7 +1034,7 @@ export async function useUltimate(ctx: RequestContext, player: Player, battleId:
 }
 
 // ── the pause menu (the two worlds, Stage 3): Esc in the Hero world pauses a fight ───────────────────────────────
-export const MAX_PAUSES = 3;
+const MAX_PAUSES = 3;
 /** While paused the question's clock is parked this far ahead (a pause left open longer runs out after all). */
 const PAUSE_HOLD_MS = 10 * 60 * 1000;
 

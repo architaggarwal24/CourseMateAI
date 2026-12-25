@@ -2,7 +2,7 @@
 // comparison keys, answer matching, and tolerant JSON extraction from a model's answer.
 import { HttpError } from "../http";
 
-export const MAX_TOPIC_CHARS = 200;
+const MAX_TOPIC_CHARS = 200;
 
 /** Normalised text: lower case, every run of non-word characters one space. Duplicate checks and keys. */
 export const questionKey = (text: string) => String(text ?? "").toLowerCase().replace(/[^\p{L}\p{N}_]+/gu, " ").trim();
@@ -59,7 +59,7 @@ function rawDecode(text: string): unknown {
 }
 
 /** A response cut off mid-way: drop the unfinished tail and close what is still open. Null when nothing is left. */
-export function closeOpenStructures(text: string): string | null {
+function closeOpenStructures(text: string): string | null {
   const stack: string[] = [];
   let inString = false, escaped = false;
   let lastSafe: [number, string] | null = null;
@@ -76,8 +76,8 @@ export function closeOpenStructures(text: string): string | null {
     else if (ch === "}" || ch === "]") {
       if (!stack.length) return null;
       stack.pop();
-      if (stack.length) lastSafe = [i + 1, [...stack].reverse().join("")];
-    } else if (ch === "," && stack.length) lastSafe = [i, [...stack].reverse().join("")];
+      if (stack.length) lastSafe = [i + 1, stack.toReversed().join("")];
+    } else if (ch === "," && stack.length) lastSafe = [i, stack.toReversed().join("")];
   }
   if (!stack.length) return text;
   if (!lastSafe) return null;

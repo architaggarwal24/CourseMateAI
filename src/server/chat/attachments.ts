@@ -3,15 +3,15 @@
 // injection guard), like the course passages. Nothing is stored: they are for this question only.
 import { HttpError } from "../http";
 
-export const MAX_ATTACHMENTS = 5;
-export const MAX_TEXT_CHARS = 40_000;
-export const MAX_TOTAL_TEXT_CHARS = 120_000;
+const MAX_ATTACHMENTS = 5;
+const MAX_TEXT_CHARS = 40_000;
+const MAX_TOTAL_TEXT_CHARS = 120_000;
 /** Base64 of a picture shrunk to 1,600 px is well under 2 MB; this allows for a large PNG kept as it is. */
 export const MAX_IMAGE_BASE64 = 4_000_000;
 export const IMAGE_MIMES = ["image/jpeg", "image/png", "image/webp"] as const;
 
-export interface ImageIn { name: string; mime: string; data: string }
-export interface TextIn { name: string; text: string }
+interface ImageIn { name: string; mime: string; data: string }
+interface TextIn { name: string; text: string }
 export interface Attached { images: ImageIn[]; texts: TextIn[] }
 
 const bad = (message: string) => new HttpError(400, "invalid_input", message, null, { field: "attachments" });

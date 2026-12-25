@@ -14,7 +14,7 @@ interface Props {
 
 /** A script that failed to download (offline, or a deploy replaced it). React keeps the failed import, so trying
  *  again in place fails the same way: the page has to load again. */
-export const isChunkError = (e: unknown) =>
+const isChunkError = (e: unknown) =>
   e instanceof Error && /ChunkLoadError|Loading (?:CSS )?chunk|dynamically imported module|Importing a module script failed/i.test(`${e.name} ${e.message}`);
 
 interface State {

@@ -5,7 +5,6 @@ import type { components } from "@/lib/api/generated/schema";
 
 export type Exam = components["schemas"]["Exam"];
 export type ExamQuestion = components["schemas"]["ExamQuestion"];
-export type ExamResult = components["schemas"]["ExamResult"];
 export type ExamOptions = components["schemas"]["ExamOptionsResponse"];
 export type ExamDifficulty = "easy" | "medium" | "hard" | "mixed";
 export type ExamSummary = {

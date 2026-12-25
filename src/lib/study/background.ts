@@ -47,8 +47,6 @@ export function clearJob(tool: string, scope: string | undefined) {
   if (jobs.get(key)?.status !== "running") jobs.set(key, undefined);
 }
 
-export const isRunning = (tool: string, scope: string | undefined) => jobs.get(jobKey(tool, scope))?.status === "running";
-
 /**
  * Start a job: `work` makes the thing and saves it (History + memory), answering its session id. Errors go to
  * `onError` (the usual error toast, with a retry). When nobody is watching at the end, `ready` says so in a toast.

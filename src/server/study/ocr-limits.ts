@@ -13,7 +13,7 @@ export const OCR_PAGES_DAY: Record<Tier, number> = { apprentice: 10, scholar: 50
 function nextDay(now: Date) { return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString(); }
 
 /** Today's OCR pages, and the cap (null: no cap, the owner). */
-export async function ocrToday(db: Db, who: { id: number; owner: boolean; tier: Tier }, now = new Date()) {
+async function ocrToday(db: Db, who: { id: number; owner: boolean; tier: Tier }, now = new Date()) {
   const row = await db.select({ n: usageDaily.ocrPages }).from(usageDaily).where(and(eq(usageDaily.userId, who.id), eq(usageDaily.day, dayOf(now)))).get();
   return { used: row?.n ?? 0, allowed: who.owner ? null : OCR_PAGES_DAY[who.tier] };
 }

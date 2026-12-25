@@ -12,10 +12,10 @@ import { aiUsage, appSettings, usageDaily } from "../db/schema";
 import { limits, nowIso, planLimit, type Tier } from "../account/plans";
 import type { Job, Target } from "./models";
 
-export const ESTIMATE: [number, number] = [1, 4];
-export const DEFAULT_CAP_USD = 2;
+const ESTIMATE: [number, number] = [1, 4];
+const DEFAULT_CAP_USD = 2;
 export const CAP_KEY = "ai_daily_cap_usd";
-export const DEFAULT_CAP_CEILING_USD = 20;
+const DEFAULT_CAP_CEILING_USD = 20;
 
 type Env = Record<string, string | undefined>;
 
@@ -73,10 +73,6 @@ export function recordCallQueries(db: Db, call: { userId: number; target: Target
   ] as const;
 }
 
-export async function recordCall(db: Db, call: Parameters<typeof recordCallQueries>[1], now = new Date()) {
-  await db.batch([...recordCallQueries(db, call, now)]);
-}
-
 /** The cost report's row for a model: one more call, its tokens and its cost. */
 function modelUsageQuery(db: Db, call: { target: Target; job: Job; tokensIn: number; tokensOut: number; fallback: boolean }, day: string) {
   const cost = costMicroUsd(call.target.provider, call.target.model, call.tokensIn, call.tokensOut);
@@ -99,10 +95,6 @@ function modelUsageQuery(db: Db, call: { target: Target; job: Job; tokensIn: num
  */
 export function recordAnonymousCallQuery(db: Db, call: { target: Target; job: Job; tokensIn: number; tokensOut: number; fallback: boolean }, now = new Date()) {
   return modelUsageQuery(db, { ...call, tokensIn: Math.max(0, Math.round(call.tokensIn)), tokensOut: Math.max(0, Math.round(call.tokensOut)) }, dayOf(now));
-}
-
-export async function recordAnonymousCall(db: Db, call: Parameters<typeof recordAnonymousCallQuery>[1], now = new Date()) {
-  await recordAnonymousCallQuery(db, call, now);
 }
 
 export async function usedToday(db: Db, userId: number, now = new Date()) {
@@ -204,7 +196,7 @@ export async function spendToday(db: Db, now = new Date()): Promise<number> {
   return Number(row?.micro ?? 0) / 1e6;
 }
 
-export async function isCapped(db: Db, now = new Date()): Promise<boolean> {
+async function isCapped(db: Db, now = new Date()): Promise<boolean> {
   return (await spendToday(db, now)) >= (await capUsd(db));
 }
 

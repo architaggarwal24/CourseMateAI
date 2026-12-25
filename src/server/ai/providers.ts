@@ -221,7 +221,7 @@ function claude(t: Target, fetchImpl: typeof fetch): Llm {
   };
 }
 
-export const OLLAMA_CLOUD_BASE = "https://ollama.com/v1";
+const OLLAMA_CLOUD_BASE = "https://ollama.com/v1";
 /** A cloud model's API name: "gpt-oss:120b-cloud" / "gemma4:cloud" style names from the Ollama app work too. */
 export function ollamaCloudModel(name: string): string {
   return name.trim().replace(/:cloud$/i, "").replace(/-cloud$/i, "");

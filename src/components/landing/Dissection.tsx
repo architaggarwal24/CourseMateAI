@@ -12,7 +12,7 @@ import { PhoneCutout } from "./HeroStage";
 export interface Chapter { title: string; text: string }
 
 /** Where each chapter's part sits on the phone picture, in percent of the phone (the 390 x 844 screen). */
-export const PARTS = [
+const PARTS = [
   { label: "the answer's sources", left: 3, top: 50.3, width: 70, height: 11.2 },
   { label: "the Quiz me mode", left: 61.5, top: 75.9, width: 27.4, height: 5.2 },
   { label: "the champion", left: 58, top: -21, width: 38, height: 21 },

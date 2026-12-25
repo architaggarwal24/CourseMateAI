@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import type { RequestContext } from "../context";
 import { userAchievements } from "../db/schema";
 import { HttpError } from "../http";
-import { ACHIEVEMENTS, CHAMPIONS, DEFAULT_CHAMPION, LOADOUT_SLOTS, achievementRow, isChampion, isFighter, xpProgress, type Fighter } from "./content";
+import { ACHIEVEMENTS, CHAMPIONS, DEFAULT_CHAMPION, LOADOUT_SLOTS, achievementRow, isFighter, xpProgress, type Fighter } from "./content";
 import { canEquipInSlot, EQUIP_SLOTS, masteryChampion } from "./items";
 import { KITS, LEVEL_XP, SIGNATURES, hasSignature, masteryUnlocks, nextLevelXp } from "./kits";
 import * as roster from "./roster";

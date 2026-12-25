@@ -220,7 +220,7 @@ test("two worlds: Study's portal opens the Hero world, whose own panel holds the
   await page.goto("/today");
   const main = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
   await expect(main.getByRole("group", { name: "Play" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Enter the Hero world" }).click();
+  await page.getByRole("link", { name: "Enter the Hero world" }).first().click();   // a room has two ways in: the dock, and the champion on the desk
   await expect(page).toHaveURL(/\/arena$/);
   await expect(page.locator(".app-shell")).toHaveAttribute("data-world", "hero");
   const status = page.getByRole("region", { name: "Hero status" }).filter({ visible: true });
@@ -267,7 +267,7 @@ test("the portal: pixel blocks cover the crossing, it's announced, and each worl
   await expect(page.locator(".app-shell")).toHaveAttribute("data-world", "study");
   // back through: the Hero world opens on the page you left
   const toHero = phone ? page.getByRole("navigation", { name: "Main" }).filter({ visible: true }).getByRole("link", { name: /enter the Hero world/ })
-    : page.getByRole("link", { name: "Enter the Hero world" });
+    : page.getByRole("link", { name: "Enter the Hero world" }).first();
   await toHero.click();
   await expect(page).toHaveURL(/\/champion\?tab=shop$/);
   await expect(page.getByRole("status").filter({ hasText: "Entered the Hero world" })).toBeAttached();

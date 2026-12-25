@@ -8,6 +8,7 @@ import { setLook, type Look } from "@/lib/look";
 import { ROUTES } from "@/lib/routes";
 import { withViewTransition } from "@/components/fx/view-transition";
 import "./look-switch.css";
+import { arrowStep } from "@/lib/keys";
 
 /** Each look drawn small: its colours are named in look-switch.css. */
 const PREVIEW: Record<Look, React.ReactNode> = {
@@ -55,7 +56,7 @@ export default function LookSwitch() {
   };
   const choose = (value: Look) => { if (value !== look) withViewTransition(() => setLook(value)); };
   const onKey = (e: KeyboardEvent, i: number) => {
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    const step = arrowStep(e.key);
     if (!step) return;
     e.preventDefault();
     const next = (i + step + OPTIONS.length) % OPTIONS.length;

@@ -39,7 +39,7 @@ export interface ChampionProgress {
   unlock?: ChampionUnlock;
 }
 
-export interface ChampionUnlock {
+interface ChampionUnlock {
   unlocked: boolean; source: string | null; celebrated: boolean; how: string; have: number; need: number;
   reward: { xp: number; coins: number };
 }

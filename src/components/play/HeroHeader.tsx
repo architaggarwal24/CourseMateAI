@@ -28,7 +28,7 @@ export default function HeroHeader() {
   const previewId = useHeroStore((s) => s.previewId);
   const setPreview = useHeroStore((s) => s.setPreview);
 
-  const { hero, petId, petStage } = useChampionLook({ preview: true });
+  const { hero, petId } = useChampionLook({ preview: true });
   const pct = Math.min(100, Math.round((xpInto / Math.max(xpToNext, 1)) * 100));
   const previewItem = previewId ? shop?.items.find((i) => i.id === previewId && isWearable(i)) : undefined;
   const petName = petId ? shop?.items.find((i) => i.id === petId)?.name : undefined;

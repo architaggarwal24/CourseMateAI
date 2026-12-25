@@ -55,7 +55,7 @@ describe("script rules", () => {
   });
   it("the pages are served as built, never rendered again with other scripts", () => {
     expect(readFileSync(join(root, "open-next.config.ts"), "utf8")).toMatch(/incrementalCache: staticAssetsIncrementalCache/);
-    expect(JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts.build).toBe("next build && node scripts/csp.mjs");
+    expect(JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts.build).toMatch(/^next build && .*node scripts\/csp\.mjs$/);   // the rules are written last, into the finished build
   });
   it("cf:build puts the built pages where the Worker looks for them, and everything that deploys builds with it", () => {
     dir = mkdtempSync(join(tmpdir(), "csp-"));

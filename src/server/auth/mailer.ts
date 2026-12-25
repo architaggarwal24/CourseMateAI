@@ -29,7 +29,7 @@ export interface MailerEnv {
 }
 
 /** How long one email may take to hand over to Resend. */
-export const SEND_TIMEOUT_MS = 10_000;
+const SEND_TIMEOUT_MS = 10_000;
 
 export function createMailer(env: MailerEnv, fetchImpl: typeof fetch = fetch, log: (line: string) => void = logs.info): Mailer {
   const from = (env.EMAIL_FROM || "").trim();

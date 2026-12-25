@@ -41,7 +41,7 @@ export interface AuthSettings extends MailerEnv {
 export const USERNAME_RE = /^[a-zA-Z0-9_.-]+$/;
 
 /** The owner's address, lower-case ("" when OWNER_EMAIL isn't set). */
-export function ownerEmail(settings: AuthSettings): string {
+function ownerEmail(settings: AuthSettings): string {
   return (settings.OWNER_EMAIL || "").trim().toLowerCase();
 }
 
@@ -73,9 +73,6 @@ export const CAPTCHA_PATHS = [
   // every other door that mails a code to an address an anonymous caller names (audit run 3)
   "/email-otp/send-verification-otp", "/send-verification-email",
 ];
-
-export type SocialProvider = "google" | "github";
-export const SOCIAL_PROVIDERS: readonly SocialProvider[] = ["google", "github"];
 
 /**
  * The sign-in providers that are set up, and how an existing account with the same email is treated:
@@ -111,7 +108,7 @@ export function secretFrom(settings: AuthSettings): string {
 }
 
 /** A free username from an email (for Google and GitHub sign-ups): its letters before the @, and a number if taken. */
-export function usernameFromEmail(email: string, suffix: number): string {
+function usernameFromEmail(email: string, suffix: number): string {
   const base = email.split("@")[0].replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 24) || "student";
   const padded = base.length < 3 ? `${base}${"xyz".slice(base.length)}` : base;
   return suffix ? `${padded}${suffix}` : padded;

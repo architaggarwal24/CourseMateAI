@@ -137,7 +137,7 @@ test("Settings switches the look at once, keeps it, and saving the text size doe
   await page.goto("/account/settings");
   const looks = page.getByRole("radiogroup", { name: "Look" });
   await expect(looks.getByRole("radio", { name: /^Lamplight/ })).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("button", { name: "Apply Appearance" }).click();
+  await page.getByRole("button", { name: "Apply appearance" }).click();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cmai_appearance")!))).toMatchObject({ look: "lamplight", theme: "dark", accent: "teal", fontSize: "normal" });
   await looks.getByRole("radio", { name: /^Lamplight/ }).focus();
   await page.keyboard.press("ArrowLeft");

@@ -25,8 +25,8 @@ import { pageLabel } from "@/lib/study/formats";
 
 const player = (u: CurrentUser) => ({ id: u.id, tz: u.row.timezone ?? null });
 
-export const QUESTION_TYPES = ["MCQ", "True/False", "Mixed"] as const;
-export const DIFFICULTIES = ["easy", "medium", "hard", "mixed"] as const;
+const QUESTION_TYPES = ["MCQ", "True/False", "Mixed"] as const;
+const DIFFICULTIES = ["easy", "medium", "hard", "mixed"] as const;
 const BATCH_SIZE = 5;
 const MAX_BATCHES = 6;
 const MAX_CONCURRENT = 3;
@@ -64,7 +64,7 @@ function firstReal(results: PromiseSettledResult<unknown>[], message: string): H
 // ── quiz ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const passageLabel = (p: Found["passages"][number]) => pageLabel(p.documentName, p.page);
 /** The passages numbered, so a question can say which one its answer comes from. */
-export function numberedPassages(found: Pick<Found, "passages">, maxChars = 12_000): string {
+function numberedPassages(found: Pick<Found, "passages">, maxChars = 12_000): string {
   let out = "";
   found.passages.forEach((p, i) => {
     const block = `[${i + 1}] (${passageLabel(p)})\n${p.text}\n\n`;
@@ -78,7 +78,7 @@ export function numberedPassages(found: Pick<Found, "passages">, maxChars = 12_0
  * disagrees with, or that it finds unsupported or ambiguous, is dropped. If the check itself fails, the questions
  * stand (they were written from the same passages).
  */
-export async function checkQuiz(ctx: RequestContext, caller: Caller, questions: QuizQuestion[], context: string): Promise<{ kept: QuizQuestion[]; dropped: number; checked: boolean }> {
+async function checkQuiz(ctx: RequestContext, caller: Caller, questions: QuizQuestion[], context: string): Promise<{ kept: QuizQuestion[]; dropped: number; checked: boolean }> {
   if (!questions.length) return { kept: questions, dropped: 0, checked: false };
   const asked = questions.map((q, i) => ({ id: i + 1, question: q.question, options: q.options }));
   type Verdict = { id: number; answer: string; supported: boolean };
@@ -112,7 +112,7 @@ export async function checkQuiz(ctx: RequestContext, caller: Caller, questions: 
  * later quiz on the topic may need no AI call at all. Batches run in parallel; a failed one is skipped. Each
  * question remembers where its answer is ("Bio.pdf · p.2"), then the whole set is checked (checkQuiz).
  */
-export async function writeQuiz(ctx: RequestContext, caller: Caller, found: Pick<Found, "passages">, n: number, type: string, difficulty = "mixed"): Promise<QuizQuestion[]> {
+async function writeQuiz(ctx: RequestContext, caller: Caller, found: Pick<Found, "passages">, n: number, type: string, difficulty = "mixed"): Promise<QuizQuestion[]> {
   const sizes: number[] = [];
   const want = Math.min(Math.ceil(n / BATCH_SIZE) * BATCH_SIZE, BATCH_SIZE * MAX_BATCHES);
   for (let left = want; left > 0 && sizes.length < MAX_BATCHES; left -= sizes.at(-1)!) sizes.push(Math.min(left, BATCH_SIZE));
@@ -147,7 +147,7 @@ async function takeFromBank(ctx: RequestContext, userId: number, docHash: string
     eq(quizBank.userId, userId), eq(quizBank.docHash, docHash), eq(quizBank.topicKey, topicKey(topic)),
     eq(quizBank.questionType, type), eq(quizBank.served, false))).orderBy(quizBank.id).all();
   if (rows.length < n) return null;
-  const picked = [...rows].sort(() => Math.random() - 0.5).slice(0, n).sort((a, b) => a.id - b.id);
+  const picked = rows.toSorted(() => Math.random() - 0.5).slice(0, n).sort((a, b) => a.id - b.id);
   for (const r of picked) await ctx.db.update(quizBank).set({ served: true }).where(eq(quizBank.id, r.id));
   return picked.map((r) => JSON.parse(r.q) as QuizQuestion);
 }
@@ -261,8 +261,8 @@ async function missedOf(ctx: RequestContext, quiz: Awaited<ReturnType<typeof own
 /** "Retry the ones I missed": a new quiz of a finished quiz's wrong answers, options in a new order. No AI call. */
 /** How many quizzes one account keeps, and how many may wait unfinished (audit run 3: a retry costs no AI call, so
  *  without a ceiling a script could fill the database with copies; the run 2 ceilings in ./review.ts, for quizzes). */
-export const MAX_QUIZZES = 5000;
-export const MAX_OPEN_QUIZZES = 50;
+const MAX_QUIZZES = 5000;
+const MAX_OPEN_QUIZZES = 50;
 
 export async function retryQuiz(ctx: RequestContext, user: CurrentUser, body: Body) {
   const quiz = await ownQuiz(ctx, user.id, body.quiz_id);

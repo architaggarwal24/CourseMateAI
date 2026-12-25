@@ -126,7 +126,7 @@ export const FURY: Readonly<Record<string, { name: string; mult: number; text: s
   simurgh: { name: "Wings of the World", mult: 2, hits: 2, text: "a hurricane of feathers" },
   jormungandr: { name: "World Ending", mult: 2, hits: 2, text: "the World Serpent crashes down" },
 };
-export const FURY_EVERY = 3;
+const FURY_EVERY = 3;
 
 const ALL = new Map<string, EffectDef>([...POOL, ...Object.values(UNIQUE).flat()].map((e) => [e.id, e]));
 export const effectById = (id: unknown): EffectDef | undefined => ALL.get(String(id ?? ""));
@@ -136,7 +136,7 @@ const species = (boss: Boss) => String(boss.species ?? "");
 export function drawPool(rng: Rng = Math.random): string[] {
   const n = rng() < 0.5 ? 2 : 3;
   const out: EffectDef[] = [];
-  for (const e of [...POOL].sort(() => rng() - 0.5)) {
+  for (const e of POOL.toSorted(() => rng() - 0.5)) {
     if (out.length >= n) break;
     if (!out.some((o) => o.kind === e.kind)) out.push(e);
   }

@@ -8,7 +8,7 @@ import { describeError, withoutActions, type ErrorActionKind } from "@/lib/api/e
 import Button from "./Button";
 import { ErrorActions } from "./ErrorState";
 
-export type ToastKind = "success" | "error" | "info";
+type ToastKind = "success" | "error" | "info";
 
 export interface ToastOptions {
   /** Replaces the default status icon (an emoji, usually). */

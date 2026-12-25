@@ -8,11 +8,11 @@ import { HttpError } from "../http";
 import { CATALOG } from "./content";
 import { addInventory, getAvatar, getProgress, localDate, modifyAvatar, recordRewardEvent, type Player } from "./store";
 
-export const CHEST_POTIONS = ["potion_health_small", "fifty_fifty"];
-export const POTION_CHANCE = 0.4;
-export const SKIN_CHANCE = 0.08;
-export const STREAK_STEP = 0.1;
-export const STREAK_MAX = 1;
+const CHEST_POTIONS = ["potion_health_small", "fifty_fifty"];
+const POTION_CHANCE = 0.4;
+const SKIN_CHANCE = 0.08;
+const STREAK_STEP = 0.1;
+const STREAK_MAX = 1;
 
 const prevDay = (day: string) => { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 
@@ -75,7 +75,7 @@ export async function openChest(ctx: RequestContext, p: Player, rng: () => numbe
 
 // ── Boss Rush / Survival chests (Stage 6) ────────────────────────────────────────────────────────────────────
 export type GauntletChestSize = "chest" | "big";
-export const GAUNTLET_CHEST = {
+const GAUNTLET_CHEST = {
   chest: { coins: 80, perLevel: 3, xp: 60, potions: 1, potionChance: 0.6, skinChance: 0.06 },
   big: { coins: 300, perLevel: 10, xp: 200, potions: 2, potionChance: 1, skinChance: 0.35 },
 } as const;

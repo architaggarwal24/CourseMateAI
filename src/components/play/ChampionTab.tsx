@@ -15,7 +15,7 @@ import { useChampionLook } from "@/components/champion/useChampionLook";
 import { Badge, Button, ButtonLink } from "@/components/ui";
 import { useAuth } from "@/contexts/AuthContext";
 import { useHUDStore } from "@/hooks/useHUD";
-import { ownedItems, useHeroStore, type ShopItem } from "@/hooks/useHero";
+import { ownedItems, useHeroStore } from "@/hooks/useHero";
 import type { AnimName } from "@/lib/pixel/heroes";
 import { RARITY_LABEL, rarityClass, rarityOf } from "@/lib/game/rarity";
 import { ROUTES } from "@/lib/routes";
@@ -23,9 +23,10 @@ import { cn } from "@/lib/utils";
 import "@/components/arena/pixel/pixel.css";
 import "@/components/champion/champion.css";
 import PixelLoader from "./PixelLoader";
+import { arrowStep } from "@/lib/keys";
 
 /** The skin slots, in the order they are listed. */
-export const SKIN_SLOTS = [
+const SKIN_SLOTS = [
   { key: "armor", label: "Outfit", Icon: Shield },
   { key: "headgear", label: "Head piece", Icon: Crown },
   { key: "weapon", label: "Weapon finish", Icon: Swords },
@@ -65,7 +66,7 @@ function ChampionStage() {
             tabIndex={anim === a.id ? 0 : -1}
             onClick={() => setAnim(a.id)}
             onKeyDown={(e) => {
-              const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+              const d = arrowStep(e.key);
               if (!d) return;
               e.preventDefault();
               const i = ANIMS.findIndex((x) => x.id === anim);

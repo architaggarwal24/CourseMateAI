@@ -6,7 +6,7 @@ import { useLiteMode } from "@/hooks/useLiteMode";
 
 export type Burst = "common" | "rare" | "epic" | "legendary";
 /** How much confetti each rarity throws, and in which colours (the last ones are coins). */
-export const BURSTS: Record<Burst, { pieces: number; colors: string[] }> = {
+const BURSTS: Record<Burst, { pieces: number; colors: string[] }> = {
   common: { pieces: 70, colors: ["#b0b0b0", "#ffffff", "#f5b942", "#8a9df2"] },
   rare: { pieces: 110, colors: ["#6db3ff", "#ffffff", "#f5b942", "#3550c8"] },
   epic: { pieces: 160, colors: ["#c79bff", "#ffffff", "#f5b942", "#7c3aed", "#6db3ff"] },

@@ -230,7 +230,7 @@ function Ritual({ kind, reduce, onDone }: { kind: "burn" | "seal"; reduce: boole
     <div className="tome-wax" aria-hidden="true"><span className="tome-wax__half" data-half="l" /><span className="tome-wax__half" data-half="r" /></div>
   );
 }
-export const RITUAL_MS = { burn: 2300, seal: 1700 } as const;
+const RITUAL_MS = { burn: 2300, seal: 1700 } as const;
 
 function TextPage({ c, page, champion }: { c: BestiaryEntry; page: BestiaryPage | null; champion: string }) {
   const text = PAGES[c.species];
@@ -298,7 +298,7 @@ function EndPage() {
 export const TURN_MS = 760;
 export const STACK_GAP = 70;
 /** A jump of many pages is shown as a stack of at most this many leaves turning together. */
-export const STACK_MAX = 5;
+const STACK_MAX = 5;
 /** Vertical strips per leaf: each bends a little more than the one before, so the page curves. */
 const STRIPS = 10;
 /** How much a leaf bends at the height of its turn (degrees, spread over its strips). */

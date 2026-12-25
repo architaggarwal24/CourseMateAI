@@ -13,7 +13,7 @@ export type Usage = components["schemas"]["UsageResponse"] & {
   ocr?: { used: number; allowed: number | null; resets_at: string };
 };
 
-export interface ManaPack { id: "small" | "medium" | "large"; name: string; inr: number; mana: number }
+interface ManaPack { id: "small" | "medium" | "large"; name: string; inr: number; mana: number }
 export interface ManaInfo { balance: number; can_buy: boolean; payments_enabled: boolean; packs: ManaPack[] }
 export type Tier = "apprentice" | "scholar" | "sage" | "archmage";
 export const TIERS: Tier[] = ["apprentice", "scholar", "sage", "archmage"];

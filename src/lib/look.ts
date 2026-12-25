@@ -7,7 +7,7 @@
 //                                      (Lamplight, and Custom unless its layout is "tiles")
 import { areaOf } from "./routes";
 
-export const LOOKS = ["current", "lamplight", "custom"] as const;
+const LOOKS = ["current", "lamplight", "custom"] as const;
 export type Look = (typeof LOOKS)[number];
 
 /** Somebody who never chose and is new here gets Lamplight; anyone who already uses the app keeps Current (below). */

@@ -316,7 +316,7 @@ These are as of 2026; check them on cloudflare.com.
 - **Free plan:**
   - 100,000 Worker requests a day.
   - 10 ms of CPU per request. Waiting on AI providers doesn't count as CPU. Heavy steps (PDF parsing, embedding) are designed for this in Stage 4.2.
-  - A 3 MB (gzip) Worker. CourseMate's was 1.3 MB at 4.0 and 2.3 MB at 4.1. The later stages will probably go over 3 MB, which means Workers Paid (10 MB).
+  - A 3 MB (gzip) Worker. CourseMate's is 2.44 MB (December 2026). `npm run build` runs `scripts/dedupe-chunks.mjs`, which stops the same server chunk being bundled twice (that alone was 450 KB). Past 3 MB means Workers Paid (10 MB).
   - If the logs show error 1102 (CPU exceeded), switch to Workers Paid.
 - **Workers Paid (about $5 a month):** 10 million requests a month included, up to 5 minutes of CPU per request, Queues and Durable Objects.
 - **D1:** 5 GB on the free plan; one primary database (set to Asia-Pacific).

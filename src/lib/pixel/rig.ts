@@ -544,7 +544,7 @@ export function drawHeroHead(b: PixelBuffer, k: Skeleton, pose: Pose, look: Huma
  * A head piece around a head of radius `r` centred on `c` (the face looks toward +x). `onHood`: the wearer's own
  * hood is the outline of the head (Mira), so bands and crowns sit on the hood, a little bigger and higher.
  */
-export function drawHeadPiece(b: PixelBuffer, c: Pt, r: number, s: number, sway: number, p: HeadPiece, onHood = false) {
+function drawHeadPiece(b: PixelBuffer, c: Pt, r: number, s: number, sway: number, p: HeadPiece, onHood = false) {
   const [cx, cy] = c;
   const R = onHood ? r * 1.22 : r;
   const oy = onHood ? -r * 0.18 : 0;

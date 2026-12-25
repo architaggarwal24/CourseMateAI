@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/errors";
 import { useHeroStore } from "@/hooks/useHero";
+import { useHUDStore } from "@/hooks/useHUD";
 import { useChampion } from "@/hooks/useChampion";
 import {
   castSpell, castUltimate, tauntBoss, fetchActiveBattle, fetchBattle, fetchQuestion, forfeitBattle, startBattle, submitAnswer, consumeItem as postItem,
@@ -38,8 +39,8 @@ import type {
  * Opening the arena asks the server for the battle in progress, so a refresh, a new tab or a restart resumes it.
  */
 
-export type ArenaPhase = "loading" | "summon" | "starting" | "select" | "versus" | "fight" | "result";
-export type ArenaStage = "choosing" | "fetching" | "asking" | "answering" | "feedback" | "failed"
+type ArenaPhase = "loading" | "summon" | "starting" | "select" | "versus" | "fight" | "result";
+type ArenaStage = "choosing" | "fetching" | "asking" | "answering" | "feedback" | "failed"
   // Stage 4: knocked down: CONTINUE? (a potion, coins, or give up)
   | "down"
   // two worlds, Stage 3: paused from the pause menu (the question hidden, its clock stopped on the server)
@@ -47,11 +48,25 @@ export type ArenaStage = "choosing" | "fetching" | "asking" | "answering" | "fee
 export type SummonMode = "quick" | "nemesis" | "invasion" | "season";
 
 /** The server gives a late answer this long (after the clock reaches zero) before it counts the question as missed. */
-export const DEADLINE_GRACE_MS = 3000;
+const DEADLINE_GRACE_MS = 3000;
 /** How long a verdict stays before moving on: short for a right answer, long enough to read the right one after a
  *  miss (hovering or focusing it holds it), and the last one ("over") leaves time for the finisher to play.
  *  Enter or Space moves on at once. */
 export const AUTO_ADVANCE_MS = { correct: 1300, wrong: 4500, over: 6000 } as const;
+type Verdict = { correct: boolean; correct_answer?: string | null; explanation?: string | null };
+/**
+ * How long a verdict stays before the fight moves on by itself. A hit keeps the fight moving. A miss is where the
+ * learning is (the right answer and why), so it stays for as long as its words take to read: two seconds to find it,
+ * then about three words a second, 20 seconds at most. A phone cannot hover to hold it, so the time has to be enough.
+ */
+export function verdictMs(r: Verdict, over: boolean): number {
+  if (over) return AUTO_ADVANCE_MS.over;
+  if (r.correct) return AUTO_ADVANCE_MS.correct;
+  const words = `${r.correct_answer ?? ""} ${r.explanation ?? ""}`.split(/\s+/).filter(Boolean).length;
+  return Math.min(20_000, Math.max(AUTO_ADVANCE_MS.wrong, 2000 + words * 330));
+}
+/** With the relaxed clock on (an accessibility setting), a miss waits for the player: they read it at their own pace. */
+const waitsForPlayer = (r: Verdict, over: boolean) => !over && !r.correct && useHUDStore.getState().relaxedClock;
 const SESSION_KEY = "cmai_arena_session";
 
 export interface ArenaState {
@@ -434,7 +449,7 @@ export function useArenaBattle({ autoResume = true, documentId }: { autoResume?:
       patch({
         battle: r.battle, outcome: r, stage: "feedback", deadline: null, ultimateCast: null, tauntCast: null,
         rewards: r.rewards ?? r.battle.rewards ?? null,
-        advanceAt: Date.now() + (over ? AUTO_ADVANCE_MS.over : r.correct ? AUTO_ADVANCE_MS.correct : AUTO_ADVANCE_MS.wrong),
+        advanceAt: waitsForPlayer(r, over) ? null : Date.now() + verdictMs(r, over),
       });
       if (over) refreshGame();
     } catch (e) {
@@ -458,8 +473,8 @@ export function useArenaBattle({ autoResume = true, documentId }: { autoResume?:
 
   /** Hold the verdict on screen (the player is reading it); `false` lets it move on again shortly. */
   const holdVerdict = useCallback((hold: boolean) => {
-    const { stage, advanceAt, battle } = latest.current;
-    if (stage !== "feedback") return;
+    const { stage, advanceAt, battle, outcome } = latest.current;
+    if (stage !== "feedback" || (outcome && waitsForPlayer(outcome, battle?.status !== "active"))) return;
     if (hold && advanceAt !== null) patch({ advanceAt: null });
     // the battle's last verdict waits long enough for the KO (and a finisher) to finish playing
     else if (!hold && advanceAt === null) patch({ advanceAt: Date.now() + (battle && battle.status !== "active" ? AUTO_ADVANCE_MS.over : AUTO_ADVANCE_MS.correct) });

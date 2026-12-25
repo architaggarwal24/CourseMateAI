@@ -121,7 +121,7 @@ function paragraphText(p: Element): string {
   return /^(heading|title)/i.test(style) && out.trim() ? `# ${out.trim()}` : out;
 }
 
-export function docxParagraphs(documentXml: string): string[] {
+function docxParagraphs(documentXml: string): string[] {
   const body = all(xml(documentXml), "body")[0];
   if (!body) return [];
   const out: string[] = [];
@@ -139,7 +139,7 @@ export function docxParagraphs(documentXml: string): string[] {
 }
 
 // ── PowerPoint ─────────────────────────────────────────────────────────────────────────────────────────────────
-export function slideText(slideXml: string): string {
+function slideText(slideXml: string): string {
   return all(xml(slideXml), "p").map((p) => all(p, "t").map((t) => t.textContent ?? "").join("")).map(tidy).filter(Boolean).join("\n");
 }
 
@@ -158,11 +158,11 @@ function relTargets(relsXml: string): { type: string; target: string; id: string
 }
 
 // ── Excel ──────────────────────────────────────────────────────────────────────────────────────────────────────
-export function sharedStrings(stringsXml: string): string[] {
+function sharedStrings(stringsXml: string): string[] {
   return all(xml(stringsXml), "si").map((si) => all(si, "t").map((t) => t.textContent ?? "").join(""));
 }
 
-export function sheetRows(sheetXml: string, strings: string[]): string[] {
+function sheetRows(sheetXml: string, strings: string[]): string[] {
   return all(xml(sheetXml), "row").map((row) => all(row, "c").map((c) => {
     const type = c.getAttribute("t");
     if (type === "inlineStr") return all(c, "t").map((t) => t.textContent ?? "").join("");

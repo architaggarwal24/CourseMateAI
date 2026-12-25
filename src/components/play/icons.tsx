@@ -1,7 +1,7 @@
 import { Award, Crown, FlaskConical, MessageSquare, PawPrint, Shield, Swords, type IconType, Gem } from "@/components/ui/icons";
 
 /** The shop's categories as icons (the shop data carries emoji; the screens draw these instead). */
-export const CATEGORY_ICON: Record<string, IconType> = {
+const CATEGORY_ICON: Record<string, IconType> = {
   headgear: Crown, armor: Shield, weapon: Swords, pet: PawPrint, potion: FlaskConical, title: Award, special: Gem, emote: MessageSquare,
 };
 export const INVENTORY_TAB_ICON: Record<string, IconType> = { equipment: Swords, pets: PawPrint, consumables: FlaskConical, titles: Award, emotes: MessageSquare };

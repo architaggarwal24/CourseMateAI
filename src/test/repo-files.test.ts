@@ -57,7 +57,7 @@ function filesIn(dir: string): string[] {
 }
 const topLevel = (dir: string) => readdirSync(join(root, dir)).filter((n) => !statSync(join(root, dir, n)).isDirectory());
 
-// The layout (docs/coursemateai-context.md "Project layout"; scripts/restructure.mjs made it)
+// The layout (docs/coursemateai-context.md "Project layout")
 describe("the project layout", () => {
   it("no component sits loose at the top of src/components: each is in its feature's folder", () => {
     expect(topLevel("src/components")).toEqual([]);

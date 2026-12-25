@@ -17,9 +17,9 @@ import { useCeremonyQueue } from "./ceremony-queue";
 
 const KEY = (uid: string) => `cmai_level_seen:${uid}`;
 /** The coins a level-up pays (server rewards.json level_up_bonus_coins_per_level). */
-export const LEVEL_BONUS_PER_LEVEL = 50;
+const LEVEL_BONUS_PER_LEVEL = 50;
 /** How long the full-screen LEVEL UP holds before the window (any key or tap skips it). */
-export const FANFARE_MS = 1800;
+const FANFARE_MS = 1800;
 
 function seen(uid: string): number | null {
   try { const v = localStorage.getItem(KEY(uid)); return v ? Number(v) : null; } catch { return null; }

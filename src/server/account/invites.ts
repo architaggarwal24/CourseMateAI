@@ -12,7 +12,7 @@ const CODE_RE = /^[A-Z0-9][A-Z0-9-]{3,39}$/;
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";          // no 0/O, 1/I
 const DAY = 86_400_000;
 
-export function normaliseCode(code: string): string {
+function normaliseCode(code: string): string {
   return (code || "").replace(/\s+/g, "").toUpperCase();
 }
 
@@ -71,7 +71,7 @@ export async function clearPlan(db: Db, userId: number): Promise<void> {
   forgetTier(db, userId);
 }
 
-export async function validateInvite(db: Db, code: string, now = new Date()): Promise<InviteRow> {
+async function validateInvite(db: Db, code: string, now = new Date()): Promise<InviteRow> {
   const row = code ? await db.select().from(inviteCodes).where(eq(inviteCodes.code, normaliseCode(code))).get() : undefined;
   if (!row || row.revoked) throw invalid();
   if (row.expiresAt && new Date(row.expiresAt) <= now) throw invalid("That invite code has expired.");

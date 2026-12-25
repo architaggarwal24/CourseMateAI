@@ -12,9 +12,9 @@ import { HttpError } from "../http";
 import { limits, nowIso, planLimit, requireFeature, tierFor } from "../account/plans";
 
 export { MAX_COURSES };
-export const MAX_DOCUMENTS = MAX_COURSE_DOCUMENTS;
+const MAX_DOCUMENTS = MAX_COURSE_DOCUMENTS;
 /** The course someone's PDFs from before courses were for everyone are gathered into. */
-export const FIRST_COURSE_NAME = "My PDFs";
+const FIRST_COURSE_NAME = "My PDFs";
 const MAX_NAME = 80;
 const MAX_DESCRIPTION = 500;
 
@@ -32,7 +32,7 @@ function cleanDescription(d: unknown): string | null {
   return String(d ?? "").trim().slice(0, MAX_DESCRIPTION) || null;
 }
 
-export async function gate(ctx: RequestContext, user: CurrentUser) {
+async function gate(ctx: RequestContext, user: CurrentUser) {
   const tier = await tierFor(ctx.db, user);
   requireFeature(tier, "courses");
   return tier;
@@ -56,7 +56,7 @@ async function ownedDocuments(ctx: RequestContext, user: CurrentUser, ids: unkno
   return list;
 }
 
-export async function publicCourse(ctx: RequestContext, c: typeof courses.$inferSelect) {
+async function publicCourse(ctx: RequestContext, c: typeof courses.$inferSelect) {
   const members = await courseMembers(ctx, c.id);
   return {
     id: c.id, name: c.name, description: c.description, created_at: c.createdAt, updated_at: c.updatedAt,

@@ -3,7 +3,7 @@
 // sharp enough to read.
 export const IMAGE_MAX_PX = 1600;
 
-export class ImageReadError extends Error {}
+class ImageReadError extends Error {}
 
 export interface ShrunkImage { mime: string; data: string; preview: string }
 

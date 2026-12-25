@@ -27,6 +27,7 @@ test.describe("360px: room for the content", () => {
   test.beforeEach(({}, info) => { test.skip(info.project.name !== "mobile-360", "phone-width checks"); });
 
   test("Today opens on the day's work: Review is on the first screen, above the Hero world's news", async ({ page }) => {
+    test.skip(process.env.E2E_LOOK === "lamplight", "the Current look's Today; a room opens on its wall and desk");
     await openPage(page, PAGES.find((p) => p.name === "today")!);
     const review = (await page.getByRole("region", { name: "Review" }).boundingBox())!;
     expect(review.y).toBeLessThan(260);

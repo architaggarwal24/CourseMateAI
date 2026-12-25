@@ -4,7 +4,7 @@
 // Grades: 1 Again, 2 Hard, 3 Good, 4 Easy. New cards per (UTC) day are limited; a learning card due within
 // LEARN_AHEAD shows now, so a session can finish. A grade names the card's `reps` as the client saw it: a double
 // submit is refused with 409 review_stale instead of counting twice.
-import { and, count, desc, eq, gt, inArray, isNull, lte, min, sql, sum } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull, lte, sql, sum } from "drizzle-orm";
 import { createEmptyCard, fsrs, generatorParameters, type Card, type Grade, type State } from "ts-fsrs";
 import type { CurrentUser, RequestContext } from "../context";
 import { conceptMastery, courses, documents, missedQuestions, reviewItems, reviewLogs } from "../db/schema";
@@ -14,25 +14,25 @@ import { courseMembers } from "./documents";
 import { hasFeature } from "./plan";
 
 
-export const NEW_PER_DAY = 20;
+const NEW_PER_DAY = 20;
 // How much study history one account may keep (security audit run 2, deferred unit): flashcard grades and answers
 // can come from the client at up to 120 a minute, so without a ceiling one account could fill the database. A real
 // student stays far below these; past one, new cards and concepts are simply not added (existing ones still update),
 // and grading stops for the day.
-export const MAX_REVIEW_ITEMS = 5000;
+const MAX_REVIEW_ITEMS = 5000;
 export const MAX_CONCEPTS = 5000;
 export const MAX_MISSED_QUESTIONS = 5000;
-export const MAX_GRADES_PER_DAY = 1000;
+const MAX_GRADES_PER_DAY = 1000;
 
 /** Whether `userId` has fewer than `cap` rows in `table` (every table here is indexed by user first). */
 export async function hasRoom(ctx: RequestContext, table: typeof reviewItems | typeof conceptMastery | typeof missedQuestions, userId: number, cap: number) {
   const r = await ctx.db.select({ n: count() }).from(table).where(eq(table.userId, userId)).get();
   return Number(r?.n ?? 0) < cap;
 }
-export const LEARN_AHEAD_MS = 20 * 60_000;
+const LEARN_AHEAD_MS = 20 * 60_000;
 export const MAX_CARDS_PER_ADD = 100;
 const MAX_FRONT = 2000, MAX_BACK = 1000, MAX_EXPLANATION = 2000, MAX_CONCEPT = 200;
-export const SOURCES = ["flashcard", "arena", "quiz", "exam"] as const;
+const SOURCES = ["flashcard", "arena", "quiz", "exam"] as const;
 export type Source = (typeof SOURCES)[number];
 const STATE_NAMES: Record<number, string> = { 1: "learning", 2: "review", 3: "relearning" };
 
@@ -40,7 +40,7 @@ const scheduler = fsrs(generatorParameters({ enable_fuzz: true }));
 const preview = fsrs(generatorParameters({ enable_fuzz: false }));
 
 type Row = typeof reviewItems.$inferSelect;
-export const itemKey = (front: string) => questionKey(front).slice(0, 500);
+const itemKey = (front: string) => questionKey(front).slice(0, 500);
 export const conceptKey = (concept: unknown) => questionKey(String(concept ?? "")).slice(0, MAX_CONCEPT);
 const today = (now: Date) => stamp(now).slice(0, 10);
 
@@ -161,7 +161,7 @@ export async function queue(ctx: RequestContext, userId: number, { limit = 20, h
   return publicItems(ctx, userId, [...picked, ...fresh].slice(0, n), now);
 }
 
-export async function stats(ctx: RequestContext, userId: number, now = new Date()) {
+async function stats(ctx: RequestContext, userId: number, now = new Date()) {
   const t = stamp(now);
   const learnBy = stamp(new Date(now.getTime() + LEARN_AHEAD_MS));
   const n = (cond: ReturnType<typeof sql>) => sql<number>`COALESCE(SUM(CASE WHEN ${cond} THEN 1 ELSE 0 END), 0)`;

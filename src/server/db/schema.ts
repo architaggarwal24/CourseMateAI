@@ -477,6 +477,8 @@ export const userProgress = sqliteTable("user_progress", {
   nightmareBossesDefeated: integer("nightmare_bosses_defeated").notNull().default(0),
   /** Two worlds, Stage 5: Insight (0-100), filled by studying; full, it gives your next fight an edge. */
   insight: integer("insight").notNull().default(0),
+  /** Accessibility: 1 = every answer clock in the arena runs half again as long (arena-rules.ts RELAXED_PACE). */
+  relaxedClock: integer("relaxed_clock").notNull().default(0),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });

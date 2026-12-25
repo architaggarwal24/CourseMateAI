@@ -4,7 +4,7 @@ import { api } from "@/lib/api/client";
 import type {
   ContinueResponse,
   ActiveBattle, AnswerResponse, BattleGetResponse, ChooseResponse, CreateResponse, Difficulty, ForfeitResponse, ItemId,
-  ItemResponse, LeaderboardResponse, Move, QuestionResponse, Run, RunBoardEntry, RunResponse, Spell, SpellResponse,
+  ItemResponse, LeaderboardResponse, Move, QuestionResponse, Run, RunResponse, Spell, SpellResponse,
   TravelResponse, UltimateResponse, WeakConceptsResponse, BestiaryPage, BestiaryResponse, TauntResponse, EmoteEntry,
   Gauntlet, GauntletFightResponse, GauntletKind, PowerOverview, Battle, InvasionInfo, SeasonInfo, AdventurerCardData,
 } from "./types";
@@ -72,10 +72,6 @@ export async function abandonRun(runId: string): Promise<RunResponse> {
   const { data } = await api.POST("/arena/runs/{run_id}/abandon", { params: { path: { run_id: runId } } });
   return as<RunResponse>(data);
 }
-export async function fetchRunBoard(scope: "document" | "global", sessionId?: string): Promise<RunBoardEntry[]> {
-  const { data } = await api.GET("/arena/runs/leaderboard", { params: { query: { scope, ...(sessionId ? { session_id: sessionId } : {}) } as never } });
-  return as<{ entries: RunBoardEntry[] }>(data).entries ?? [];
-}
 
 /** The battle in progress (on this document when `sessionId` is given, otherwise the newest one), or null. */
 export async function fetchActiveBattle(sessionId?: string): Promise<ActiveBattle | null> {
@@ -127,6 +123,8 @@ async function postJson<T>(path: string, body: unknown = {}): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** Accessibility: half again as long on every answer clock, in fights made from now on. Kept with the account. */
+export const setRelaxedClock = (relaxed: boolean) => postJson<{ ok: boolean; relaxed_clock: boolean }>("/arena/clock", { relaxed });
 /** Taunt the boss (once a fight): it rages, the ultimate charges +50, the win pays +25% (409 taunt_used). */
 export const tauntBoss = (battleId: string) => postJson<TauntResponse>(`/arena/battles/${encodeURIComponent(battleId)}/taunt`);
 /** CONTINUE after a knock-down (Stage 4): a health potion or coins (402 not_enough_coins, 409 no_continues / not_down). */
@@ -158,7 +156,6 @@ export const startGauntlet = (kind: GauntletKind, sessionId: string, topic: stri
 export const fetchGauntlet = (id: string) => getJson<{ ok: boolean; gauntlet: Gauntlet }>(`/arena/gauntlets/${encodeURIComponent(id)}`);
 /** The next fight after a win (hearts carried over); deferred like the first. */
 export const nextGauntlet = (id: string) => postJson<GauntletFightResponse>(`/arena/gauntlets/${encodeURIComponent(id)}/next`);
-export const abandonGauntlet = (id: string) => postJson<{ ok: boolean; gauntlet: Gauntlet }>(`/arena/gauntlets/${encodeURIComponent(id)}/abandon`);
 /** Every victory emote and whether the player has it. */
 export const fetchEmotes = () => getJson<{ emotes: EmoteEntry[] }>("/emotes");
 

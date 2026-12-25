@@ -8,7 +8,7 @@ import { BREAK_MS, FOCUS_MS } from "@/lib/game/focus";
  * Study's focus mode (the two worlds, Stage 6): a distraction-free view with a Pomodoro clock and ambient sound.
  * The clock is a deadline (`endsAt`), or the time it had left while paused.
  */
-export type FocusPhase = "focus" | "break";
+type FocusPhase = "focus" | "break";
 interface FocusState {
   on: boolean;
   phase: FocusPhase;

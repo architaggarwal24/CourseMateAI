@@ -20,7 +20,7 @@ import { PLANS, TIER_NAMES, forgetTier, type Tier } from "./plans";
 import { notePlanChange, planState } from "./plan-notices";
 import { creditOrder } from "./wallet";
 
-export const GRACE_DAYS = 3;
+const GRACE_DAYS = 3;
 const PERIOD_DAYS: Record<string, number> = { month: 30, year: 365 };
 const PAID_TIERS = ["scholar", "sage", "archmage"];
 const LIVE = ["authenticated", "active", "pending"];
@@ -121,7 +121,7 @@ export function provider(e: Env = process.env): Provider | null {
   return razorpay(kid, secret, env(e, "RAZORPAY_WEBHOOK_SECRET"), plans);
 }
 
-export function publicSub(r: Sub) {
+function publicSub(r: Sub) {
   return { id: r.id, provider: r.provider, tier: r.tier, tier_name: TIER_NAMES[r.tier as Tier], period: r.period, status: r.status,
            current_end: r.currentEnd, cancel_at_period_end: !!r.cancelAtPeriodEnd, short_url: r.shortUrl };
 }

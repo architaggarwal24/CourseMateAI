@@ -16,7 +16,7 @@ import "@/components/pdf/pdf.css";             // .cite-mark (also needed before
 // Images are never loaded: an answer is text, and an image URL is a way to send data to any server the page asks
 // (a PDF could tell the model to write one: the AI security pass, control 19). The alt text shows instead.
 /** Only these link targets stay links; anything else is shown as plain text. */
-export const SAFE_LINK = /^(https?:|mailto:|#)/i;
+const SAFE_LINK = /^(https?:|mailto:|#)/i;
 const components: Components = {
   img: ({ alt }: ComponentProps<"img"> & { node?: unknown }) => (
     <span className="chat-img-blocked">[image{alt ? `: ${alt}` : ""}]</span>

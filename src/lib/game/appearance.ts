@@ -36,14 +36,14 @@ export const BUILDS = ["slim", "standard", "broad"] as const;
 export const OUTFITS = ["coat", "gi", "armor", "robe", "jacket", "tank"] as const;
 export const SLEEVES = ["long", "short", "none"] as const;
 
-export type SkinTone = keyof typeof SKIN_TONES;
-export type EyeColor = keyof typeof EYE_COLORS;
-export type HairColor = keyof typeof HAIR_COLORS;
+type SkinTone = keyof typeof SKIN_TONES;
+type EyeColor = keyof typeof EYE_COLORS;
+type HairColor = keyof typeof HAIR_COLORS;
 export type ClothColor = keyof typeof CLOTH_COLORS;
-export type HairStyle = (typeof HAIR_STYLES)[number];
+type HairStyle = (typeof HAIR_STYLES)[number];
 export type BuildId = (typeof BUILDS)[number];
-export type OutfitId = (typeof OUTFITS)[number];
-export type SleeveId = (typeof SLEEVES)[number];
+type OutfitId = (typeof OUTFITS)[number];
+type SleeveId = (typeof SLEEVES)[number];
 
 export interface Appearance {
   skin: SkinTone;

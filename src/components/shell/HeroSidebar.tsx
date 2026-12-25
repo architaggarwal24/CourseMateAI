@@ -36,7 +36,7 @@ function WithQuery() {
   return <Panel tab={useSearchParams().get("tab")} />;
 }
 
-export function isCurrent(item: WorldItem, pathname: string, tab: string | null): boolean {
+function isCurrent(item: WorldItem, pathname: string, tab: string | null): boolean {
   const [path, query] = item.href.split("?");
   if (pathname !== path) return false;
   const want = query ? new URLSearchParams(query).get("tab") : null;

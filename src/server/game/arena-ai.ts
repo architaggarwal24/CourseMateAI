@@ -18,14 +18,14 @@ const TIER_ALIASES: Record<string, string> = { easy: "easy", beginner: "easy", s
 export const questionTier = (v: unknown, d = "medium") => TIER_ALIASES[text(v).toLowerCase()] ?? TIER_ALIASES[text(d).toLowerCase()] ?? "medium";
 
 /** The search context for a topic: its passages plus a broader "key concepts" search. */
-export async function topicContext(ctx: RequestContext, docs: Docs, topic: string, k = 8): Promise<string> {
+async function topicContext(ctx: RequestContext, docs: Docs, topic: string, k = 8): Promise<string> {
   const [a, b] = await Promise.all([search(ctx, docs, topic, k), search(ctx, docs, `key concepts ${topic}`, 4)]);
   return [...a.passages, ...b.passages].map((p) => p.text).filter((t, i, all) => all.indexOf(t) === i).join("\n\n");
 }
 
 export interface BattleQuestion { id: string; question: string; options: string[]; correct_answer: string; explanation: string; hint: string; concept: string; difficulty: string; riddle?: boolean }
 
-export function battleQuiz(data: unknown, difficulty: string): BattleQuestion[] {
+function battleQuiz(data: unknown, difficulty: string): BattleQuestion[] {
   const list = data && typeof data === "object" && Array.isArray((data as { questions?: unknown }).questions) ? (data as { questions: unknown[] }).questions : [];
   const out: BattleQuestion[] = [];
   list.forEach((raw) => {

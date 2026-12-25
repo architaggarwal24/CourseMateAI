@@ -66,11 +66,11 @@ async function open(onDone = vi.fn()) {
   return onDone;
 }
 async function fillAccount() {
-  type("Full Name", "Ada Lovelace");
+  type("Full name", "Ada Lovelace");
   type("Username", "ada_l");
   type("Email", "ada@example.com");
   type("Password", "correct-horse");
-  type("Confirm Password", "correct-horse");
+  type("Confirm password", "correct-horse");
   fireEvent.click(screen.getByRole("checkbox", { name: /I'm 12 or older/ }));    // the box: never pre-ticked
   await settle(500);
 }
@@ -78,11 +78,11 @@ async function fillAccount() {
 describe("the box: age, Terms and Privacy Policy (legal and trust pass)", () => {
   it("is unticked at first, and Create account won't go without it", async () => {
     await open();
-    type("Full Name", "Ada Lovelace");
+    type("Full name", "Ada Lovelace");
     type("Username", "ada_l");
     type("Email", "ada@example.com");
     type("Password", "correct-horse");
-    type("Confirm Password", "correct-horse");
+    type("Confirm password", "correct-horse");
     await settle(500);
     const box = screen.getByRole("checkbox", { name: /I'm 12 or older, and I agree to the Terms of Service and Privacy Policy/ }) as HTMLInputElement;
     expect(box.checked).toBe(false);
@@ -99,8 +99,8 @@ describe("the account step", () => {
     type("Username", "ab"); blur("Username");
     type("Email", "nope"); blur("Email");
     type("Password", "short"); blur("Password");
-    type("Confirm Password", "other"); blur("Confirm Password");
-    blur("Full Name");
+    type("Confirm password", "other"); blur("Confirm password");
+    blur("Full name");
     const alerts = screen.getAllByRole("alert").map((a) => a.textContent);
     expect(alerts).toEqual([
       "Full name is required", "Username must be at least 3 characters", "Invalid email format",

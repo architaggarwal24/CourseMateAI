@@ -3,7 +3,7 @@
 import DeskObject from "@/components/study/DeskObject";
 import { rewardText } from "@/lib/game/reward-text";
 import AiLabel from "@/components/study/AiLabel";
-import { useState, useRef, useEffect, useCallback, useMemo, type ReactNode } from "react";
+import { useState, useRef, useEffect, useMemo, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Download, RefreshCw, FileText, Zap, Brain, TableCells, List, KeyRound, ScrollText, Printer, Copy } from "@/components/ui/icons";
 import { useRoomKit } from "@/components/looks/kit";
@@ -19,12 +19,13 @@ import { saveSessionData, loadSessionData } from "@/lib/study/sessions";
 import { forgetSession, rememberSession, useDraft } from "@/lib/study/memory";
 import { NothingMade, clearJob, jobErrorToast, startJob, useJob } from "@/lib/study/background";
 import { citedFirst, citationText, type Citation } from "@/lib/study/citations";
+import { useOpenCitation } from "@/hooks/useOpenCitation";
 import { toast } from "@/components/ui/Toast";
 
 const PdfViewer = dynamic(() => import("../pdf/PdfViewer"), { ssr: false });
 
 /** The note formats (server: study/prompts.ts NOTE_FORMATS). */
-export const NOTE_FORMATS: { id: string; label: string; hint: string; icon: ReactNode }[] = [
+const NOTE_FORMATS: { id: string; label: string; hint: string; icon: ReactNode }[] = [
   { id: "summary",    label: "Summary",     hint: "The main ideas, short and clear",            icon: <FileText size={18} /> },
   { id: "detailed",   label: "Exam-ready",  hint: "Everything in depth, with examples",         icon: <Brain size={18} /> },
   { id: "cornell",    label: "Cornell",     hint: "Cue questions beside notes, then a summary", icon: <TableCells size={18} /> },
@@ -75,17 +76,7 @@ export default function NotesView({ documentId, restoreSessionId }: { documentId
   const notesContentRef = useRef<HTMLDivElement>(null);
   const notesScrollRef = useRef<HTMLDivElement>(null);   // the scrolling box the outline jumps within
 
-  // the passage open in the PDF viewer (focus goes back to the [n] that opened it)
-  const [openCitation, setOpenCitationState] = useState<Citation | null>(null);
-  const citeOpener = useRef<HTMLElement | null>(null);
-  const setOpenCitation = useCallback((c: Citation | null) => {
-    if (c) citeOpener.current = document.activeElement as HTMLElement | null;
-    setOpenCitationState(c);
-  }, []);
-  const closeCitation = useCallback(() => {
-    setOpenCitationState(null);
-    requestAnimationFrame(() => citeOpener.current?.focus?.({ preventScroll: true }));
-  }, []);
+  const { openCitation, setOpenCitation, closeCitation } = useOpenCitation();
 
   // Restore from history navigation
   useEffect(() => {

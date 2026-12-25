@@ -46,6 +46,17 @@
   .fight .arena-moves__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fight__panel[data-verdict] { grid-template-columns: minmax(0, 1fr); }
 }
+/* a wide fight: the boss's next blow and the creature's mechanic sit side by side under the heading, and the panel
+   may take a little more of the screen, so the four moves are in view without scrolling the panel */
+@container (min-width: 860px) {
+  .fight .arena-moves__head { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2) var(--space-3); align-items: start; }
+  .fight .arena-moves__again { justify-self: end; align-self: center; }
+  .fight .arena-moves__head:not(:has(.arena-moves__again)) .arena-moves__title,
+  .fight .arena-moves__head:not(:has(.arena-mech)) .arena-intent,
+  .fight .arena-moves__head:not(:has(.arena-intent)) .arena-mech { grid-column: 1 / -1; }
+  .fight .arena-moves { gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+  .fight__panel { max-height: 46%; }
+}
 
 /* phones held upright: the fight plays upright too (it used to ask you to turn the phone). Full screen: the app's
    bars step aside; a slim HUD on top, the stage across the full width (16:9), the potions in one row under it, then
@@ -105,7 +116,8 @@
 
   /* the stage is height-bound, so its sides are free: the potions and spells dock there as icons */
   .fight__stage { flex-direction: row; min-height: 6rem; gap: 4px; }
-  .fight-tray { display: grid; grid-template-columns: repeat(3, 2.4rem); grid-auto-rows: 2.4rem; gap: 3px; align-content: center; }
+  /* (four across: three rows of them were taller than the stage and sat on the HUD) */
+  .fight-tray { display: grid; grid-template-columns: repeat(4, 2.4rem); grid-auto-rows: 2.4rem; gap: 3px; align-content: center; }
   .fight-tray .arena-items__spacer { display: none; }
   /* the ultimate's charge: a thin bar across the dock */
   .fight-tray .arena-ult__bar { display: block; grid-column: 1 / -1; order: 99; width: auto; height: 5px; }
@@ -126,7 +138,16 @@
   .fight .arena-moves__list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   .fight .arena-move { min-height: 2.75rem; padding: 0.3rem 0.45rem; }
   .fight .arena-verdict__explain, .fight .arena-verdict__next { display: none; }
+  /* after a miss the reason matters more than the room: two lines of it stay */
+  .fight .arena-verdict[data-correct="false"] .arena-verdict__explain { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; padding: 2px var(--space-2); }
   .fight__panel[data-verdict] { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  /* many hearts (gear adds some) stay on one line: a second row would sit on the potions */
+  .fight .arena-hud__youinfo { min-width: 0; flex: 1; }
+  .fight .fight-hud .arena-hearts { display: flex; flex-wrap: nowrap; min-width: 0; }
+  .fight .fight-hud .arena-hearts svg { flex: 0 1 14px; min-width: 0; width: auto; height: auto; aspect-ratio: 1; }
+  .fight .arena-verdict__head { font-size: 0.9rem; }
+  /* the blow has landed: its warning leaves the answered question, which then fits beside the verdict */
+  .fight__panel[data-verdict] .arena-question__threat { display: none; }
 }
 
 /* ── Stage 3: effects on you, the effect a blow carries, the enraged form ───────────────────────────────────── */

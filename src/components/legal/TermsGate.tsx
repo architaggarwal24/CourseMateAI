@@ -9,7 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { API_BASE_URL, throwForResponse } from "@/lib/api/client";
 import { AGREE_LABEL, TERMS_VERSION } from "@/lib/legal";
 
-export async function acceptTerms(version = TERMS_VERSION) {
+async function acceptTerms(version = TERMS_VERSION) {
   const res = await fetch(`${API_BASE_URL}/account/terms`, {
     method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ version }),
   });

@@ -2,7 +2,7 @@
 // a study day, comes back for review 1, 3 and 7 days later (spaced repetition), and the last days before the exam
 // (a week, or fewer when time is short) are for mock tests and revising the weakest chapters.
 
-export interface PlanDay { date: string; study: string[]; review: string[]; mock: boolean }
+interface PlanDay { date: string; study: string[]; review: string[]; mock: boolean }
 export interface Plan { days: PlanDay[]; perDay: number; error?: string }
 
 const REVIEW_GAPS = [1, 3, 7];

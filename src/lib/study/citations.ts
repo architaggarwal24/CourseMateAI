@@ -5,7 +5,7 @@ import { pageWord, type DocFormat } from "./formats";
 /** A citation as the server sends it; `doc_format` is missing from answers saved before it was added. */
 export type Citation = components["schemas"]["Citation"] & { doc_format?: DocFormat | null };
 
-export const CITE_HREF = "#cite-";
+const CITE_HREF = "#cite-";
 
 /**
  * Turn the answer's [n] markers into links the markdown renderer shows as citation buttons - only numbers the

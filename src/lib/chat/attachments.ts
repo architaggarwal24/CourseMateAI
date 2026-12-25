@@ -10,28 +10,28 @@ import { shrinkImage } from "@/lib/study/images";
 export { setImageShrinkForTests } from "@/lib/study/images";
 
 export const MAX_ATTACHMENTS = 5;
-export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-export const MAX_TEXT_CHARS = 40_000;
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const MAX_TEXT_CHARS = 40_000;
 export const PASTE_CARD_CHARS = 1500;
-export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 /** What the chat's file picker offers. */
 export const ATTACH_ACCEPT = "image/jpeg,image/png,image/webp,.pdf,.docx,.pptx,.xlsx,.txt,.md,.csv";
 
-export interface ImageAttachment { id: string; kind: "image"; name: string; mime: string; data: string; preview: string; file: File }
+interface ImageAttachment { id: string; kind: "image"; name: string; mime: string; data: string; preview: string; file: File }
 export interface TextAttachment { id: string; kind: "text"; name: string; text: string; cut: boolean; file: File; pasted?: boolean }
 export type Attachment = ImageAttachment | TextAttachment;
 
 /** What goes to the server with the question (no previews, no File objects). */
 export type AttachmentPayload = { kind: "image"; name: string; mime: string; data: string } | { kind: "text"; name: string; text: string };
 
-export class AttachmentError extends Error {}
+class AttachmentError extends Error {}
 
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()));
 
-export const isImage = (file: File) => (IMAGE_TYPES as readonly string[]).includes(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name);
+const isImage = (file: File) => (IMAGE_TYPES as readonly string[]).includes(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name);
 
 /** A document's pages as one text, with page markers, cut at MAX_TEXT_CHARS. */
-export async function documentText(file: File): Promise<{ text: string; cut: boolean }> {
+async function documentText(file: File): Promise<{ text: string; cut: boolean }> {
   const { readDocument } = await import("@/lib/study/upload");
   const read = await readDocument(file);
   if (read.ocr?.length && read.textChars < 20) {
@@ -43,7 +43,7 @@ export async function documentText(file: File): Promise<{ text: string; cut: boo
 }
 
 /** One picked, dropped or pasted file, ready to attach. Throws AttachmentError with a message for the student. */
-export async function prepareFile(file: File): Promise<Attachment> {
+async function prepareFile(file: File): Promise<Attachment> {
   if (file.size > MAX_ATTACHMENT_BYTES) throw new AttachmentError(`${file.name} is over 10 MB. Attach a smaller file.`);
   if (isImage(file)) {
     try {

@@ -15,7 +15,7 @@ import MindMap from "./MindMap";
 import "./map.css";
 import { withViewTransition } from "@/components/fx/view-transition";
 
-export const POLL_MS = 1500;
+const POLL_MS = 1500;
 const SLOW_POLL_MS = 4000;
 const PEEK_MS = 600;
 const HEAT_TONE: Record<Heat, BadgeTone> = { new: "neutral", weak: "danger", learning: "warning", strong: "success" };

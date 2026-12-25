@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { bodyOf, json, urlOf } from "@/test/sse";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), apiError: vi.fn(), dismiss: vi.fn() }));
@@ -128,6 +128,25 @@ describe("ReviewView: the daily review, keyboard first", () => {
     fireEvent.click(undo.getByRole("button", { name: "Undo" }));
     await screen.findByText("Question 1?");                                         // back on top
     expect(log.restores).toEqual(["/review/cards/1"]);
+  });
+});
+
+describe("ReviewView: a card you keep forgetting", () => {
+  it("after four lapses it says so once the answer shows, and hands the question to the tutor, unsent", async () => {
+    server({ queues: [[item(1, { lapses: 4, reps: 9, state: "relearning" }), item(2, { lapses: 3 })], []] });
+    render(<ReviewView documentId="d1" />);
+    expect(await screen.findByText("Question 1?")).toBeTruthy();
+    expect(screen.queryByText(/Forgotten/)).toBeNull();                           // nothing before the answer shows
+    press(" ");
+    expect(screen.getByText("Forgotten 4 times.")).toBeTruthy();
+    const ask = screen.getByRole("link", { name: "Ask your tutor to explain it another way" });
+    const url = new URL(ask.getAttribute("href")!, "http://x");
+    expect(url.pathname + "?tab=" + url.searchParams.get("tab") + "&doc=" + url.searchParams.get("doc")).toBe("/study?tab=chat&doc=d1");
+    expect(url.searchParams.get("ask")).toBe('I keep forgetting this. Explain it another way: "Question 1?" (the answer is "Answer 1")');
+    press("3");
+    expect(await screen.findByText("Question 2?")).toBeTruthy();
+    press(" ");
+    expect(screen.queryByText(/Forgotten/)).toBeNull();                           // three lapses: not yet
   });
 });
 

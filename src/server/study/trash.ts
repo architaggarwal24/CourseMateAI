@@ -16,9 +16,9 @@ import { vectorId, type SearchDeps } from "../search";
 import { MAX_COURSES, r2Key } from "./limits";
 
 /** How long a deleted PDF or course can be restored. */
-export const TRASH_DAYS = 30;
+const TRASH_DAYS = 30;
 /** How long the deletion log keeps a line. */
-export const LOG_DAYS = 365;
+const LOG_DAYS = 365;
 
 type DocumentRow = typeof documents.$inferSelect;
 type CourseRow = typeof courses.$inferSelect;

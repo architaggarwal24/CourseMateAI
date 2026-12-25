@@ -12,7 +12,7 @@ export function shortcutBlocked(e: KeyboardEvent): boolean {
 }
 
 /** True on a Mac (and iPad / iPhone keyboards), where shortcuts use ⌘ rather than Ctrl. */
-export function isApple(): boolean {
+function isApple(): boolean {
   if (typeof navigator === "undefined") return false;
   const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || "";
   return /mac|iphone|ipad|ipod/i.test(platform) || /Macintosh|iPhone|iPad/.test(navigator.userAgent);
@@ -27,3 +27,6 @@ export function shortcutLabel(keys: string[]): string {
   const parts = keys.map((k) => (k === "mod" ? (apple ? "⌘" : "Ctrl") : k === "shift" ? (apple ? "⇧" : "Shift") : k));
   return apple ? parts.join("") : parts.join("+");
 }
+
+/** The arrow keys of a radio group or a row of choices, as a step: 1 (right, down), -1 (left, up), 0 for any other key. */
+export const arrowStep = (key: string): -1 | 0 | 1 => (key === "ArrowRight" || key === "ArrowDown" ? 1 : key === "ArrowLeft" || key === "ArrowUp" ? -1 : 0);

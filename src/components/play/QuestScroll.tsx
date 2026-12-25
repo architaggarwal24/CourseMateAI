@@ -9,7 +9,7 @@ import { callHref, callLabel, type Scroll, type ScrollKind } from "@/lib/quests/
 const SEAL_ICON: Record<ScrollKind, typeof Sun> = { daily: Sun, weekly: CalendarClock, hunt: Sword, story: BookOpen };
 const KIND_LABEL: Record<ScrollKind, string> = { daily: "Daily quest", weekly: "Weekly trial", hunt: "Hunt", story: "Story" };
 /** How long the seal takes to break before the reward is claimed. */
-export const BREAK_MS = 450;
+const BREAK_MS = 450;
 
 /**
  * One quest as a sealed scroll (Stage Q1). Open: its button (what you'll do: "Take a quiz", "Fight") goes where it is done. Done: the seal is cracked

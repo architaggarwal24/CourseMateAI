@@ -2,7 +2,7 @@
 // The Today speed pass: what every Study page loads before it can paint. The pixel engine (rig, heroes, skins,
 // bosses), the chiptune and the Hero world's frame are only ever loaded lazily from the Study shell and Today, so a
 // slow phone downloads and runs none of it before the page is up.
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 

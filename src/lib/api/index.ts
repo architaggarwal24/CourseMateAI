@@ -7,7 +7,6 @@ import { API_BASE_URL, api, rawApi } from "./client";
 import { readDocument, type ReadPdf } from "../study/upload";
 import type { components } from "./generated/schema";
 import { ApiError, parseApiError } from "./errors";
-import { idempotencyKey } from "./idempotency";
 import type { Citation } from "../study/citations";
 
 type QuestionType = components["schemas"]["QuizRequest"]["question_type"];
@@ -178,11 +177,6 @@ export async function markPlanNoticeSeen(id: number): Promise<void> {
   try { await rawApi.POST("/account/plan-notice", { body: { id } }); } catch { /* offline: it shows again next time */ }
 }
 
-export async function fetchDailyQuests() {
-  const { data } = await api.GET("/daily-quests");
-  return body({ data });
-}
-
 export async function claimQuest(questType: string) {
   const { data } = await api.POST("/daily-quests/claim", { body: { quest_type: questType } });
   return body({ data });
@@ -190,18 +184,6 @@ export async function claimQuest(questType: string) {
 
 export async function fetchShop() {
   const { data } = await api.GET("/shop");
-  return body({ data });
-}
-
-export async function purchaseItem(itemId: string) {
-  const once = idempotencyKey("shop-purchase", { item_id: itemId });
-  const { data } = await api.POST("/shop/purchase", { body: { item_id: itemId }, headers: once.headers });
-  once.done();
-  return body({ data });
-}
-
-export async function equipItem(itemId: string) {
-  const { data } = await api.POST("/shop/equip", { body: { item_id: itemId } });
   return body({ data });
 }
 

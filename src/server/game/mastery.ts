@@ -11,11 +11,11 @@ import type { FightStat } from "./kits";
 import { LEVEL_XP } from "./kits";
 import { getAvatar, getProgress, nowIso } from "./store";
 
-export const XP_SHARE = 70;
-export const CHALLENGE_SHARE = 5;
-export const MAX_XP = LEVEL_XP[LEVEL_XP.length - 1];
+const XP_SHARE = 70;
+const CHALLENGE_SHARE = 5;
+const MAX_XP = LEVEL_XP[LEVEL_XP.length - 1];
 /** Mastery % at which a champion's passive can be learned by your hero, and the whole kit / style / look (100). */
-export const PASSIVE_AT = 50;
+const PASSIVE_AT = 50;
 
 /** What a finished fight tells the challenges. */
 export interface FightSummary {

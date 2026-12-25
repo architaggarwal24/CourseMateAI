@@ -4,7 +4,7 @@ import CountField from "@/components/study/CountField";
 import { rewardText } from "@/lib/game/reward-text";
 import { announceAchievements } from "@/lib/fx/celebrate";
 import { useState, useEffect, useCallback } from "react";
-import { HelpCircle, Brain, Zap, Target, TrendingUp, History, Plus } from "@/components/ui/icons";
+import { Brain, Zap, Target, TrendingUp, History, Plus } from "@/components/ui/icons";
 import HistoryPanel from "../history/HistoryPanel";
 import QuizQuestionView from "./QuizQuestionView";
 import QuizReview from "./QuizReview";
@@ -19,15 +19,12 @@ import { forgetSession, rememberSession, useDraft } from "@/lib/study/memory";
 import { NothingMade, clearJob, jobErrorToast, startJob, useJob } from "@/lib/study/background";
 import { toast } from "@/components/ui/Toast";
 
-// FIX BUG 44: Quick-suggestion type strings must map through TYPE_MAP to reach
-// the backend. "multiple_choice" and "true_false" were not in the TYPE_MAP, so
-// they fell through to the default "MCQ" — making the True/False button useless.
-// The suggestion types are now set to the backend-recognised values directly.
+// Ready-made quizzes: each says how long it is, and sends the server's own type names.
 const QUIZ_SUGGESTIONS = [
-  { label: "Quick Quiz",  icon: <Zap size={16} />,       topic: "key concepts",      type: "MCQ",       num: 5  },
-  { label: "Full Test",   icon: <Target size={16} />,     topic: "all topics",        type: "MCQ",       num: 10 },
-  { label: "True/False",  icon: <Brain size={16} />,      topic: "main concepts",     type: "True/False", num: 8  },
-  { label: "Deep Dive",   icon: <TrendingUp size={16} />, topic: "advanced concepts", type: "Mixed",     num: 15 },
+  { label: "Quick quiz",    icon: <Zap size={16} />,        topic: "key concepts",      type: "MCQ",        num: 5  },
+  { label: "Full test",     icon: <Target size={16} />,     topic: "all topics",        type: "MCQ",        num: 10 },
+  { label: "True or false", icon: <Brain size={16} />,      topic: "main concepts",     type: "True/False", num: 8  },
+  { label: "Deep dive",     icon: <TrendingUp size={16} />, topic: "advanced concepts", type: "Mixed",      num: 15 },
 ];
 
 const TYPE_MAP: Record<string, string> = {
@@ -312,7 +309,8 @@ export default function QuizView({ documentId, restoreSessionId, initialTopic }:
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {QUIZ_SUGGESTIONS.map((s) => (
                   <button type="button" key={s.label} disabled={loading} onClick={() => void handleGenerate(s.topic, s.type, s.num)} className="study-prompt">
-                    <span className="text-ink-blue" aria-hidden="true">{s.icon}</span>{s.label}
+                    <span className="text-ink-blue" aria-hidden="true">{s.icon}</span>
+                    <span className="min-w-0 flex-1">{s.label}</span><span className="study-prompt__count">{s.num} questions</span>
                   </button>
                 ))}
               </div>

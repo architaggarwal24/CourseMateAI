@@ -10,7 +10,7 @@ export type Progress = typeof userProgress.$inferSelect;
 export const nowIso = () => new Date().toISOString();
 
 // ── the player's day ─────────────────────────────────────────────────────────────────────────────────────────
-export function validTimezone(tz: unknown): tz is string {
+function validTimezone(tz: unknown): tz is string {
   if (typeof tz !== "string" || !tz || tz.length > 64) return false;
   try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch { return false; }
 }
@@ -25,10 +25,6 @@ export function localDate(tz: string | null | undefined, now = new Date()): stri
 
 export interface Player { id: number; tz: string | null }
 
-export async function userToday(ctx: RequestContext, p: Player): Promise<string> {
-  return localDate(p.tz);
-}
-
 /** The browser says where it is (x-timezone): a player's day follows them. */
 export async function syncTimezone(ctx: RequestContext, userId: number, current: string | null, req: Request): Promise<string | null> {
   const tz = req.headers.get("x-timezone");
@@ -38,7 +34,7 @@ export async function syncTimezone(ctx: RequestContext, userId: number, current:
 }
 
 // ── progress ─────────────────────────────────────────────────────────────────────────────────────────────────
-export async function ensureUser(ctx: RequestContext, userId: number): Promise<void> {
+async function ensureUser(ctx: RequestContext, userId: number): Promise<void> {
   const t = nowIso();
   await ctx.db.batch([
     ctx.db.insert(userProgress).values({ userId, createdAt: t, updatedAt: t }).onConflictDoNothing(),
@@ -63,7 +59,8 @@ export function progressView(p: Progress) {
     total_bosses_defeated: p.totalBossesDefeated, total_quizzes_completed: p.totalQuizzesCompleted,
     total_chat_questions: p.totalChatQuestions, total_chat_bundles: p.totalChatBundles, total_notes_generated: p.totalNotesGenerated,
     total_flashcards_studied: p.totalFlashcardsStudied, best_quiz_accuracy: p.bestQuizAccuracy,
-    nightmare_bosses_defeated: p.nightmareBossesDefeated, insight: p.insight ?? 0, created_at: p.createdAt, updated_at: p.updatedAt,
+    nightmare_bosses_defeated: p.nightmareBossesDefeated, insight: p.insight ?? 0, relaxed_clock: !!p.relaxedClock,
+    created_at: p.createdAt, updated_at: p.updatedAt,
   };
 }
 

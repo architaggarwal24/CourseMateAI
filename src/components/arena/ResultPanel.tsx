@@ -72,6 +72,7 @@ export default function ResultPanel({ battle, rewards, retreated, bossName, onAg
       {won ? <EmoteWheel hero={fighter} pet={pet} /> : (
         <div className="arena-result__figure"><PixelSprite hero={fighter} pet={pet} anim="hit" label={`${fighter.name}, beaten`} className="arena-result__sprite" /></div>
       )}
+      <div className="arena-result__body">
       <h2 id="arena-result-title" ref={heading} tabIndex={-1} className="arena-result__headline pixel-font">{headline}</h2>
       <p className="arena__text">{line} <span className="text-muted">({battle.topic}, {DIFFICULTY_LABEL[battle.difficulty]})</span></p>
       {result.gauntlet && <GauntletOutcome step={result.gauntlet} />}
@@ -150,6 +151,7 @@ export default function ResultPanel({ battle, rewards, retreated, bossName, onAg
       )}
 
       <Button variant="primary" onClick={onAgain}>{againLabel ?? "Battle again"}</Button>
+      </div>
     </section>
   );
 }

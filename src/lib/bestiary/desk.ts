@@ -3,8 +3,8 @@
 // unsealed since you last opened the book (the unlock rituals). Pure functions, so they're easy to test.
 import type { BestiaryEntry, BestiaryResponse } from "@/lib/arena/types";
 
-export const SILVER_WINS = 5;                       // server/game/tome.ts: bronze at a first win, silver at five, gold flawless/nightmare
-export const ROMAN = ["", "I", "II", "III", "IV"];
+const SILVER_WINS = 5;                       // server/game/tome.ts: bronze at a first win, silver at five, gold flawless/nightmare
+const ROMAN = ["", "I", "II", "III", "IV"];
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

@@ -2,7 +2,7 @@
 // them). Only the best item for each stat counts: a +30% XP title and a +10% XP crown give +30% XP, not +40%. That
 // keeps bonuses meaningful (stacking five items used to reach +97% XP) and makes "which item gives what" easy to read.
 
-export interface BonusValues { xp_pct?: number; coin_pct?: number; combo_xp_pct?: number; arena_hints?: number; streak_freeze_days?: number }
+interface BonusValues { xp_pct?: number; coin_pct?: number; combo_xp_pct?: number; arena_hints?: number; streak_freeze_days?: number }
 export interface BonusItem { id: string; name?: string; bonus?: BonusValues | null }
 
 type StatKey = "xp_pct" | "coin_pct" | "combo_xp_pct" | "arena_hints";
@@ -13,7 +13,7 @@ const STATS: { key: StatKey; label: string; fmt: (v: number) => string }[] = [
   { key: "arena_hints", label: "Hints", fmt: (v) => `+${v}` },
 ];
 
-export interface BonusStat { key: StatKey; label: string; value: string; amount: number; from: string; others: { name: string; value: string }[] }
+interface BonusStat { key: StatKey; label: string; value: string; amount: number; from: string; others: { name: string; value: string }[] }
 
 export function studyBonuses(items: BonusItem[]) {
   const totals: { xp_pct: number; coin_pct: number; combo_xp_pct: number; arena_hints: number; streak_freeze_days?: number } =

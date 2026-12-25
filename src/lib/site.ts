@@ -65,7 +65,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
 ];
 
-export function publicPage(path: string): PublicPage {
+function publicPage(path: string): PublicPage {
   const p = PUBLIC_PAGES.find((x) => x.path === path);
   if (!p) throw new Error(`${path} is not a public page (src/lib/site.ts PUBLIC_PAGES)`);
   return p;

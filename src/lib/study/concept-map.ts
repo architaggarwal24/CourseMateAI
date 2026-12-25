@@ -9,8 +9,8 @@ export interface MapConcept {
   heat: Heat; seen: number; correct: number;
 }
 export interface MapRelation { source: string; target: string; label: string }
-export interface MapDocument { id: string; name: string; status: string; stage?: string | null; error?: string | null }
-export type MapStatus = "none" | "building" | "ready" | "partial" | "failed" | "not_ready";
+interface MapDocument { id: string; name: string; status: string; stage?: string | null; error?: string | null }
+type MapStatus = "none" | "building" | "ready" | "partial" | "failed" | "not_ready";
 export interface ConceptMap {
   scope: { id: string; kind: "document" | "course"; name: string };
   status: MapStatus; stage?: string | null; built: number; total: number;
@@ -28,8 +28,6 @@ export async function buildConceptMap(scopeId: string): Promise<ConceptMap> {
   const { data } = await api.POST("/concept-map", { body: { session_id: scopeId } });
   return data as unknown as ConceptMap;
 }
-
-export const isBuilding = (m: ConceptMap | null) => !!m && m.status === "building";
 
 const HEAT_LABELS: Record<Heat, string> = { new: "Not tried yet", weak: "Weak", learning: "Learning", strong: "Strong" };
 export const heatLabel = (h: Heat) => HEAT_LABELS[h];

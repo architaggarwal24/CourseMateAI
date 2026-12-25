@@ -174,6 +174,17 @@ describe("ChatView: input", () => {
     expect(log.bodies[0].question).toBe("line one");
   });
 
+  it("opens with a question handed over from another tool, unsent; a draft already typed is kept instead", () => {
+    const log = server();
+    const { unmount } = render(<ChatView documentId="d1" initialQuestion="Explain it another way" />);
+    expect(box().value).toBe("Explain it another way");
+    expect(log.paths).toEqual([]);                                                // the student sends it, not the link
+    fireEvent.change(box(), { target: { value: "my own words" } });
+    unmount();
+    render(<ChatView documentId="d1" initialQuestion="Something else" />);
+    expect(box().value).toBe("my own words");
+  });
+
   it("does not send an empty message", () => {
     const log = server();
     render(<ChatView documentId="d1" />);

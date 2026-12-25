@@ -13,14 +13,14 @@ import { ROUTES } from "@/lib/routes";
 import { markInvasionIntent } from "@/lib/arena/invasion-intent";
 
 /** The document (or course) the bridges look at: your latest course. */
-export function useBridgeDocument(): string | null {
+function useBridgeDocument(): string | null {
   const { courses, loaded, load } = useCourses();
   useEffect(() => { if (!loaded) load().catch(() => {}); }, [loaded, load]);
   return courses[0]?.id ?? null;
 }
 
 /** This week's invasion on a document (null until it's known). */
-export function useInvasion(sessionId: string | null): InvasionInfo | null {
+function useInvasion(sessionId: string | null): InvasionInfo | null {
   const [info, setInfo] = useState<InvasionInfo | null>(null);
   useEffect(() => {
     let alive = true;

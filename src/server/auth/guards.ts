@@ -15,8 +15,8 @@ import type { Db } from "../db";
 import * as schema from "../db/schema";
 import { bumpCounter, clearCounter, peekCounter, windowLeft } from "../http";
 
-export const ACCOUNT_FAILS = 10;
-export const ACCOUNT_WINDOW = 15 * 60;
+const ACCOUNT_FAILS = 10;
+const ACCOUNT_WINDOW = 15 * 60;
 const SIGN_IN_PATHS = new Set(["/sign-in/email", "/sign-in/username"]);
 /** Where a new password is chosen, and the body field it comes in. */
 const NEW_PASSWORD_PATHS: Record<string, "password" | "newPassword"> = {
@@ -26,7 +26,7 @@ const NEW_PASSWORD_PATHS: Record<string, "password" | "newPassword"> = {
   "/change-password": "newPassword",
   "/set-password": "newPassword",
 };
-export const PASSWORD_COMPROMISED = "PASSWORD_COMPROMISED";
+const PASSWORD_COMPROMISED = "PASSWORD_COMPROMISED";
 
 export type BreachCheck = (password: string) => Promise<boolean>;
 
@@ -64,7 +64,7 @@ async function accountKey(db: Db, path: string, body: Record<string, unknown>): 
 const VERIFY_PATH = "/email-otp/verify-email";
 const attempts = new WeakMap<Request, { email: string; password?: string; sessionUserId?: string }>();
 
-export const EMAIL_REGISTERED_BEFORE = "EMAIL_REGISTERED_BEFORE";
+const EMAIL_REGISTERED_BEFORE = "EMAIL_REGISTERED_BEFORE";
 
 export function checkFirstVerification(db: Db) {
   return async (user: { id: string | number; email: string; emailVerified?: boolean }, request?: Request) => {
@@ -164,10 +164,10 @@ export const pwnedCheck: BreachCheck = (password) => isPasswordCompromised(passw
 // daily cap. "account" codes (a reset or a two-step code for a verified account) are counted on their own per address
 // and may use the whole cap, so filling the open budget with throwaway addresses never stops a real user's reset or
 // two-step code.
-export const MAIL_PER_ADDRESS = 5;
-export const MAIL_PER_ADDRESS_DAY = 10;
-export const DEFAULT_EMAIL_DAILY_CAP = 100;
-export const OPEN_SHARE = 0.6;
+const MAIL_PER_ADDRESS = 5;
+const MAIL_PER_ADDRESS_DAY = 10;
+const DEFAULT_EMAIL_DAILY_CAP = 100;
+const OPEN_SHARE = 0.6;
 export type MailBudget = "open" | "account";
 
 export function emailDailyCap(raw: string | undefined): number {

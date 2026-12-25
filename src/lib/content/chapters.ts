@@ -6,8 +6,8 @@
 // checked every card, answer and fact against the textbook. Unreviewed pages can be opened (to review them) but
 // search engines are told not to index them. Fill in `reviewed` only after checking.
 
-export interface ChapterCard { front: string; back: string }
-export interface ChapterQuestion { question: string; options: string[]; answer: number; explanation: string }
+interface ChapterCard { front: string; back: string }
+interface ChapterQuestion { question: string; options: string[]; answer: number; explanation: string }
 export interface Chapter {
   slug: string;
   number: number;

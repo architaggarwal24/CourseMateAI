@@ -25,7 +25,6 @@ describe("performance rules", () => {
     const login = read("app/login/page.tsx");
     expect(login).not.toMatch(/from ['"]motion\/react['"]/);
     expect(login).not.toMatch(/initial=\{\{\s*opacity:\s*0/);
-    expect(read("components/fx/TextReveal.tsx")).not.toMatch(/from ["']motion\/react["']/);
   });
 });
 

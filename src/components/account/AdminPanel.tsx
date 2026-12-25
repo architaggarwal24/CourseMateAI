@@ -175,7 +175,7 @@ function UserEditor({ user, isOwnerActor, onClose, onSaved }: {
  * The owner only: XP and coins for anyone (themselves too). "Give" adds (a minus takes away, never below zero);
  * "Set exactly" starts from their amounts and saves the new ones, showing the change first (for a slip of a zero).
  */
-export function GrantGame({ user, onSaved }: { user: AdminUser; onSaved: (u: AdminUser) => void }) {
+function GrantGame({ user, onSaved }: { user: AdminUser; onSaved: (u: AdminUser) => void }) {
   const me = useAuth().user;
   const [mode, setMode] = useState<"give" | "set">("give");
   const [xp, setXp] = useState("");

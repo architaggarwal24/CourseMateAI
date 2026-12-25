@@ -9,7 +9,7 @@ import type { World } from "@/lib/worlds";
  * blocks in the world you're leaving, then the page changes; `reveal` - the blocks fall away in the new world.
  * PortalTransition draws it and moves the phases along; anything can start a crossing with `cross`.
  */
-export type PortalPhase = "idle" | "cover" | "reveal";
+type PortalPhase = "idle" | "cover" | "reveal";
 interface PortalState {
   phase: PortalPhase;
   to: World | null;

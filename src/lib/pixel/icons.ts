@@ -11,7 +11,7 @@
  * Every icon is a square buffer (cropped to the art, then centred), so CSS can scale it with nearest neighbour.
  */
 import { PixelBuffer } from "./buffer";
-import { hex, ramp, shift, type Material } from "./color";
+import { hex, ramp, shift } from "./color";
 import { heroById } from "./heroes";
 import { petFrame } from "./pets";
 import { drawHeroHead, drawWeaponAt, HERO_BUILD, type HumanoidLook, type Skeleton } from "./rig";

@@ -48,7 +48,7 @@ function applyAppearance(prefs: { fontSize: string; reduceAnimations: boolean })
 
 // ── Section wrapper ───────────────────────────────────────────────────────────
 const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const SECTIONS = ["Account", "AI", "Appearance", "App", "Data & Privacy", "Danger Zone"];
+const SECTIONS = ["Account", "AI", "Appearance", "App", "Data and privacy", "Danger zone"];
 const SECTION_LINKS = SECTIONS.map((t) => ({ id: slug(t), label: t }));
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return <Card id={slug(title)} title={title} interactive className="settings-section">{children}</Card>;
@@ -256,7 +256,7 @@ export default function SettingsPage() {
         <Section title="Account">
           <form onSubmit={handleSaveProfile} className="space-y-5">
 
-            <Input label="Full Name" type="text" value={form.fullName}
+            <Input label="Full name" type="text" value={form.fullName}
               onChange={e => setForm(f => ({ ...f, fullName: e.target.value }))}
               leading={<User size={16} />} placeholder="Your name" />
 
@@ -282,17 +282,17 @@ export default function SettingsPage() {
               </p>
 
               <div className="space-y-4">
-                <Input label="Current Password" type={showCurrent ? "text" : "password"} value={form.currentPassword}
+                <Input label="Current password" type={showCurrent ? "text" : "password"} value={form.currentPassword}
                   onChange={e => setForm(f => ({ ...f, currentPassword: e.target.value }))}
                   placeholder="••••••••"
                   trailing={<RevealButton shown={showCurrent} onToggle={() => setShowCurrent(v => !v)} label="current password" />} />
 
-                <Input label="New Password" hint="At least 8 characters" type={showNew ? "text" : "password"} value={form.newPassword}
+                <Input label="New password" hint="At least 8 characters" type={showNew ? "text" : "password"} value={form.newPassword}
                   onChange={e => setForm(f => ({ ...f, newPassword: e.target.value }))}
                   placeholder="••••••••" minLength={8}
                   trailing={<RevealButton shown={showNew} onToggle={() => setShowNew(v => !v)} label="new password" />} />
 
-                <Input label="Confirm New Password" type={showConfirm ? "text" : "password"} value={form.confirmPassword}
+                <Input label="Confirm new password" type={showConfirm ? "text" : "password"} value={form.confirmPassword}
                   onChange={e => setForm(f => ({ ...f, confirmPassword: e.target.value }))}
                   placeholder="••••••••"
                   trailing={<RevealButton shown={showConfirm} onToggle={() => setShowConfirm(v => !v)} label="confirm password" />} />
@@ -300,7 +300,7 @@ export default function SettingsPage() {
             </div>
 
             <Button type="submit" variant="primary" block loading={savingProfile} feedback={profileSaved.feedback} disabled={usernameAvailable === false}>
-              {savingProfile ? "Saving..." : <><Save size={16} />Save Changes</>}
+              {savingProfile ? "Saving..." : <><Save size={16} />Save changes</>}
             </Button>
           </form>
         </Section>
@@ -335,7 +335,7 @@ export default function SettingsPage() {
           </FieldRow>
           </>)}
 
-          <FieldRow label="Font Size">
+          <FieldRow label="Font size">
             <div className="flex gap-2 mt-1">
               {(["normal", "large"] as const).map(size => (
                 <Button key={size} pressed={fontSize === size} onClick={() => setFontSize(size)}
@@ -348,14 +348,14 @@ export default function SettingsPage() {
 
           <Checkbox appearance="switch" checked={reduceAnimations}
             onChange={e => setReduceAnimations(e.target.checked)}
-            label={<span className="flex items-center gap-2"><Zap size={14} className="text-ink-gold" />Reduce Animations — {reduceAnimations ? "Animations disabled" : "Animations enabled"}</span>}
-            description="Disables pixel sparkles, screen shakes, and transitions" />
+            label={<span className="flex items-center gap-2"><Zap size={14} className="text-ink-gold" />Reduce animations: {reduceAnimations ? "on" : "off"}</span>}
+            description="No pixel bursts, screen shakes or page transitions." />
 
           <SoundSettings />
           <DeskSounds />
 
           <Button block onClick={handleAppearanceSave} feedback={appearanceSaved.feedback}>
-            <Save size={15} />Apply Appearance
+            <Save size={15} />Apply appearance
           </Button>
         </Section>
 
@@ -367,12 +367,12 @@ export default function SettingsPage() {
         </Section>
 
         {/* ── DATA & PRIVACY ────────────────────────────────────────────────── */}
-        <Section title="Data & Privacy">
+        <Section title="Data and privacy">
           <div className="space-y-3">
 
             <Card surface="inset" pad="lg" className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-medium text-fg">Clear Chat History</p>
+                <p className="text-sm font-medium text-fg">Clear chat history</p>
                 <p className="text-xs text-fg-muted mt-0.5">Removes all saved chat sessions from this device</p>
               </div>
               <Button onClick={handleClearChatHistory} loading={clearingChat} className="shrink-0">
@@ -404,12 +404,12 @@ export default function SettingsPage() {
         </Section>
 
         {/* ── DELETE ACCOUNT ────────────────────────────────────────────────── */}
-        <Section title="Danger Zone">
+        <Section title="Danger zone">
           <Card tone="danger" surface="inset" pad="lg" className="space-y-3">
             <div className="flex items-start gap-3">
               <AlertTriangle size={18} className="text-ink-red shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-semibold text-ink-red">Delete Account</p>
+                <p className="text-sm font-semibold text-ink-red">Delete account</p>
                 <p className="text-xs text-fg-muted mt-1">This permanently deletes your account, XP, coins, and all progress. This cannot be undone.</p>
               </div>
             </div>
@@ -420,7 +420,7 @@ export default function SettingsPage() {
               onChange={e => setDeletePassword(e.target.value)} placeholder="••••••••" />
             <Button variant="danger" block onClick={handleDeleteAccount}
               loading={deletingAccount} disabled={deleteConfirm !== "DELETE" || !deletePassword}>
-              {deletingAccount ? "Deleting..." : <><Trash2 size={16} />Delete My Account</>}
+              {deletingAccount ? "Deleting..." : <><Trash2 size={16} />Delete my account</>}
             </Button>
           </Card>
         </Section>

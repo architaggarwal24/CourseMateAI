@@ -30,7 +30,7 @@ export interface ModalProps {
 const TABBABLE =
   'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex], [contenteditable="true"]';
 
-export function tabbables(root: HTMLElement): HTMLElement[] {
+function tabbables(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(TABBABLE)).filter(el => {
     if ((el as HTMLButtonElement).disabled) return false;
     const tabindex = el.getAttribute("tabindex");
@@ -40,7 +40,7 @@ export function tabbables(root: HTMLElement): HTMLElement[] {
 }
 
 /** Phones get a bottom sheet (the same breakpoint as the bottom navigation). */
-export const SHEET_QUERY = "(max-width: 767px)";
+const SHEET_QUERY = "(max-width: 767px)";
 
 /**
  * Let go of a dragged sheet: does it close? Dragged down past a third of its height (at most 140px), or flicked down

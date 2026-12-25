@@ -20,7 +20,7 @@ async function target(ctx: RequestContext, id: number) {
   return { row, owner: isOwner(row, ctx.settings), admin: isOwner(row, ctx.settings) || row.role === "admin" };
 }
 
-export async function adminUserView(ctx: RequestContext, row: typeof userTable.$inferSelect) {
+async function adminUserView(ctx: RequestContext, row: typeof userTable.$inferSelect) {
   const owner = isOwner(row, ctx.settings);
   const plan = await ctx.db.select().from(userPlans).where(eq(userPlans.userId, row.id)).get();
   const tier = await tierFor(ctx.db, { id: row.id, owner });
@@ -36,7 +36,7 @@ export async function adminUserView(ctx: RequestContext, row: typeof userTable.$
   };
 }
 
-export const GRANT_MAX = 1_000_000;
+const GRANT_MAX = 1_000_000;
 
 /**
  * The owner gives (or, with a minus, takes away) XP and coins, to anyone, themselves included. One ledger event
@@ -44,7 +44,7 @@ export const GRANT_MAX = 1_000_000;
  * Taking away never goes below zero: it takes what there is.
  */
 /** The most a set amount can be (Admin's "Set exactly"). */
-export const SET_MAX = 100_000_000;
+const SET_MAX = 100_000_000;
 
 /**
  * The owner only. `give` (the default): add XP and coins; a minus takes away (never below zero). `set`: make them

@@ -50,7 +50,7 @@ export async function sessionHistory(ctx: RequestContext, userId: number, sessio
 
 // ── the cache of generated content ───────────────────────────────────────────────────────────────────────────
 /** GENERATION_CACHE_DAYS (default 7; 0 = off). */
-export const cacheDays = (env: Env = process.env) => Math.max(0, num(env.GENERATION_CACHE_DAYS, 7));
+const cacheDays = (env: Env = process.env) => Math.max(0, num(env.GENERATION_CACHE_DAYS, 7));
 
 /** Everything the generated text depends on: kind, user, content hash, topic, options. */
 export function cacheKey(kind: string, userId: number, docHash: string, topic: string, options: Record<string, unknown>): string {
@@ -78,7 +78,7 @@ export async function cachePut(ctx: RequestContext, userId: number, key: string,
 // ── a topic in the document ──────────────────────────────────────────────────────────────────────────────────
 export interface Found { passages: Passage[]; context: string; sources: string[]; best: number | null }
 
-export function requireSearch(ctx: RequestContext) {
+function requireSearch(ctx: RequestContext) {
   const deps = searchDeps(ctx.env);
   if (!deps) throw new HttpError(503, "search_unavailable", "Search isn't set up on this server yet (Workers AI and Vectorize).", "retry");
   return deps;

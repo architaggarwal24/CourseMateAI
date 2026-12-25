@@ -22,8 +22,8 @@ import { MAP_SYSTEM, conceptMapPrompt } from "./prompts";
 import { BadAnswer, conceptMapDraft, MAX_MAP_CONCEPTS, MAX_MAP_RELATIONS } from "./schemas";
 import { questionKey } from "./text";
 
-export const VERSION = 1;
-export const FAILED_TEXT = "The concept map couldn't be made this time. Try again - a faster (non-reasoning) model helps.";
+const VERSION = 1;
+const FAILED_TEXT = "The concept map couldn't be made this time. Try again - a faster (non-reasoning) model helps.";
 const DIGEST_CHARS = 14_000;
 const PASSAGE_CHARS = 700;
 const CALL_TIMEOUT_MS = 150_000;
@@ -51,7 +51,7 @@ export function digest(chunks: { page: number; text: string }[], maxChars = DIGE
 const fatal = (e: unknown) => e instanceof HttpError && ["plan_limit", "ai_not_configured", "feature_locked"].includes(e.code);
 
 /** {concepts, relations} for a document's chunks: a timeout or unusable answer is retried once with half the digest. */
-export async function extract(ctx: RequestContext, caller: Caller, chunks: Chunk[], onStage: (s: string) => Promise<void>) {
+async function extract(ctx: RequestContext, caller: Caller, chunks: Chunk[], onStage: (s: string) => Promise<void>) {
   const pages = new Set(chunks.map((c) => c.page)).size;
   let last: unknown;
   for (const [attempt, size] of [DIGEST_CHARS, DIGEST_CHARS / 2].entries()) {
@@ -88,7 +88,7 @@ async function scope(ctx: RequestContext, user: CurrentUser, id: string) {
  * hash is declared by the browser at upload and the page text is sent by it too, so a shared row let one account plant
  * the map other accounts saw for the same file, or read another account's map by claiming its hash.
  */
-export const mapKey = (userId: number, fileHash: string) => `u${userId}:${fileHash}`;
+const mapKey = (userId: number, fileHash: string) => `u${userId}:${fileHash}`;
 
 /** The maps of these documents, by key, in one query. */
 async function mapRows(ctx: RequestContext, hashes: string[]) {

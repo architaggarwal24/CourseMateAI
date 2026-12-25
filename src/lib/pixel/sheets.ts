@@ -10,16 +10,16 @@
  *
  * Sheet frames face RIGHT, like the procedural ones. An animation the sheet lacks falls back to its idle row.
  */
-export interface SheetAnim { row: number; frames: number; fps?: number; loop?: boolean }
-export interface SheetEntry { src: string; frameWidth: number; frameHeight: number; anchor: [number, number]; anims: Record<string, SheetAnim> }
-export interface Manifest { heroes?: Record<string, SheetEntry>; bosses?: Record<string, SheetEntry>; stages?: Record<string, { src: string }> }
+interface SheetAnim { row: number; frames: number; fps?: number; loop?: boolean }
+interface SheetEntry { src: string; frameWidth: number; frameHeight: number; anchor: [number, number]; anims: Record<string, SheetAnim> }
+interface Manifest { heroes?: Record<string, SheetEntry>; bosses?: Record<string, SheetEntry>; stages?: Record<string, { src: string }> }
 
 export interface LoadedSheet { entry: SheetEntry; image: HTMLImageElement }
 
 let manifest: Promise<Manifest> | null = null;
 const images = new Map<string, Promise<HTMLImageElement | null>>();
 
-export function loadManifest(): Promise<Manifest> {
+function loadManifest(): Promise<Manifest> {
   if (!manifest) {
     manifest = fetch("/sprites/manifest.json", { cache: "force-cache" })
       .then((r) => (r.ok ? r.json() : {}))

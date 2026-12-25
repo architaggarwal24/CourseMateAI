@@ -8,7 +8,7 @@ import type { Db } from "./db";
 import { idempotencyKeys } from "./db/schema";
 import { HttpError } from "./http";
 
-export const IDEMPOTENCY_HEADER = "idempotency-key";
+const IDEMPOTENCY_HEADER = "idempotency-key";
 export const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 /** A run this old with no answer died with its Worker: the next request takes over. */
 const STALE_RUN_MS = 2 * 60 * 1000;

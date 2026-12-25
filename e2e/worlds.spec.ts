@@ -51,6 +51,7 @@ test("Stage 5: the bridges - reviews due and the weekly invasion in Hero; Insigh
 });
 
 test("Stage 6: Study's focus mode clears the frame and runs the clock; Study's accent colour sticks", async ({ page }) => {
+  test.skip(process.env.E2E_LOOK === "lamplight", "the Current look's focus button and accent; a room starts focus from its dial (lamplight.spec.ts)");
   const { unanswered } = await mockApi(page);
   await page.goto("/today");
   await page.getByRole("button", { name: "Start a focus session" }).click();

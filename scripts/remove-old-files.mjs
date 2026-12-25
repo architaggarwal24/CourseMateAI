@@ -100,6 +100,13 @@ const OLD = [
   // above and fails the type check (npm run check) until then
   ".next/types/validator.ts",
   ".next/dev/types/validator.ts",
+  // The cleanup pass (December 2026): code that nothing used any more
+  "src/components/fx/TextReveal.tsx",
+  "src/components/fx/merge-refs.ts",
+  "src/components/fx/index.ts",            // a barrel only three files read: they import AnimatedNumber and Magnetic directly
+  "src/test/soft-canvas.ts",               // the retired vector avatar's test canvas
+  "scripts/restructure.mjs",               // the November layout move, run long ago
+  "src/lib/arena/no-legacy.test.ts",       // -> no-raw-html.test.ts (it keeps the rule, not the history)
 ];
 
 for (const rel of OLD) {

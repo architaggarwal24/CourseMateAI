@@ -6,14 +6,14 @@ import type { ChatMessage } from "../ai/run";
 import type { Turn } from "./rewrite";
 import type { Attached } from "./attachments";
 
-export const TUTOR_MODES = ["explain", "socratic", "quiz", "simplify"] as const;
+const TUTOR_MODES = ["explain", "socratic", "quiz", "simplify"] as const;
 export type TutorMode = (typeof TUTOR_MODES)[number];
 export const isTutorMode = (m: unknown): m is TutorMode => typeof m === "string" && (TUTOR_MODES as readonly string[]).includes(m);
 
 /** How well the course material covers the question (decides what the tutor is told to do). */
 export type Coverage = "strong" | "weak" | "none" | "conversation" | "attached";
 
-export const TUTOR_PROMPT = `
+const TUTOR_PROMPT = `
 You are the student's personal tutor in CourseMateAI: a brilliant, warm teacher who has read their course material
 closely. You are talking with one student, in a real conversation. Teach the way the best teachers do.
 

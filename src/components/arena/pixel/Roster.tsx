@@ -9,6 +9,7 @@ import { isUnlocked, useChampion } from "@/hooks/useChampion";
 import { useHeroStore } from "@/hooks/useHero";
 import { HEROES, type Style } from "@/lib/pixel/heroes";
 import PixelSprite from "./PixelSprite";
+import { arrowStep } from "@/lib/keys";
 
 /** Share of the way from this level to the next (100 at the top level). */
 export function xpPct(p: { xp: number; level_xp: number; next_level_xp: number | null }): number {
@@ -51,7 +52,7 @@ export function Roster() {
               onClick={() => { void setHero(h.id); }}
               onMouseEnter={() => setHover(h.id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(h.id)} onBlur={() => setHover(null)}
               onKeyDown={(e) => {
-                const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+                const d = arrowStep(e.key);
                 if (!d) return;
                 e.preventDefault();
                 // like any radio group, the arrows pass over the champions you can't pick yet
@@ -118,7 +119,7 @@ function HeroCard({ on, hover, setHover, mine }: { on: boolean; hover: boolean; 
       onClick={() => { void setHero(HERO_FIGHTER_ID); }}
       onMouseEnter={() => setHover(HERO_FIGHTER_ID)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(HERO_FIGHTER_ID)} onBlur={() => setHover(null)}
       onKeyDown={(e) => {
-        const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+        const d = arrowStep(e.key);
         if (!d) return;
         e.preventDefault();
         // the hero is the last card: right wraps to the first champion who has joined, left goes back to the last

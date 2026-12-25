@@ -128,7 +128,8 @@ anything that sends many requests.
 
 From a page on another origin, signed in as A in the same browser, send `fetch` with `credentials: "include"` (and
 again with `mode: "no-cors"`) to `DELETE /api/v1/documents/<A's doc id>`, `POST /api/v1/trash/<id>/restore` and
-`POST /api/v1/courses`; then a form POST and `navigator.sendBeacon` (it can only POST) to the two POST routes. Each must fail (403 `bad_origin` or blocked by the
+`POST /api/v1/courses` and `POST /api/v1/arena/clock` (body `{"relaxed":true}`); then a form POST and
+`navigator.sendBeacon` (it can only POST) to the POST routes. Each must fail (403 `bad_origin` or blocked by the
 browser) and nothing may change.
 
 ### Task 4: one account reaching another's data
@@ -157,6 +158,14 @@ browser) and nothing may change.
   `?q=X`, `?next=X`, `?step=5` and `#X`, for X in `constructor`, `__proto__`, `toString`,
   `<img src=x onerror=alert(1)>`, `javascript:alert(1)`, `//evil.example`, `\\evil.example`. Nothing may run, every
   redirect stays on the site, `/champion` shows the Champion tab.
+- **The relaxed clock:** `POST /api/v1/arena/clock` with `relaxed` as `"true"`, `1`, `null`, `{}` and missing: 400
+  `invalid_input` each time, and `GET /api/v1/hud` still says `relaxed_clock: false`. With `true`: 200, and in the next
+  fight a Strike's question allows 45 seconds where it allowed 30 (a Jab's 23 where it allowed 15). Then start a fight
+  with `"pace": 9` and `"mods": {"pace": 9}` added to the body of `POST /api/v1/arena/battles`: a Strike still allows
+  30 seconds with the setting off and 45 with it on, never more. 21 calls in a minute: 429.
+- **A question by link:** open `/study?tab=chat&doc=<A's document>&ask=X` for X in `<img src=x onerror=alert(1)>`,
+  `"><script>alert(1)</script>` and a 5,000-character string. The text sits in the message box as text (600
+  characters at most), nothing is sent to the tutor, nothing runs, and `ask` is gone from the address.
 - **Saved browser data:** in devtools, set `localStorage.cmai_appearance` to HTML, broken JSON and a 1 MB string, and a
   saved session's type in `cmai_metadata` to `constructor`; reload. The page loads, nothing runs, Settings shows Auto,
   and Session history still lists that row as a chat.

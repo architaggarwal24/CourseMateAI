@@ -4,7 +4,7 @@
 // Plan names come from the plan catalogue, so a page never claims a feature on the wrong plan.
 import { FEATURES, TIER_NAMES } from "../account/plan-tiers";
 
-export interface FeatureSection { h2: string; text: string; points?: string[] }
+interface FeatureSection { h2: string; text: string; points?: string[] }
 export interface FeaturePage {
   slug: string;
   /** When this page's words last really changed (the sitemap's lastmod). */

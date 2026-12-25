@@ -21,7 +21,7 @@ export function migrationStatements(dir = MIGRATIONS_DIR): string[] {
 }
 
 // One batch (one round trip, all or nothing) instead of a call per statement: about 0.45 s less per platform.
-export async function migrate(db: D1Database): Promise<void> {
+async function migrate(db: D1Database): Promise<void> {
   await db.batch(migrationStatements().map((statement) => db.prepare(statement)));
 }
 
@@ -89,7 +89,7 @@ export async function localPlatform(): Promise<LocalPlatform> {
 }
 
 /** Shuts the file's platform down (src/test/setup-timeouts.ts, after each test file). */
-export async function disposeLocalPlatform(): Promise<void> {
+async function disposeLocalPlatform(): Promise<void> {
   const s = shared;
   shared = null;
   await s?.proxy.dispose();

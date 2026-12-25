@@ -5,7 +5,7 @@ import { useSessionStore } from "@/hooks/useSessions";
 import { useCourses } from "@/hooks/useCourses";
 import { DOCUMENT_KINDS, formatOf, unsupportedReason } from "@/lib/study/formats";
 
-export const MAX_PDF_BYTES = 50 * 1024 * 1024;
+const MAX_PDF_BYTES = 50 * 1024 * 1024;
 
 /**
  * Uploading a PDF for the active document: `documentId` replaces (or re-creates) that document, none lets the

@@ -7,8 +7,8 @@ import { onSfx, type Sfx } from "@/lib/sound/chip";
 export type HeroMood = "idle" | "cheer" | "flinch" | "sleep";
 
 /** Good news it celebrates; bad news it flinches at (heard through the game's sound effects, sound on or off). */
-export const CHEER: Sfx[] = ["win", "levelup", "quest", "achievement", "chest", "buy", "coin"];
-export const FLINCH: Sfx[] = ["lose", "hurt"];
+const CHEER: Sfx[] = ["win", "levelup", "quest", "achievement", "chest", "buy", "coin"];
+const FLINCH: Sfx[] = ["lose", "hurt"];
 export const CHEER_MS = 1800, FLINCH_MS = 900;
 /** No mouse, key or touch in the Hero world for this long: it dozes off (zzz) until you're back. */
 export const SLEEP_AFTER_MS = 60_000;

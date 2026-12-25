@@ -26,7 +26,7 @@ export function GauntletBar({ gauntlet, onAbandon }: { gauntlet: Gauntlet; onAba
 }
 
 /** A chest opening: what was in it. */
-export function ChestReveal({ chest }: { chest: GauntletChest }) {
+function ChestReveal({ chest }: { chest: GauntletChest }) {
   return (
     <section className="gauntlet-chest" data-size={chest.size} aria-labelledby="gauntlet-chest-title">
       <span className="gauntlet-chest__icon" aria-hidden="true">{chest.size === "big" ? <Crown size={30} /> : <Package size={28} />}</span>

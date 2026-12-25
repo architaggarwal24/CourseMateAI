@@ -67,7 +67,7 @@ export class FightScene {
   /** The turn whose beats are playing (impacts report it). */
   private turn: string | number | undefined;
 
-  constructor(private canvas: HTMLCanvasElement, opts: FightOptions) {
+  constructor(canvas: HTMLCanvasElement, opts: FightOptions) {
     this.opts = opts;
     canvas.width = STAGE_W; canvas.height = STAGE_H;
     this.ctx = canvas.getContext("2d")!;

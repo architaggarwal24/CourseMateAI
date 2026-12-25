@@ -174,7 +174,7 @@
 .arena-question__text { margin: 0; max-width: var(--measure); color: var(--color-text); font-size: 1.0625rem; font-weight: 600; line-height: var(--line-height-body); }
 .arena-options { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 @media (min-width: 768px) { .arena-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.arena-option { display: flex; justify-content: flex-start; align-items: flex-start; gap: var(--space-3); width: 100%; height: 100%; padding: var(--space-3); text-align: left; line-height: var(--line-height-body); font-weight: 500; white-space: normal; }
+.arena-option { display: flex; justify-content: flex-start; align-items: flex-start; gap: var(--space-3); width: 100%; height: 100%; padding: var(--space-3); text-align: left; line-height: var(--line-height-body); font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
 .arena-option__key { flex: none; display: inline-grid; place-items: center; min-width: 1.75rem; height: 1.75rem; border-radius: var(--radius-sm); background: var(--color-surface-sunken); border: 1px solid var(--color-border-strong); color: var(--color-highlight-text); font-size: 0.75rem; }
 .arena-option:hover:not(:disabled) .arena-option__key { border-color: var(--color-highlight-text); }
 .arena-option[data-state="correct"] { border-color: var(--color-success-text); color: var(--color-success-text); background: color-mix(in srgb, var(--color-success) 14%, var(--color-elevated)); }
@@ -217,6 +217,17 @@
   text-align: center; justify-items: center;
 }
 .arena-result[data-outcome="won"] { border-color: var(--color-reward); box-shadow: var(--shadow-md); }
+.arena-result__body { display: grid; gap: var(--space-4); justify-items: center; width: 100%; min-width: 0; }
+/* A wide screen, or a phone held sideways: the champion stands on the left and the result reads beside it, so the
+   score and "Battle again" are in view without scrolling. */
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 520px) and (min-width: 640px) {
+  .arena-result { max-width: 60rem; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-6); align-items: center; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .arena-result { padding: var(--space-3); column-gap: var(--space-4); }
+  .arena-result__body { gap: var(--space-2); }
+  .arena-result__figure { width: 8rem; }
+}
 .arena-result[data-outcome="lost"] { border-color: var(--color-danger-text); }
 .arena-result__figure { width: min(100%, 15rem); }
 .arena-result__headline { margin: 0; font-size: 1.75rem; color: var(--color-text); }

@@ -95,27 +95,6 @@ export function deleteSession(sessionId: string) {
   saveMetadata(meta);
 }
 
-// Arena-specific session storage (kept for backwards compat)
-export function loadArenaState(sessionId: string): any {
-  if (!isClient()) return null;
-  try {
-    const data = localStorage.getItem(`${STORAGE_PREFIX}arena_${sessionId}`);
-    return data ? JSON.parse(data) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveArenaState(sessionId: string, state: any) {
-  if (!isClient()) return;
-  localStorage.setItem(`${STORAGE_PREFIX}arena_${sessionId}`, JSON.stringify(state));
-}
-
-export function deleteArenaState(sessionId: string) {
-  if (!isClient()) return;
-  localStorage.removeItem(`${STORAGE_PREFIX}arena_${sessionId}`);
-}
-
 // ── whose storage this is (security audit run 1) ─────────────────────────────────────────────────────────────────
 // Study sessions, drafts and the last-open session per tool live in this browser's localStorage. On a shared computer
 // they must not outlast the account that wrote them: logout clears them, and an account signing in where another

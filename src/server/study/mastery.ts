@@ -9,7 +9,6 @@ import { questionKey, stamp } from "./text";
 
 const MAX_CONCEPT_CHARS = 200;
 const RECENCY_HALF_LIFE_DAYS = 7;
-export const NEMESIS_MIN_CONCEPTS = 3;
 
 /** The content hash of the user's document, or `course:<id>` for a course of theirs; null if not theirs. */
 export async function docHashFor(ctx: RequestContext, userId: number, sessionId: string): Promise<string | null> {
